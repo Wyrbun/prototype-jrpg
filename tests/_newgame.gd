@@ -1,17 +1,23 @@
 extends SceneTree
 # Title screen: New Game opens a page saying the Prologue is a short story
 # set piece (Boss Rush and Round Select are for testing fights); Back
-# returns to the main list on New Game; Start the Prologue opens the field.
+# returns to the main list on New Game; Start the Prologue plays the opening
+# cutscene, and skipping it (hold Esc) opens the field.
 var m
 var t := 0.0
 var step := 0
 var fails := 0
+var held := 0.0
 func check(c, l):
 	print(("OK   " if c else "FAIL ") + l)
 	if not c: fails += 1
 func _initialize():
 	m = load("res://scenes/ui/title_menu.tscn").instantiate()
 	root.add_child(m)
+func find_intro():
+	for c in root.get_children():
+		if c is IntroCutscene: return c
+	return null
 func _process(d) -> bool:
 	t += d
 	if t < 0.3: return false
@@ -35,11 +41,18 @@ func _process(d) -> bool:
 			m.index = 0
 			m._select()
 		1:
+			check(find_intro() != null, "Start the Prologue plays the opening cutscene")
+			Input.action_press("menu")
+		2:
+			held += 0.3
+			if held < 1.8 and find_intro() != null: return false
+			Input.action_release("menu")
+		3:
 			var field = null
 			for c in root.get_children():
 				if c is FieldScene: field = c
-			check(field != null, "Start the Prologue opens the field")
-			check(field != null and field.room != null and field.room.name == "TestHall", "in the Prologue's first room")
+			check(field != null, "skipping it (hold Esc) opens the field")
+			check(field != null and field.room != null and field.room.name == "Outskirts", "in the Prologue's first room, the camp")
 			print("FAILS: ", fails)
 			quit()
 			return true

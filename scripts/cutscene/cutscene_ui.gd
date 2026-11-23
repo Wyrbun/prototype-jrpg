@@ -1,0 +1,394 @@
+class_name CutsceneUI
+extends Control
+## The cutscene's screen: letterbox bars, the subtitle (typing out with the
+## speaker's voice blips), a black fade, and "hold to skip".
+##
+## - say(text, voice, speaker): types the line out; Confirm (or a click)
+##   shows the rest at once, then Confirm again moves on (say() returns).
+##   Words between asterisks (*like this*) show highlighted (key words:
+##   what to remember, what the game will ask of you).
+## - choose(options): a short list over the subtitle (up / down or the
+##   mouse, Confirm picks); returns the index picked.
+## - Holding Esc (the pad's Start) for SKIP_HOLD seconds skips the whole
+##   cutscene: skip_requested.
+
+signal skip_requested
+signal line_done
+
+## Letters per second while typing, and a blip every this many letters.
+const TYPE_SPEED := 38.0
+const BLIP_EVERY := 2
+const SKIP_HOLD := 1.0
+## The bars: this share of the screen's height each. The subtitle sits in
+## the lower one (readable over any picture), the skip hint in the upper.
+const BAR_SHARE := 0.15
+const TEXT_COLOR := Color(0.93, 0.9, 0.82)
+const NAME_COLOR := Color(0.95, 0.78, 0.4)
+const HIGHLIGHT := Color(0.98, 0.72, 0.42)
+const CHOICE_COLOR := Color(0.6, 0.62, 0.68)
+
+var text := ""
+## Holding Esc skips (cutscenes); off for chats on the field.
+var skippable := true
+## A speech balloon (the field): the line pops up over this point's head
+## instead of in the bottom bar, in the menus' style. Null: subtitles.
+var anchor: Node3D = null
+## A passing remark (the field): types out, stays a moment, clears itself;
+## no waiting for Confirm, and Confirm isn't taken.
+var remark := false
+## Small talk (people chatting among themselves): a smaller, see-through
+## balloon with no name, no blips, and only while they're on screen.
+var small := false
+var anchor_lift := 0.6
+var camera: Camera3D = null
+var _pop := 1.0
+const BALLOON_BG := Color(0.05, 0.05, 0.07, 0.9)
+const BALLOON_EDGE := Color(0.55, 0.5, 0.4, 0.85)
+var speaker := ""
+var voice := "default"
+## Letters shown so far.
+var shown := 0.0
+var typing := false
+var waiting := false
+## 0..1: the bars sliding in.
+var bars := 0.0
+var fade := 1.0
+var skip_held := 0.0
+var _skipped := false
+var _blip_count := 0
+var _player: AudioStreamPlayer
+var _input_guard := 0.0
+## Per letter of text: highlighted or not.
+var _hl := PackedByteArray()
+## The choice on screen (empty when none), the one under the cursor.
+var options: PackedStringArray = []
+var choice := 0
+var _choice_rects: Array[Rect2] = []
+
+signal chosen(index: int)
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_player = AudioStreamPlayer.new()
+	add_child(_player)
+
+
+## Types a line out and waits for Confirm.
+func say(line: String, voice_name := "default", who := "") -> void:
+	_set_text(line)
+	speaker = who
+	voice = voice_name
+	shown = 0.0
+	typing = true
+	waiting = false
+	_blip_count = 0
+	_input_guard = 0.15
+	_pop = 0.0
+	await line_done
+
+
+## The line without its asterisks, and which letters were between them.
+func _set_text(line: String) -> void:
+	var plain := ""
+	_hl = PackedByteArray()
+	var on := false
+	for ch in line:
+		if ch == "*":
+			on = not on
+			continue
+		plain += ch
+		_hl.append(1 if on else 0)
+	text = plain
+
+
+## Offers a choice (Wyr's answers); returns the index picked.
+func choose(list: PackedStringArray) -> int:
+	options = list
+	choice = 0
+	_input_guard = 0.2
+	var picked: int = await chosen
+	options = PackedStringArray()
+	return picked
+
+
+## Picks (tests, and Confirm).
+func pick(index: int) -> void:
+	if options.is_empty():
+		return
+	Sfx.play("menu_confirm")
+	chosen.emit(clampi(index, 0, options.size() - 1))
+
+
+## Clears the subtitle.
+func clear() -> void:
+	text = ""
+	speaker = ""
+	typing = false
+	waiting = false
+
+
+func _process(delta: float) -> void:
+	_input_guard = maxf(_input_guard - delta, 0.0)
+	_pop = minf(_pop + delta / 0.14, 1.0)
+	if typing:
+		var before := int(shown)
+		shown = minf(shown + TYPE_SPEED * delta, text.length())
+		for i in range(before, int(shown)):
+			var ch := text[i]
+			if ch != " " and not ".,!?:;-\"'()".contains(ch):
+				_blip_count += 1
+				if _blip_count % BLIP_EVERY == 1:
+					_blip()
+		if shown >= text.length():
+			typing = false
+			waiting = not remark
+	if skippable and Input.is_action_pressed("menu") and not _skipped:
+		skip_held += delta
+		if skip_held >= SKIP_HOLD:
+			_skipped = true
+			skip_requested.emit()
+	else:
+		skip_held = maxf(skip_held - delta * 3.0, 0.0)
+	queue_redraw()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not options.is_empty():
+		_choice_input(event)
+		return
+	var go: bool = event.is_action_pressed("confirm") or event.is_action_pressed("ui_accept") \
+			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
+	# Only while a line is up: otherwise Confirm belongs to the game (the
+	# field's talking and swinging).
+	if not go or _input_guard > 0.0 or not (typing or waiting) or remark:
+		return
+	get_viewport().set_input_as_handled()
+	advance()
+
+
+func _choice_input(event: InputEvent) -> void:
+	if _input_guard > 0.0:
+		return
+	var step := 0
+	if event.is_action_pressed("ui_up") or event.is_action_pressed("move_forward"):
+		step = -1
+	elif event.is_action_pressed("ui_down") or event.is_action_pressed("move_back"):
+		step = 1
+	if step != 0:
+		choice = wrapi(choice + step, 0, options.size())
+		Sfx.play("menu_move")
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseMotion:
+		for i in _choice_rects.size():
+			if _choice_rects[i].has_point(event.position):
+				choice = i
+	if event.is_action_pressed("confirm") or event.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		pick(choice)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		for i in _choice_rects.size():
+			if _choice_rects[i].has_point(event.position):
+				get_viewport().set_input_as_handled()
+				pick(i)
+
+
+## Confirm: finish typing, or move on.
+func advance() -> void:
+	if typing:
+		shown = text.length()
+		typing = false
+		waiting = true
+	elif waiting:
+		waiting = false
+		line_done.emit()
+
+
+func _blip() -> void:
+	if small or voice == "none":
+		return  # small talk is quiet; so is reading a sign
+	var percent := Settings.sound_volume() * Settings.master_volume() / 100.0
+	if percent <= 0:
+		return
+	_player.stream = Voice.blip(voice)
+	_player.volume_db = Voice.volume_db(voice) + linear_to_db(percent / 100.0)
+	var w := Voice.wander(voice)
+	_player.pitch_scale = randf_range(1.0 - w, 1.0 + w)
+	_player.play()
+
+
+## Where bottom-bar text goes when there's no letterbox to hold it: a box
+## of its own at the bottom of the screen (Rect2() when the bars hold it).
+func bottom_box(line_count: int, font_size: int, bar_h: float) -> Rect2:
+	var need := font_size * (1.3 * line_count + 1.0 + (0.9 if speaker != "" else 0.0))
+	if bar_h >= need:
+		return Rect2()
+	var width := size.x * 0.76
+	return Rect2((size.x - width) / 2.0, size.y - need - size.y * 0.04, width, need)
+
+
+func _draw() -> void:
+	var font := ThemeDB.fallback_font
+	# The fade first, so the bars and words stay on top of it.
+	if fade > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, fade))
+	var bar_h := size.y * BAR_SHARE * bars
+	if bar_h > 0.5:
+		draw_rect(Rect2(0, 0, size.x, bar_h), Color.BLACK)
+		draw_rect(Rect2(0, size.y - bar_h, size.x, bar_h), Color.BLACK)
+	if text != "" and _balloon(font):
+		pass
+	elif text != "":
+		var font_size := int(clampf(size.y * 0.026, 15.0, 28.0))
+		var width := size.x * 0.72
+		# The whole line is wrapped first (so words don't jump lines as it
+		# types), then drawn word by word up to the letters shown.
+		var lines := _wrap_words(font, width, font_size)
+		var y := size.y - bar_h + font_size * 1.35
+		var box := bottom_box(lines.size(), font_size, bar_h)
+		if box.size.y > 0.0:
+			# No letterbox to sit in (a sign read in a plain chat): a box of
+			# its own at the bottom, in the balloons' style.
+			draw_rect(box, BALLOON_BG)
+			draw_rect(box, BALLOON_EDGE, false, 2.0)
+			y = box.position.y + font_size * (1.35 + (0.9 if speaker != "" else 0.0))
+		var left := (size.x - width) / 2.0
+		if speaker != "":
+			_outlined(font, Vector2(left, y - font_size * 1.05), speaker, int(font_size * 0.85), NAME_COLOR)
+		var space := font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		for i in lines.size():
+			var x := left
+			for w in lines[i]:
+				var start: int = w[0]
+				var word: String = w[1]
+				var visible := clampi(int(shown) - start, 0, word.length())
+				if visible > 0:
+					var hl := start < _hl.size() and _hl[start] == 1
+					_outlined(font, Vector2(x, y + i * font_size * 1.3), word.substr(0, visible), font_size, HIGHLIGHT if hl else TEXT_COLOR)
+				x += font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + space
+		if waiting and options.is_empty():
+			var blink := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 180.0)
+			var tip := Vector2(size.x / 2.0 + width / 2.0, y + lines.size() * font_size * 1.3 - font_size * 0.6)
+			draw_colored_polygon(PackedVector2Array([tip + Vector2(-7, -5), tip + Vector2(7, -5), tip + Vector2(0, 4)]), Color(TEXT_COLOR, blink))
+	# A choice: a small list just above the lower bar.
+	_choice_rects.clear()
+	if not options.is_empty():
+		var cs := int(clampf(size.y * 0.026, 15.0, 26.0))
+		var row := cs * 1.6
+		var box := Rect2(size.x * 0.5 - 150.0, size.y - bar_h - row * options.size() - 24.0, 300.0, row * options.size() + 14.0)
+		draw_rect(box, Color(0.05, 0.05, 0.07, 0.88))
+		draw_rect(box, Color(0.55, 0.5, 0.4, 0.8), false, 1.5)
+		for i in options.size():
+			var r := Rect2(box.position.x + 6.0, box.position.y + 7.0 + i * row, box.size.x - 12.0, row)
+			_choice_rects.append(r)
+			if i == choice:
+				draw_rect(r, Color(0.95, 0.78, 0.4, 0.16))
+			var mark := "> " if i == choice else "   "
+			_outlined(font, Vector2(r.position.x + 14.0, r.position.y + row * 0.7), mark + options[i], cs, TEXT_COLOR if i == choice else CHOICE_COLOR)
+	# Hold to skip: a hint in the upper bar, a filling ring while held.
+	if bars > 0.5 and skippable:
+		var hint := "Hold Esc to skip" if Input.get_connected_joypads().is_empty() else "Hold Esc / Start to skip"
+		var hs := int(clampf(size.y * 0.018, 12.0, 18.0))
+		var w := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, hs).x
+		var at := Vector2(size.x - w - 34.0, bar_h / 2.0 + hs * 0.35)
+		draw_string(font, at, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, Color(0.55, 0.55, 0.6, 0.8))
+		if skip_held > 0.0:
+			var c := at + Vector2(-16, -hs * 0.35)
+			draw_arc(c, 8.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(skip_held / SKIP_HOLD, 0.0, 1.0), 24, TEXT_COLOR, 2.5)
+
+
+## The line in a speech balloon over the anchor's head (popping up, a
+## tail down to them; kept on screen). False if there's no anchor on
+## screen (then the bottom subtitles show it).
+func _balloon(font: Font) -> bool:
+	if anchor == null or not is_instance_valid(anchor) or not anchor.is_inside_tree() or camera == null:
+		return false
+	var head := anchor.global_position + Vector3(0, anchor_lift, 0)
+	if camera.is_position_behind(head):
+		return false
+	var tip := camera.unproject_position(head)
+	if small and (tip.x < 0.0 or tip.x > size.x or tip.y < 0.0 or tip.y > size.y):
+		return true  # small talk off screen: not shown
+	# Just out of frame: the balloon stays at the edge, its tail towards them.
+	tip = Vector2(clampf(tip.x, 30.0, size.x - 30.0), clampf(tip.y, size.y * BAR_SHARE * bars + 60.0, size.y - 30.0))
+	var fs := int(clampf(size.y * 0.022, 14.0, 24.0) * (0.8 if small else 1.0))
+	var pad := fs * 0.8
+	var width := minf(size.x * 0.34, 460.0)
+	var lines := _wrap_words(font, width, fs)
+	# As wide as the longest line (short lines, a small balloon).
+	var space := font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var widest := font.get_string_size(speaker, HORIZONTAL_ALIGNMENT_LEFT, -1, int(fs * 0.85)).x
+	for l in lines:
+		var w := 0.0
+		for word in l:
+			w += font.get_string_size(word[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + space
+		widest = maxf(widest, w - space)
+	var name_h := fs * 1.15 if speaker != "" and not small else 0.0
+	var box := Rect2(0, 0, widest + pad * 2.0, pad * 2.0 + name_h + lines.size() * fs * 1.3)
+	var bar_h := size.y * BAR_SHARE * bars
+	box.position.x = clampf(tip.x - box.size.x / 2.0, 12.0, size.x - box.size.x - 12.0)
+	box.position.y = clampf(tip.y - box.size.y - 22.0, bar_h + 10.0, size.y - bar_h - box.size.y - 10.0)
+	# It pops: grows from the tail's tip, a little past full size and back.
+	var k := _pop
+	var s := 1.0 + sin(k * PI) * 0.08 if k < 1.0 else 1.0
+	s *= minf(k * 1.6, 1.0) * 0.85 + 0.15
+	draw_set_transform(tip * (1.0 - s), 0.0, Vector2(s, s))
+	var foot := clampf(tip.x, box.position.x + 18.0, box.end.x - 18.0)
+	var tail := PackedVector2Array([Vector2(foot - 10.0, box.end.y - 1.0), Vector2(foot + 10.0, box.end.y - 1.0), Vector2(tip.x, minf(tip.y - 4.0, box.end.y + 18.0))])
+	var bg := Color(BALLOON_BG, 0.62) if small else BALLOON_BG
+	var edge := Color(BALLOON_EDGE, 0.45) if small else BALLOON_EDGE
+	draw_rect(box, bg)
+	draw_colored_polygon(tail, bg)
+	draw_rect(box, edge, false, 1.5)
+	draw_polyline(PackedVector2Array([tail[0], tail[2], tail[1]]), edge, 1.5)
+	draw_line(tail[0] + Vector2(1, 0), tail[1] - Vector2(1, 0), bg, 2.0)
+	var x0 := box.position.x + pad
+	var y := box.position.y + pad + fs * 0.85
+	if name_h > 0.0:
+		_outlined(font, Vector2(x0, y), speaker, int(fs * 0.85), NAME_COLOR)
+		y += name_h
+	for i in lines.size():
+		var x := x0
+		for w in lines[i]:
+			var start: int = w[0]
+			var word: String = w[1]
+			var visible := clampi(int(shown) - start, 0, word.length())
+			if visible > 0:
+				var hl := start < _hl.size() and _hl[start] == 1
+				_outlined(font, Vector2(x, y + i * fs * 1.3), word.substr(0, visible), fs, HIGHLIGHT if hl else TEXT_COLOR)
+			x += font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + space
+	if waiting and options.is_empty():
+		var blink := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 180.0)
+		var arrow := Vector2(box.end.x - pad * 0.7, box.end.y - pad * 0.6)
+		draw_colored_polygon(PackedVector2Array([arrow + Vector2(-6, -4), arrow + Vector2(6, -4), arrow + Vector2(0, 4)]), Color(TEXT_COLOR, blink))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	return true
+
+
+## The line's words in lines that fit: [[[start letter, word], ...], ...].
+func _wrap_words(font: Font, width: float, font_size: int) -> Array:
+	var out: Array = []
+	var line: Array = []
+	var line_w := 0.0
+	var space := font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var at := 0
+	for word in text.split(" "):
+		var w := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		if not line.is_empty() and line_w + space + w > width:
+			out.append(line)
+			line = []
+			line_w = 0.0
+		line_w += (space if not line.is_empty() else 0.0) + w
+		line.append([at, word])
+		at += word.length() + 1
+	if not line.is_empty():
+		out.append(line)
+	return out
+
+
+func _outlined(font: Font, pos: Vector2, s: String, font_size: int, color: Color) -> void:
+	draw_string_outline(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(0, 0, 0, 0.9))
+	draw_string(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)

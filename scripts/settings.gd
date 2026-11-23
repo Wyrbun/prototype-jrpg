@@ -108,7 +108,7 @@ static func option_note(row: int) -> String:
 		1:
 			return "The box explaining the highlighted move or Ability"
 		2:
-			return "Windup (default): choose at COM, act at ACT. Applies from the next fight"
+			return "Windup (default): choose at COM, act at ACT. From the next fight on"
 		3:
 			return "Allies you aren't steering act on their own; Tab takes one over"
 		4:
@@ -124,8 +124,16 @@ static func option_note(row: int) -> String:
 		9:
 			return "Mirror the camera: left / right (X), up / down (Y), or both"
 		10:
-			return "Vulkan or Direct3D 12. If the game crashes, try the other one (restart the game to apply)"
+			return "If the game crashes, try the other one (after a restart)"
 	return ""
+
+
+## A font size for a line that has to fit a width (an option's
+## description): `size`, or smaller (not below 10) if it's too long.
+static func fit_size(font: Font, text: String, width: float, size := 14) -> int:
+	while size > 10 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+		size -= 1
+	return size
 
 
 ## Changes a row's setting to its next value.

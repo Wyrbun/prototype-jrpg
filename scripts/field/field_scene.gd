@@ -34,12 +34,22 @@ const PROLOGUE_PARTY := [
 	"res://scenes/characters/mage.tscn",
 	"res://scenes/characters/cleric.tscn",
 ]
+## ...who are Wyr, Albert (the Mage, a fox) and Merlowe (the Cleric, a cat):
+## the soldiers wear their own looks (Npc.restyle) and fight as their class.
+const PROLOGUE_LOOKS := [{}, Cast.ALBERT, Cast.MERLOWE]
+const PROLOGUE_NAMES := ["Wyr", "Albert", "Merlowe"]
+## Where New Game starts (after the opening): the camp outside the mine.
+const OUTSKIRTS := "res://scenes/field/rooms/outskirts.tscn"
+const OUTSKIRTS_ENTRY := "from_transport"
 ## Seconds to fade out (and in) between rooms.
 const FADE := 0.3
 ## Metres between party members on the trail.
 const SPACING := 1.4
 ## Holding Sneak: this share of full speed.
-const SNEAK_SHARE := 0.5
+## Holding Sneak (Shift): a walk, about 2.3 m/s (the old walking pace).
+const SNEAK_SHARE := 0.37
+## How close you need to be to talk to someone (metres).
+const TALK_REACH := 2.2
 ## Faster than this share of full speed counts as running (noisy).
 const RUN_SHARE := 0.6
 ## The field swing: how long it lasts, when it lands, how far it reaches
@@ -92,6 +102,32 @@ var _banner: Label
 var _banner_left := 0.0
 ## Doors only work once the leader has stepped clear of them after arriving.
 var _doors_armed := false
+## Subtitles for talking on the field (the cutscenes' letterbox and lines).
+var talk_ui: CutsceneUI
+## Small talk: people chatting among themselves (small balloons, no names).
+var chatter_ui: CutsceneUI
+var _chatter_id := 0
+var _chatter_running := false
+## Ambient small talk: who said a line last and when they may again.
+var _ambient_next := {}
+const AMBIENT_RANGE := 4.5
+const AMBIENT_COOLDOWN := 20.0
+## A scene is playing on the field (the party frozen, the bars in).
+var in_scene := false
+## Who can be talked to here, now: the nearest in front of the leader.
+var talk_target: Node3D = null
+## Tools (the Bottomless Marble Bag...): Use Tool / Switch Tool.
+var tools: FieldTools
+var _talk_marker: Node3D
+var _talk_hint: Label
+## Wrong-way remarks: how long Wyr's been pushing at the edge, when the
+## last one was, which comes next.
+var _edge_push := 0.0
+var _remark_left := 0.0
+var _remark_wait := 0.0
+var _remark_i := 0
+const EDGE_PUSH_SECONDS := 0.5
+const REMARK_EVERY := 9.0
 var _last_entry := ""
 
 signal room_changed(path: String)
@@ -111,7 +147,7 @@ static func start(tree: SceneTree, room := PROLOGUE_ROOM, entry := PROLOGUE_ENTR
 func _ready() -> void:
 	Keybinds.apply_saved()
 	Pad.ensure()
-	Sfx.stop_music()  # no exploration track yet
+	Sfx.stop_music()  # (each room starts its own track)
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -126,12 +162,19 @@ func _ready() -> void:
 	add_child(_sun)
 	camera = FieldCamera.new()
 	add_child(camera)
+	tools = FieldTools.new()
+	tools.field = self
+	add_child(tools)
 	camera.make_current()
 	if FieldState.party.is_empty():
 		FieldState.new_game(start_party, start_room, start_entry)
 	for i in FieldState.party.size():
 		var walker := FieldWalker.make(load(FieldState.party[i]), i == 0)
 		add_child(walker)
+		if not FieldState.look(i).is_empty():
+			Npc.restyle(walker.figure, FieldState.look(i))
+		# A face for scenes on the field (no idle fidgets: you're steering).
+		Face.attach(walker.figure, walker.figure.class_id == "knight", false)
 		party.append(walker)
 	leader = party[0]
 	for i in range(1, party.size()):
@@ -182,6 +225,18 @@ func _build_ui() -> void:
 	_message.add_theme_constant_override("outline_size", 8)
 	_message.modulate.a = 0.0
 	ui.add_child(_message)
+	# "J: Talk" (or the pad's button) while someone's in reach.
+	_talk_hint = Label.new()
+	_talk_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_talk_hint.position.y -= 70.0
+	_talk_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_talk_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_talk_hint.add_theme_font_size_override("font_size", 20)
+	_talk_hint.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
+	_talk_hint.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.07))
+	_talk_hint.add_theme_constant_override("outline_size", 7)
+	_talk_hint.visible = false
+	ui.add_child(_talk_hint)
 	var fade_layer := CanvasLayer.new()
 	fade_layer.layer = 8
 	add_child(fade_layer)
@@ -190,6 +245,21 @@ func _build_ui() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade.color = Color(0, 0, 0, 0)
 	fade_layer.add_child(_fade)
+	var talk_layer := CanvasLayer.new()
+	talk_layer.layer = 6
+	add_child(talk_layer)
+	talk_ui = CutsceneUI.new()
+	talk_ui.fade = 0.0
+	talk_ui.bars = 0.0
+	talk_ui.skippable = false
+	chatter_ui = CutsceneUI.new()
+	chatter_ui.fade = 0.0
+	chatter_ui.bars = 0.0
+	chatter_ui.skippable = false
+	chatter_ui.remark = true
+	chatter_ui.small = true
+	talk_layer.add_child(chatter_ui)
+	talk_layer.add_child(talk_ui)
 	var menu_layer := CanvasLayer.new()
 	menu_layer.layer = 10
 	add_child(menu_layer)
@@ -221,6 +291,10 @@ const FALL_LIMIT := -10.0
 func _physics_process(_delta: float) -> void:
 	if room == null:
 		return
+	if _settle_frames > 0:
+		_settle_frames -= 1
+		if _settle_frames == 0:
+			_settle_followers()
 	for walker in party:
 		if walker.global_position.y < FALL_LIMIT:
 			if walker == leader:
@@ -251,6 +325,9 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_update_talk_marker(delta)
+	_ambient_chatter()
+	_wrong_way(delta)
 	if room:
 		room.cut_away(camera.global_position)
 	if _message_left > 0.0:
@@ -265,15 +342,29 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("menu") and not changing and not pause_menu.visible:
 		pause_menu.open()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("confirm") and not changing and not get_tree().paused:
-		swing()
+	elif (event.is_action_pressed("use_tool") or event.is_action_pressed("switch_tool")) and not changing and not in_scene and not get_tree().paused:
+		# Tools have their own buttons (Confirm stays for talking and the sword).
+		if event.is_action_pressed("use_tool"):
+			tools.press_use()  # the bag aims while it's held
+		else:
+			tools.switch()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_released("use_tool"):
+		tools.release_use()
+	elif event.is_action_pressed("confirm") and not changing and not in_scene and not get_tree().paused:
+		if talk_target:
+			_talk_to(talk_target)
+		elif _room_confirm_verb() != "":
+			room.get_node("Decor").call("on_confirm", self)  # the room's own use (a marble throw)
+		else:
+			swing()
 		get_viewport().set_input_as_handled()
 
 
 ## Wyr swings: the blow lands a moment later (see _swing_lands).
 func swing() -> void:
-	if leader.swing_left > 0.0 or changing:
-		return
+	if leader.swing_left > 0.0 or changing or not room.dungeon:
+		return  # no swinging a sheathed sword at the camp
 	leader.swing_left = SWING_SECONDS
 	leader.figure.animate("attack")
 	Sfx.play("swing")
@@ -352,6 +443,11 @@ func _load_room(path: String, entry_name: String) -> void:
 	room = (load(path) as PackedScene).instantiate() as FieldRoom
 	room_path = path
 	add_child(room)
+	if tools:
+		tools.clear()
+	# The room's music (the same track carries on through doors) and ground.
+	Sfx.music(room.music)
+	Footsteps.ground = room.ground
 	_env.background_color = room.background
 	_env.ambient_light_color = room.ambient
 	_env.ambient_light_energy = room.ambient_energy
@@ -368,10 +464,22 @@ func _load_room(path: String, entry_name: String) -> void:
 		enemy.touched.connect(func(e: FieldEnemy): engage(e, CAUGHT))
 		enemy.spotted.connect(func(_e: FieldEnemy): Sfx.play("counter_ready"))
 	_last_entry = entry_name
+	_ambient_next = {}
+	if chatter_ui:
+		stop_chatter()
 	var spot := room.entry(entry_name)
 	var at := spot.global_position if spot else Vector3.ZERO
 	var face := spot.global_rotation.y if spot else 0.0
 	place_party(at, face)
+	# The room's own goings-on (the camp's scenes and people).
+	var decor := room.get_node_or_null("Decor")
+	if decor and decor.has_method("field_enter"):
+		decor.call_deferred("field_enter", self)
+	# Weapons out in dungeons, put away anywhere else (Wyr's sword sheathed,
+	# the staffs on their backs).
+	for walker in party:
+		if walker.figure:
+			Actor.sheathe(walker.figure, not room.dungeon)
 	camera.set_home(room.camera_yaw, room.camera_pitch, room.camera_distance)
 	_doors_armed = false
 	rooms_entered += 1
@@ -381,19 +489,506 @@ func _load_room(path: String, entry_name: String) -> void:
 	room_changed.emit(path)
 
 
-## The leader here, the followers lined up behind.
+## The leader here, the followers lined up behind. (A follower that lands
+## behind a wall or off the floor is moved to the leader: _settle_followers.)
 func place_party(at: Vector3, face: float) -> void:
 	leader.place(at, face)
 	leader.lay_trail_behind(SPACING * party.size() + 1.0)
 	for i in range(1, party.size()):
 		var behind := FieldWalker.trail_point(leader, SPACING * i)
 		party[i].place(behind + Vector3(0, 0.05, 0), face)
+	_settle_frames = SETTLE_FRAMES
+
+
+## Everyone where they were (after a fight): the leader on the first spot,
+## the followers on theirs, the trail running through them.
+func place_party_at(spots: Array, face: float) -> void:
+	leader.place(spots[0], face)
+	var back: Array = []
+	for i in range(spots.size() - 1, 0, -1):
+		back.append(spots[i])
+	leader.lay_trail_through(back)
+	for i in range(1, mini(party.size(), spots.size())):
+		party[i].place(Vector3(spots[i]) + Vector3(0, 0.05, 0), face)
+	_settle_frames = SETTLE_FRAMES
+
+
+## Physics frames after placing the party before checking the followers
+## (the room's collision shapes are only in place after a frame or two).
+const SETTLE_FRAMES := 2
+var _settle_frames := 0
+
+
+## A follower behind a wall from the leader, or with no floor under it,
+## joins the leader instead.
+func _settle_followers() -> void:
+	var space := get_world_3d().direct_space_state
+	var chest := Vector3(0, 1.0, 0)
+	for i in range(1, party.size()):
+		var w := party[i]
+		var blocked := not space.intersect_ray(PhysicsRayQueryParameters3D.create(leader.global_position + chest, w.global_position + chest, 1)).is_empty()
+		var no_floor := space.intersect_ray(PhysicsRayQueryParameters3D.create(w.global_position + chest, w.global_position + Vector3(0, -2.0, 0), 1)).is_empty()
+		if blocked or no_floor:
+			w.place(leader.global_position + Vector3(0, 0.05, 0), leader.facing)
+			settled.append(i)
 
 
 func _on_door(door: FieldDoor) -> void:
 	if changing or not _doors_armed or door.to_room == "":
 		return
 	go_to(door.to_room, door.to_entry)
+
+
+## What Confirm does in this room instead of swinging ("Throw" in the
+## marble puzzle), or "" (the room's Decor: confirm_verb / on_confirm).
+func _room_confirm_verb() -> String:
+	if room == null or in_scene or changing:
+		return ""
+	var decor := room.get_node_or_null("Decor")
+	return String(decor.call("confirm_verb", self)) if decor and decor.has_method("confirm_verb") else ""
+
+
+## A small marker over whoever Confirm would talk to.
+func _update_talk_marker(delta: float) -> void:
+	talk_target = _find_talk_target() if leader else null
+	if _talk_marker == null:
+		_talk_marker = Props.node(self)
+		_talk_marker.name = "TalkMarker"
+		Props.box(_talk_marker, Vector3(0.16, 0.16, 0.16), Vector3.ZERO, Color(0.95, 0.8, 0.45), Vector3(45, 0, 45))
+	_talk_marker.visible = talk_target != null
+	if _talk_hint:
+		var room_verb := _room_confirm_verb() if talk_target == null else ""
+		_talk_hint.visible = talk_target != null or room_verb != ""
+		if talk_target:
+			# (Things say what you'd do with them: "Read", "Push"...)
+			_talk_hint.text = Keybinds.fill("{confirm}: " + String(talk_target.get_meta("examine", "Talk")))
+		elif room_verb != "":
+			_talk_hint.text = Keybinds.fill("{confirm}: " + room_verb)
+	if talk_target:
+		var top := 2.35 * talk_target.scale.y
+		_talk_marker.global_position = talk_target.global_position + Vector3(0, top + 0.08 * sin(Time.get_ticks_msec() / 250.0), 0)
+		_talk_marker.rotate_y(delta * 2.0)
+
+
+## Pushing at the edge of the area (its "bounds"): a follower calls Wyr
+## back, in a passing balloon (the game goes on).
+func _wrong_way(delta: float) -> void:
+	_remark_wait = maxf(_remark_wait - delta, 0.0)
+	if _remark_left > 0.0:
+		_remark_left -= delta
+		if _remark_left <= 0.0 and talk_ui.remark:
+			talk_ui.clear()
+			talk_ui.remark = false
+			talk_ui.anchor = null
+			_look_ahead_all()
+	if leader == null or in_scene or changing or party.size() < 2:
+		_edge_push = 0.0
+		return
+	var pushing := leader.steer.length() > 0.5 and Vector2(leader.velocity.x, leader.velocity.z).length() < leader.walk_speed * 0.35 \
+			and _near_bounds(leader.global_position)
+	_edge_push = _edge_push + delta if pushing else 0.0
+	if _edge_push >= EDGE_PUSH_SECONDS and _remark_wait <= 0.0:
+		_edge_push = 0.0
+		_remark_wait = REMARK_EVERY
+		remark_wrong_way()
+
+
+func _near_bounds(p: Vector3) -> bool:
+	for n in get_tree().get_nodes_in_group("bounds"):
+		var box := n as CSGBox3D
+		if box == null or not room.is_ancestor_of(box):
+			continue
+		var local := box.global_transform.affine_inverse() * p
+		var half := box.size / 2.0
+		if absf(local.x) <= half.x + 1.0 and absf(local.z) <= half.z + 1.0:
+			return true
+	return false
+
+
+## One of the others calls out (Albert or Merlowe, in turn).
+func remark_wrong_way() -> void:
+	var decor := room.get_node_or_null("Decor")
+	var l: Array = decor.wrong_way_line(_remark_i) if decor and decor.has_method("wrong_way_line") \
+			else [["", "That's not the way.", "default"], ["", "Wrong way, I think.", "default"]][_remark_i % 2]
+	_remark_i += 1
+	var who := party[1] if party.size() < 3 or _remark_i % 2 == 1 else party[2]
+	for walker in party:
+		if FieldState.member_name(party.find(walker)) == String(l[0]):
+			who = walker
+	remark(who.figure, String(l[0]), String(l[1]), String(l[2]))
+
+
+## A passing remark in a balloon over someone: no stopping, no Confirm.
+func remark(who: Combatant, speaker: String, line: String, voice := "default", seconds := 2.4, expression := "worried") -> void:
+	if in_scene:
+		return
+	var body := who.get_node_or_null("Body") as Node3D
+	var head := body.find_child("Head", true, false) as Node3D if body else null
+	talk_ui.camera = camera
+	talk_ui.anchor = head if head else who
+	talk_ui.anchor_lift = 0.62 * (body.scale.y if body else 1.0) if head else 2.2
+	talk_ui.remark = true
+	talk_ui.say(line, voice, speaker)
+	_remark_left = line.length() / CutsceneUI.TYPE_SPEED + seconds
+	if Face.of(who):
+		Face.of(who).show_expression(expression)
+		Face.of(who).look_at_point(leader.global_position + Vector3(0, 1.4, 0))
+
+
+# --- Small talk ---------------------------------------------------------------
+
+## People chatting among themselves: each [who, line] in turn, in small
+## balloons (no names), each staying a moment after it's typed. The game
+## goes on; `chatting` people can't be talked to until it's over. Returns
+## when it's done (or stopped by a scene or a conversation).
+func chatter(lines: Array, chatting: Array = []) -> void:
+	_chatter_id += 1
+	var id := _chatter_id
+	_chatter_running = true
+	for c in chatting:
+		if is_instance_valid(c):
+			(c as Node).set_meta("chatting", true)
+	for l in lines:
+		if id != _chatter_id:
+			break
+		var who := l[0] as Combatant
+		if not is_instance_valid(who):
+			continue
+		var body := who.get_node_or_null("Body") as Node3D
+		var head := body.find_child("Head", true, false) as Node3D if body else null
+		chatter_ui.camera = camera
+		chatter_ui.anchor = head if head else who
+		chatter_ui.anchor_lift = 0.62 * (body.scale.y if body else 1.0) if head else 2.2
+		chatter_ui.say(String(l[1]), "default", "")
+		if Face.of(who) and l.size() > 2:
+			Face.of(who).show_expression(String(l[2]))
+		await get_tree().create_timer(String(l[1]).length() / CutsceneUI.TYPE_SPEED + 1.8).timeout
+		if id == _chatter_id:
+			chatter_ui.clear()
+			await get_tree().create_timer(0.35).timeout
+	for c in chatting:
+		if is_instance_valid(c):
+			(c as Node).remove_meta("chatting")
+	if id == _chatter_id:
+		chatter_ui.clear()
+		chatter_ui.anchor = null
+		_chatter_running = false
+
+
+func stop_chatter() -> void:
+	_chatter_id += 1
+	_chatter_running = false
+	chatter_ui.clear()
+	chatter_ui.anchor = null
+
+
+## Small talk going on (between its lines too).
+func chattering() -> bool:
+	return _chatter_running or chatter_ui.text != ""
+
+
+## Ambient small talk: the nearest person with lines ("ambient", a pool
+## that rotates) says one when you come close, now and then.
+func _ambient_chatter() -> void:
+	if leader == null or in_scene or changing or chattering():
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	var best: Node3D = null
+	var best_d := AMBIENT_RANGE
+	for n in get_tree().get_nodes_in_group("talkable"):
+		var c := n as Node3D
+		if not c.visible or not c.has_meta("ambient") or c.has_meta("chatting"):
+			continue
+		if now < float(_ambient_next.get(c.get_instance_id(), 0.0)):
+			continue
+		var d := c.global_position.distance_to(leader.global_position)
+		if d < best_d:
+			best = c
+			best_d = d
+	if best == null:
+		return
+	var pool: Array = best.get_meta("ambient")
+	if pool.is_empty():
+		return
+	var i := int(best.get_meta("ambient_i", 0))
+	best.set_meta("ambient_i", i + 1)
+	_ambient_next[best.get_instance_id()] = now + AMBIENT_COOLDOWN
+	chatter([[best, pool[i % pool.size()]]])
+
+
+# --- Scenes and talking on the field -----------------------------------------
+
+## A scene starts on the field: the party stops, the letterbox comes in.
+## (A room's decor runs its own scenes with these: say, the camera's
+## hold_shot, Actor walks and gestures.)
+func scene_begin(letterbox := true) -> void:
+	in_scene = true
+	stop_chatter()
+	talk_ui.remark = false
+	_remark_left = 0.0
+	if letterbox:
+		_gather_party()
+	_set_frozen(true)
+	for walker in party:
+		walker.steer = Vector3.ZERO
+	talk_ui.clear()
+	talk_ui.camera = camera
+	if letterbox:
+		var tween := create_tween()
+		tween.tween_property(talk_ui, "bars", 1.0, 0.35)
+		await tween.finished
+
+
+## For a story scene the others step up beside Wyr (Albert on the left,
+## Merlowe on the right, a little behind), so they're in the shot when they
+## speak. Where that spot's blocked, they stay where they are.
+func _gather_party() -> void:
+	var fwd := leader.flat_forward()
+	var right := Vector3(-fwd.z, 0, fwd.x)
+	var decor := room.get_node_or_null("Decor")
+	var nav: FieldNav = decor.get("nav") if decor and "nav" in decor else null
+	for i in range(1, party.size()):
+		var side := -1.0 if i == 1 else 1.0
+		var spot := leader.global_position + right * side * 0.95 - fwd * 0.35
+		if nav and nav.inside_obstacle(spot, 0.3):
+			continue
+		var walker := party[i]
+		walker.velocity = Vector3.ZERO
+		var tween := walker.create_tween()
+		tween.tween_property(walker, "global_position", spot, 0.45).set_trans(Tween.TRANS_SINE)
+		walker.facing = leader.facing
+		if walker.figure and walker.figure.anim:
+			walker.figure.anim.speed_override = 2.0
+			tween.tween_callback(func(): walker.figure.anim.speed_override = -1.0)
+
+
+## In a scene: the party walks over to `spot` (the leader along the room's
+## walking grid if it has one, round things; the others falling in either
+## side) and turns to face `look_at`. Returns when they're there.
+func walk_party_to(spot: Vector3, look_at: Vector3, speed := 3.2) -> void:
+	var decor := room.get_node_or_null("Decor")
+	var nav: FieldNav = decor.get("nav") if decor and "nav" in decor else null
+	var path: Array = [spot]
+	if nav:
+		path = nav.route(leader.global_position, spot)
+	var fwd := look_at - spot
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.01 else leader.flat_forward()
+	var right := Vector3(-fwd.z, 0, fwd.x)
+	var walkers: Array = []
+	for walker in party:
+		walker.velocity = Vector3.ZERO
+		if walker.figure and walker.figure.anim:
+			walker.figure.anim.speed_override = 2.0
+		walkers.append(walker)
+	# The leader, corner by corner.
+	var at := leader.global_position
+	var lead := leader.create_tween()
+	var total := 0.0
+	for p in path:
+		var to := Vector3(p.x, at.y, p.z)
+		var leg := to - at
+		leg.y = 0.0
+		if leg.length() < 0.05:
+			continue
+		var yaw := atan2(-leg.x, -leg.z)
+		lead.tween_callback(func(): leader.facing = yaw)
+		lead.tween_property(leader, "global_position", to, leg.length() / speed)
+		total += leg.length() / speed
+		at = to
+	# The others: to their places beside the leader's spot, over the same time.
+	for i in range(1, party.size()):
+		var side := -1.0 if i == 1 else 1.0
+		var place := spot + right * side * 0.95 - fwd * 0.4
+		if nav and nav.inside_obstacle(place, 0.3):
+			place = spot + right * side * 0.45 - fwd * 1.1  # (no room beside: just behind)
+		place.y = party[i].global_position.y
+		var d := place - party[i].global_position
+		d.y = 0.0
+		if d.length() > 0.05:
+			party[i].facing = atan2(-d.x, -d.z)
+		var tw := party[i].create_tween()
+		tw.tween_interval(0.25 * i)
+		tw.tween_property(party[i], "global_position", place, maxf(total, 0.4))
+	await get_tree().create_timer(maxf(total, 0.4) + 0.25 * (party.size() - 1) + 0.05).timeout
+	for walker in walkers:
+		if walker.figure and walker.figure.anim:
+			walker.figure.anim.speed_override = -1.0
+		face_toward(walker.figure, look_at)
+
+
+## A shot framing everyone in a conversation (points: who's in it), from
+## the open side (`from` a rough direction: the camp's south by default).
+func frame(points: Array, seconds := 0.8, from := Vector3(0, 0, 1)) -> void:
+	var center := Vector3.ZERO
+	for p in points:
+		center += Vector3(p)
+	center /= maxf(points.size(), 1)
+	var spread := 0.0
+	for p in points:
+		spread = maxf(spread, Vector2(Vector3(p).x - center.x, Vector3(p).z - center.z).length())
+	# Look across the group's long side.
+	var a: Vector3 = points[0]
+	var b: Vector3 = points[points.size() - 1]
+	var across := Vector3(b.x - a.x, 0, b.z - a.z)
+	var side := Vector3(-across.z, 0, across.x).normalized() if across.length() > 0.3 else from.normalized()
+	if side.dot(from) < 0.0:
+		side = -side
+	side = (side + from.normalized() * 0.6).normalized()
+	var dist := spread * 1.7 + 3.4
+	var look := center + Vector3(0, 1.0, 0)
+	var pos := center + side * dist + Vector3(0, spread * 0.5 + 2.3, 0)
+	# Check the shot: pull back until everyone (head and feet) is in it.
+	var keep := camera.global_transform
+	var vp := get_viewport().get_visible_rect().size
+	for k in 8:
+		pos = center + side * dist + Vector3(0, spread * 0.5 + 2.3 + k * 0.3, 0)
+		camera.global_transform = Transform3D(Basis.looking_at(look - pos, Vector3.UP), pos)
+		var all_in := true
+		for p in points:
+			for h in [0.1, 2.2]:
+				var q := Vector3(p) + Vector3(0, h, 0)
+				var s := camera.unproject_position(q)
+				if camera.is_position_behind(q) or s.x < vp.x * 0.06 or s.x > vp.x * 0.94 or s.y < vp.y * 0.2 or s.y > vp.y * 0.86:
+					all_in = false
+		if all_in:
+			break
+		dist *= 1.25
+	camera.global_transform = keep
+	camera.hold_shot(pos, look, seconds)
+
+
+## Where everyone in the party stands (for framing).
+func party_points() -> Array:
+	var out: Array = []
+	for walker in party:
+		out.append(walker.global_position)
+	return out
+
+
+## The scene's over: the bars go, the camera follows the party again.
+func scene_end() -> void:
+	talk_ui.clear()
+	talk_ui.anchor = null
+	if talk_ui.bars > 0.0:
+		var tween := create_tween()
+		tween.tween_property(talk_ui, "bars", 0.0, 0.35)
+		await tween.finished
+	camera.release_shot()
+	_set_frozen(false)
+	in_scene = false
+	_look_ahead_all()
+
+
+## Everyone stops looking at whoever was talking: heads straight again,
+## faces back to neutral (the party and the people around).
+func _look_ahead_all() -> void:
+	var people: Array = []
+	for walker in party:
+		people.append(walker.figure)
+	people += get_tree().get_nodes_in_group("talkable")
+	for c in people:
+		if is_instance_valid(c) and Face.of(c):
+			Face.of(c).look_ahead()
+			Face.of(c).show_expression("neutral")
+
+
+## A line on the field: `who` (a figure, if on screen) shows the expression
+## and gestures; everyone near turns to look at them.
+func say(speaker: String, line: String, voice := "default", who: Combatant = null, expression := "neutral") -> void:
+	if who:
+		var face := Face.of(who)
+		if face:
+			face.show_expression(expression)
+			face.look_ahead()
+		if who.class_id != "knight":
+			Actor.gesture(who, Actor.TALK)
+		look_at_speaker(who)
+	# A balloon over their head (off screen, or nobody: the bottom bar).
+	talk_ui.anchor = null
+	if who:
+		var body := who.get_node_or_null("Body") as Node3D
+		var head := body.find_child("Head", true, false) as Node3D if body else null
+		talk_ui.anchor = head if head else who
+		talk_ui.anchor_lift = 0.62 * (body.scale.y if body else 1.0) if head else 2.2
+	await talk_ui.say(line, voice, speaker)
+	talk_ui.clear()
+
+
+## The party (and anyone else with a face nearby) turns to look at someone.
+func look_at_speaker(who: Node3D) -> void:
+	var at := who.global_position + Vector3(0, 1.5 * who.scale.y, 0)
+	var watchers: Array = []
+	for walker in party:
+		watchers.append(walker.figure)
+	for n in get_tree().get_nodes_in_group("talkable"):
+		watchers.append(n)
+	for c in watchers:
+		if c != who and is_instance_valid(c) and (c as Node3D).global_position.distance_to(who.global_position) < 9.0:
+			var face := Face.of(c)
+			if face:
+				face.look_at_point(at)
+
+
+## Turns someone (a field walker's figure or an NPC) to face a point.
+func face_toward(c: Node3D, at: Vector3) -> void:
+	var d := at - c.global_position
+	if Vector2(d.x, d.z).length() < 0.01:
+		return
+	var yaw := atan2(-d.x, -d.z)
+	for walker in party:
+		if walker.figure == c or walker == c:
+			walker.facing = yaw
+			# The figure turns now, not next physics frame: heads aimed at
+			# a speaker straight after this aim from the new facing.
+			if walker.figure:
+				walker.figure.rotation.y = yaw
+			return
+	var tween := c.create_tween()
+	tween.tween_property(c, "rotation:y", c.rotation.y + wrapf(yaw - c.rotation.y, -PI, PI), 0.3)
+
+
+## Talking to someone (Confirm, outside dungeons), or looking at something
+## (a sign, a cart: "examine" meta, in dungeons too): their "on_talk" plays
+## (a Callable that awaits its lines), framed like a scene.
+func _talk_to(who: Node3D) -> void:
+	stop_chatter()
+	var talk: Callable = who.get_meta("on_talk")
+	await scene_begin(false)  # a chat: no letterbox
+	var was_facing := who.rotation.y
+	var thing := who.has_meta("examine")  # (things don't turn round)
+	face_toward(leader, who.global_position)
+	if not thing:
+		face_toward(who, leader.global_position)
+	await talk.call(self)
+	await scene_end()
+	# Back to what they were doing, facing the way they were (unless the
+	# talk sent them somewhere: then they face where they went).
+	if is_instance_valid(who) and not thing and not who.has_meta("to_seat"):
+		var tween := who.create_tween()
+		tween.tween_property(who, "rotation:y", who.rotation.y + wrapf(was_facing - who.rotation.y, -PI, PI), 0.45)
+
+
+## The nearest talkable person in front of the leader, close enough (in a
+## dungeon only things to look at: Confirm swings otherwise).
+func _find_talk_target() -> Node3D:
+	if room == null or in_scene or changing:
+		return null
+	var best: Node3D = null
+	var best_d := TALK_REACH
+	var ahead := leader.flat_forward()
+	for n in get_tree().get_nodes_in_group("talkable"):
+		var c := n as Node3D
+		if not c.visible or not c.has_meta("on_talk") or c.has_meta("chatting"):
+			continue  # (busy talking among themselves: not yet)
+		if room.dungeon and not c.has_meta("examine"):
+			continue
+		var d := c.global_position - leader.global_position
+		d.y = 0.0
+		if d.length() < best_d and (d.length() < 0.8 or ahead.dot(d.normalized()) > 0.35):
+			best = c
+			best_d = d.length()
+	return best
 
 
 func _set_frozen(on: bool) -> void:
@@ -423,7 +1018,8 @@ func _start_fight(enemy: FieldEnemy, how: String) -> void:
 	f.how = how
 	for i in party.size():
 		f.party.append({"scene": FieldState.party[i], "pos": party[i].global_position, "facing": party[i].facing,
-				"hp": int(FieldState.hp[i]) if i < FieldState.hp.size() else -1})
+				"hp": int(FieldState.hp[i]) if i < FieldState.hp.size() else -1,
+				"look": FieldState.look(i), "name": FieldState.member_name(i)})
 	for e in enemies:
 		if e.gone or e.fighter_scene == null:
 			continue
@@ -473,7 +1069,10 @@ func _resume(f: FieldFight) -> void:
 			show_message("Escaped!")
 		_:
 			_load_room(f.room_path, "")
-			place_party(f.leader_pos, f.leader_facing)
+			if f.party_pos.size() == party.size():
+				place_party_at(f.party_pos, f.leader_facing)
+			else:
+				place_party(f.leader_pos, f.leader_facing)
 	last_fight = f
 
 
@@ -481,3 +1080,5 @@ func _resume(f: FieldFight) -> void:
 const ESCAPE_CALM := 2.0
 ## The fight that just ended (tests).
 var last_fight: FieldFight = null
+## Followers moved to the leader by _settle_followers (tests).
+var settled: Array = []

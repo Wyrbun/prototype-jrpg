@@ -26,8 +26,10 @@ var pouch := {}
 ## party stands after escaping, just in from the doorway).
 var exits: Array = []
 var can_escape := true
-## The soldiers can't be steered yet.
+## The soldiers can't be steered (never in the Prologue: Wyr only).
 var lock_steering := true
+## A boss fight (its own music).
+var boss := false
 ## The field camera's angle when it started (the fight starts from it).
 var camera_yaw := 0.0
 var camera_pitch := 40.0
@@ -42,6 +44,8 @@ var beaten: Array = []
 var exit_index := -1
 ## The leader's position at the end (room coordinates).
 var leader_pos := Vector3.ZERO
+## Everyone's position at the end (room coordinates), the leader first.
+var party_pos: Array = []
 var leader_facing := 0.0
 ## Victory: experience and items found.
 var experience := 0

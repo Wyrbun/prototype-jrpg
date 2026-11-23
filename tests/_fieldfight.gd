@@ -131,9 +131,25 @@ func _process(d) -> bool:
 		10:
 			if t < 0.2: return false
 			check(b.field_director.ap_regen_allowed(), "back up: AP recharges again")
+			var dir_ := b.field_director
+			check(dir_._zones.size() == 1, "the escape zone shows on the floor in front of the door")
+			var c: Vector3 = Vector3(dir_.fight.area.get_center().x, 0, dir_.fight.area.get_center().y)
+			# Far from the door, heading its way: no escape.
+			b.controlled.global_position = Vector3(0, 0, 1.5) - c
+			for i in 25:
+				dir_.tick_escape(Vector2(0, 1), 0.1)
+			check(not dir_.escaped and dir_.escape_time == 0.0, "heading for the door from across the room doesn't count")
+			# Beside the door (along the wall), heading out: no escape either.
+			b.controlled.global_position = Vector3(4.5, 0, 8.5) - c
+			for i in 25:
+				dir_.tick_escape(Vector2(0, 1), 0.1)
+			check(not dir_.escaped, "along the wall, outside the doorway: no escape")
+			# In the zone, heading out.
+			b.controlled.global_position = Vector3(0.8, 0, 8.0) - c
+			check(dir_.in_zone(0, Vector3(0.8, 0, 8.0)), "in front of the door is in the zone")
 			for i in 21:
-				b.field_director.tick_escape(Vector2(0, 1), 0.1)
-			check(b.field_director.escaped, "heading for the door for 2 s: escaped")
+				dir_.tick_escape(Vector2(0, 1), 0.1)
+			check(dir_.escaped, "in front of the door, heading out for 2 s: escaped")
 			next()
 		11:
 			f = find(FieldScene)

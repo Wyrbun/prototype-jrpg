@@ -69,7 +69,7 @@ func _process(d) -> bool:
 		3:
 			if wait(1.0): return false
 			moved_sneak = rat.global_position.distance_to(mark)
-			check(absf(mark_face - 0.5) < 0.08, "Sneak walks at half speed (pace %.2f)" % mark_face)
+			check(absf(mark_face - FieldScene.SNEAK_SHARE) < 0.08, "Sneak walks (pace %.2f)" % mark_face)
 			Input.action_release("sneak")
 		4:
 			if t < 0.3: return false
@@ -82,7 +82,7 @@ func _process(d) -> bool:
 			release_all()
 			var moved_full := rat.global_position.distance_to(mark)
 			check(mark_face > 0.95, "full speed: pace 1 (%.2f)" % mark_face)
-			check(moved_full > 1.3 and absf(moved_sneak / moved_full - 0.5) < 0.12, "the patrol keeps the leader's pace (%.2f m sneaking, %.2f m walking)" % [moved_sneak, moved_full])
+			check(moved_full > 1.3 and absf(moved_sneak / moved_full - FieldScene.SNEAK_SHARE) < 0.12, "the patrol keeps the leader's pace (%.2f m sneaking, %.2f m walking)" % [moved_sneak, moved_full])
 			check(rat.state == FieldEnemy.State.UNAWARE and kob.state == FieldEnemy.State.UNAWARE, "out of sight: nobody noticed")
 			check(not is_equal_approx(kob.facing, PI), "the guard looks about while the leader moves (%.2f)" % kob.facing)
 			# In front of the Kobold, standing still: seen.

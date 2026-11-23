@@ -1,0 +1,720 @@
+class_name MineDecor
+extends Node3D
+## Dresses a room of Geldast's Coal Mines, Floor 1 (the rooms' "Decor";
+## the rooms themselves are drawn from Thiago's map), and runs what
+## happens there. A working mine left in a hurry: timber props, rails and
+## carts, lamps, a coal seam, tools where they were dropped, and nobody
+## about. No enemies on this floor (Thiago): the party finds it strangely
+## quiet.
+##
+## kind: "tunnel" (in from the camp), "cave" (the big working), "passage"
+## (the old workings winding round to the way down).
+##
+## Places come from the room's Spots (Marker3D): door_<line> / at_<line>
+## at each doorway (the doorway's middle / 1.6 m in; "width" metadata),
+## line_<i> down the tunnel's middle, and named spots (lamps, the sign...).
+##
+## The cart: in the cave it's jammed in the side doorway, so the way
+## round is the long one. From the passage side Wyr can push it through
+## (flag "mine_cart_pushed"): a shortcut back.
+
+@export var kind := "tunnel"
+
+const WOOD := Color(0.4, 0.31, 0.22)
+const WOOD_DARK := Color(0.3, 0.23, 0.17)
+const COAL := Color(0.09, 0.09, 0.1)
+const IRON := Color(0.26, 0.25, 0.25)
+const ROCK := Color(0.36, 0.33, 0.3)
+const SIGN_TEXT := [
+	"NORTH WORKINGS. Seam four closed by order of the foreman.",
+	"Keep your lamp lit. Keep clear of the old air shafts.",
+]
+
+var field: FieldScene = null
+## The save point's screen and its hum (the passage).
+var screen: Label3D = null
+## The glass is 0.5 m wide; text keeps 0.04 m in from each side.
+const SCREEN_W := 0.42
+const SCREEN_PIXEL := 0.002
+var hum: AudioStreamPlayer3D = null
+var _screen_busy := false
+var _blink := 0.0
+var _solids: Array[Node3D] = []  # what blocks the side doorway while the cart's there
+var _cart: Node3D = null
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.seed = hash(kind) + 41
+	match kind:
+		"tunnel":
+			_tunnel()
+		"cave":
+			_cave()
+		"passage":
+			_passage()
+	_wall_dressing()
+
+
+func spot(spot_name: String) -> Marker3D:
+	var spots := get_parent().get_node_or_null("Spots")
+	return spots.get_node_or_null(spot_name) as Marker3D if spots else null
+
+
+func _at(spot_name: String) -> Vector3:
+	var s := spot(spot_name)
+	return s.position if s else Vector3.ZERO
+
+
+# --- The rooms -----------------------------------------------------------------
+
+func _tunnel() -> void:
+	var line: Array[Vector3] = []
+	var i := 0
+	while spot("line_%d" % i):
+		line.append(_at("line_%d" % i))
+		i += 1
+	# Rails all the way in from the camp (and on beyond, into the cave).
+	var path: Array[Vector3] = [_at("door_camp")]
+	path.append_array(line)
+	path.append(_at("door_tc"))
+	_rails(path)
+	# Timber frames across the tunnel every few metres, a lamp on every
+	# other one (the ones near the camp still lit; the far ones out).
+	var frames := 0
+	var along := 0.0
+	for j in range(1, path.size()):
+		along += path[j].distance_to(path[j - 1])
+		if along < 3.2:
+			continue
+		along = 0.0
+		var dir := (path[j] - path[j - 1]).normalized()
+		_frame_across(path[j], dir, frames % 2 == 0, frames < 3)
+		frames += 1
+	# A spill of daylight from the camp end.
+	Props.light(self, _at("at_camp") + Vector3(0, 2.2, 0), Color(0.9, 0.92, 0.95), 1.0, 7.0)
+	# A cart left by the rails, a crate, a dropped pick.
+	var mid := line[line.size() / 2] if not line.is_empty() else Vector3.ZERO
+	_crate(mid + Vector3(1.0, 0, 0.6), 12.0)
+	_pick(mid + Vector3(-0.9, 0, -1.8), 70.0)
+
+
+func _cave() -> void:
+	# The rails come in from the tunnel and end at a buffer by a loaded cart.
+	var start := _at("door_tc")
+	var end := _at("rail_end")
+	var rail: Array[Vector3] = [start, end]
+	_rails(rail)
+	var dir := (end - start).normalized()
+	var yaw := atan2(-dir.x, -dir.z)
+	Props.box(self, Vector3(1.7, 0.5, 0.3), end + dir * 0.5 + Vector3(0, 0.25, 0), WOOD_DARK, Vector3(0, rad_to_deg(yaw), 0))
+	_coal_cart(end - dir * 1.4, rad_to_deg(yaw), true)
+	_solid(Vector3(1.2, 1.2, 1.7), end - dir * 1.4 + Vector3(0, 0.6, 0), rad_to_deg(yaw))
+	# Crates, tools where they were dropped, a lantern on its side.
+	var crates := _at("crates")
+	for k in 4:
+		_crate(crates + Vector3(_rng.randf_range(-1.2, 1.2), 0, _rng.randf_range(-0.9, 0.9)) + Vector3(0, 0.8 if k == 3 else 0.0, 0), _rng.randf_range(0, 40))
+	_solid(Vector3(2.6, 1.2, 2.0), crates + Vector3(0, 0.6, 0))
+	var tools := _at("tools")
+	_pick(tools, 20.0)
+	_pick(tools + Vector3(0.9, 0, 0.4), -60.0)
+	_shovel(tools + Vector3(-0.8, 0, -0.3), 100.0)
+	Props.cyl(self, 0.12, 0.12, 0.3, tools + Vector3(0.3, 0.12, -0.9), IRON, Vector3(0, 0, 90), 6)
+	# Lamps on posts.
+	for k in 2:
+		_post_lamp(_at("lamp_%d" % k), true)
+	# The coal seam the miners were working.
+	_seam(_at("seam"), 7.0)
+	# The side doorway: the cart jammed in it, or pushed aside.
+	var side := spot("at_cp_left")
+	if side:
+		var w := float(side.get_meta("width", 3.0))
+		var inward := -side.basis.z  # into the room
+		if FieldState.flag("mine_cart_pushed"):
+			# It rolled through and came to rest against the wall.
+			_coal_cart(side.position + inward * 1.6 + side.basis.x * (w * 0.5 + 0.4), rad_to_deg(side.rotation.y) + 70.0, false)
+		else:
+			_cart = _coal_cart(side.position, rad_to_deg(side.rotation.y) + 90.0, false)
+			_solids.append(_solid(Vector3(w + 0.6, 2.0, 1.2), side.position + Vector3(0, 1.0, 0), rad_to_deg(side.rotation.y)))
+			_examine(_cart, "Look", _cart_stuck)
+
+
+func _passage() -> void:
+	# Older workings: fewer timbers, rubble, the lamps mostly gone.
+	for k in 3:
+		var at := spot("lamp_%d" % k)
+		if at:
+			_post_lamp(at.position, k == 0)  # only one still lit
+	for k in 2:
+		if spot("rubble_%d" % k):
+			_rubble(_at("rubble_%d" % k), 1.4)
+	# The sign at the top of the loop.
+	var s := spot("sign")
+	if s:
+		var sign := Props.node(self, s.position, rad_to_deg(s.rotation.y))
+		Props.box(sign, Vector3(0.12, 1.5, 0.12), Vector3(0, 0.75, 0), WOOD_DARK)
+		Props.box(sign, Vector3(1.3, 0.6, 0.08), Vector3(0, 1.45, 0), WOOD, Vector3(0, 0, -3))
+		for line_i in 3:
+			Props.box(sign, Vector3(0.9 - line_i * 0.15, 0.04, 0.02), Vector3(-0.1, 1.6 - line_i * 0.13, 0.05), Color(0.16, 0.13, 0.1))
+		_solid(Vector3(0.3, 1.6, 0.3), s.position + Vector3(0, 0.8, 0))
+		_examine(sign, "Read", _read_sign)
+	# The side way: the cart's back end, jammed in from the cave side.
+	var side := spot("at_cp_left")
+	if side and not FieldState.flag("mine_cart_pushed"):
+		var w := float(side.get_meta("width", 3.0))
+		var outward := side.basis.z  # towards the doorway (and the cave)
+		_cart = _coal_cart(side.position + outward * 0.9, rad_to_deg(side.rotation.y) + 90.0, false)
+		_solids.append(_solid(Vector3(w + 0.6, 2.0, 1.2), side.position + outward * 0.9 + Vector3(0, 1.0, 0), rad_to_deg(side.rotation.y)))
+		_examine(_cart, "Push", _push_cart)
+	# An old air shaft coming down in the outer wall: daylight, and a rope
+	# someone cut.
+	if spot("shaft"):
+		_air_shaft(_at("shaft"))
+	# The save point: an old terminal the miners dug around.
+	if spot("terminal"):
+		_terminal(_at("terminal"))
+	# The way down: rough steps cut into the rock, going into the dark.
+	var down := spot("door_next")
+	if down:
+		var w := float(down.get_meta("width", 3.0))
+		var out := down.basis.z  # beyond the doorway
+		for k in 5:
+			Props.box(self, Vector3(w - 0.4, 0.2, 0.55), down.position + out * (0.4 + k * 0.5) + Vector3(0, -0.05 - k * 0.22, 0), ROCK.darkened(0.15 + k * 0.12), Vector3(0, rad_to_deg(down.rotation.y), 0))
+		_frame_across(down.position, out, false, false)
+
+
+# --- What happens -------------------------------------------------------------
+
+## The field arrived in this room.
+func field_enter(f: FieldScene) -> void:
+	field = f
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	if screen and not _screen_busy:
+		_blink += delta
+		screen.text = "> _" if fmod(_blink, 1.0) < 0.5 else ">"
+	if hum:
+		var percent := Settings.sound_volume() * Settings.master_volume() / 100.0
+		hum.volume_db = -14.0 + linear_to_db(maxf(percent, 0.01) / 100.0)
+	if field == null or field.in_scene or field.changing or field.leader == null:
+		return
+	var at := field.leader.global_position
+	match kind:
+		"tunnel":
+			if not FieldState.flag("mine_entered") and at.distance_to(global_position + _at("at_camp")) > 4.0:
+				FieldState.set_flag("mine_entered")
+				_banter([[1, "Albert", "Huh. I thought a mine would be louder.", "albert", "neutral"]])
+		"cave":
+			if not FieldState.flag("mine_cave_seen") and at.distance_to(global_position + _at("at_tc")) > 3.0:
+				FieldState.set_flag("mine_cave_seen")
+				_banter([
+					[2, "Merlowe", "Picks, shovels, a loaded cart... all left where they were dropped.", "merlowe", "worried"],
+					[1, "Albert", "It's strangely quiet, isn't it? Not a soul.", "albert", "worried"],
+				])
+		"passage":
+			if not FieldState.flag("mine_quiet") and spot("quiet") and at.distance_to(global_position + _at("quiet")) < 4.0:
+				FieldState.set_flag("mine_quiet")
+				_banter([
+					[1, "Albert", "Not even a rat down here.", "albert", "worried"],
+					[2, "Merlowe", "Rats are the first to leave when something's wrong.", "merlowe", "stern"],
+				])
+
+
+## Lines over the party's heads one after another, while you keep
+## walking ([party index, name, line, voice, expression]).
+func _banter(lines: Array) -> void:
+	for l in lines:
+		if field == null or field.in_scene or field.changing or not is_inside_tree():
+			return
+		var who: Combatant = field.party[int(l[0])].figure if field.party.size() > int(l[0]) else null
+		if who == null:
+			continue
+		field.remark(who, String(l[1]), String(l[2]), String(l[3]), 2.4, String(l[4]))
+		await get_tree().create_timer(String(l[2]).length() / CutsceneUI.TYPE_SPEED + 2.6).timeout
+
+
+func _read_sign(f: FieldScene) -> void:
+	for line in SIGN_TEXT:
+		await f.say("", line, "none")
+	if not FieldState.flag("mine_sign_read"):
+		FieldState.set_flag("mine_sign_read")
+		await f.say("Albert", "Old air shafts... that'll be how the treasure hunters get in.", "albert", f.party[1].figure, "worried")
+
+
+func _look_at_shaft(f: FieldScene) -> void:
+	await f.say("Merlowe", "One of the old air shafts. There's daylight at the top.", "merlowe", f.party[2].figure)
+	await f.say("Albert", "And a rope... cut through. Clean, too. That was a blade.", "albert", f.party[1].figure, "worried")
+	await f.say("Merlowe", "Cut from down here. Whoever came in this way didn't want anyone following.", "merlowe", f.party[2].figure, "stern")
+
+
+## The terminal: the screen types, everyone's rested (HP; not the pouch,
+## for now), and a lost fight comes back here.
+func _use_terminal(f: FieldScene) -> void:
+	# The camera glides round to face the screen (Thiago); the chat's end
+	# gives it back to the party.
+	f.camera.hold_shot(screen_view_from(), screen_middle(), 0.9)
+	await get_tree().create_timer(0.9).timeout
+	if not FieldState.flag("mine_terminal_seen"):
+		await f.say("Albert", "What is this thing? It's... humming.", "albert", f.party[1].figure, "surprised")
+		await f.say("Merlowe", "It's older than the mine. The miners dug around it, not through it.", "merlowe", f.party[2].figure)
+	_screen_busy = true
+	await _type_on_screen("> STORE SESSION")
+	await get_tree().create_timer(0.5).timeout
+	_beep(1320.0)
+	await get_tree().create_timer(0.12).timeout
+	_beep(1760.0)
+	screen.text = "> STORE SESSION\nSESSION STORED."
+	FieldState.rest(f.room.scene_file_path, "from_below")
+	f.show_message("Everyone's HP is restored.")
+	await get_tree().create_timer(1.2).timeout
+	if not FieldState.flag("mine_terminal_seen"):
+		FieldState.set_flag("mine_terminal_seen")
+		await f.say("Albert", "\"Session stored\"? Stored where?", "albert", f.party[1].figure, "worried")
+		await f.say("Merlowe", "Strange... I feel rested, just standing near it.", "merlowe", f.party[2].figure)
+	_screen_busy = false
+
+
+## The middle of the terminal's glass, and where to look at it from (in
+## front of it, a little above).
+func screen_middle() -> Vector3:
+	return screen.global_position + screen.global_basis.x * (SCREEN_W / 2.0) - Vector3(0, 0.16, 0)
+
+
+func screen_view_from() -> Vector3:
+	var out := screen.global_basis.z
+	out.y = 0.0
+	return screen_middle() + out.normalized() * 1.5 + Vector3(0, 0.45, 0)
+
+
+func _type_on_screen(line: String) -> void:
+	for k in line.length() + 1:
+		screen.text = line.substr(0, k) + "_"
+		if k > 1 and line[k - 1] != " ":
+			_beep(2400.0, 0.012, -26.0)
+		await get_tree().create_timer(0.06).timeout
+
+
+## A short square-wave beep from the terminal.
+func _beep(freq: float, seconds := 0.07, db := -18.0) -> void:
+	if hum == null:
+		return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = MineDecor.tone(freq, seconds)
+	p.unit_size = 3.0
+	p.max_distance = 14.0
+	var percent := Settings.sound_volume() * Settings.master_volume() / 100.0
+	p.volume_db = db + linear_to_db(maxf(percent, 0.01) / 100.0)
+	hum.get_parent().add_child(p)
+	p.position = hum.position
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
+func _cart_stuck(f: FieldScene) -> void:
+	await f.say("Merlowe", "It's wedged in the doorway. Caught on something on the far side.", "merlowe", f.party[2].figure)
+
+
+func _push_cart(f: FieldScene) -> void:
+	await f.say("Merlowe", "That's the cart from the cave, from the back. Give it a push, Wyr.", "merlowe", f.party[2].figure)
+	Actor.gesture(f.leader.figure, Actor.HAUL)
+	await get_tree().create_timer(0.5).timeout
+	# It rolls off through the doorway into the cave.
+	var side := spot("at_cp_left")
+	var away := side.basis.z if side else Vector3(1, 0, 0)
+	var tween := _cart.create_tween()
+	tween.tween_property(_cart, "position", _cart.position + away * 4.0, 1.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	Actor.fade(_cart, 0.0, 1.4)
+	await tween.finished
+	_cart.visible = false
+	_cart.remove_from_group("talkable")
+	for s in _solids:
+		s.queue_free()
+	_solids.clear()
+	FieldState.set_flag("mine_cart_pushed")
+	await f.say("Albert", "And there's a way back to the big cave. Handy.", "albert", f.party[1].figure, "happy")
+
+
+# --- Pieces -------------------------------------------------------------------
+
+## The save point: a beige terminal half dug out of the rock by the miners,
+## timber propped over it, a green screen with a blinking cursor, cables
+## into the wall, and a faint hum with computer chirps (so you can hear
+## which way it is).
+func _terminal(near: Vector3) -> void:
+	var wall := _nearest_wall(near)
+	if wall == null:
+		return
+	var out: Vector3 = wall.get_meta("out")
+	var face := wall.position - out * (wall.size.z / 2.0)
+	var along := wall.basis.x.normalized()
+	var at := face + along * (near - face).dot(along)
+	at.y = 0.0
+	var t := Props.node(self, at, rad_to_deg(atan2(-out.x, -out.z)))  # +Z into the room
+	var beige := Color(0.7, 0.66, 0.56)
+	var metal := Color(0.34, 0.35, 0.36)
+	# Dug out of the rock: loose stone round it, timber propped over it.
+	for s in [-1.0, 1.0]:
+		Props.box(t, Vector3(0.22, 2.3, 0.22), Vector3(s * 0.85, 1.15, 0.15), WOOD)
+	Props.box(t, Vector3(1.95, 0.22, 0.3), Vector3(0, 2.35, 0.15), WOOD_DARK)
+	for k in 5:
+		Props.box(t, Vector3(0.35, 0.25, 0.3), Vector3(_rng.randf_range(-1.1, 1.1), 0.12, _rng.randf_range(0.3, 0.9)), ROCK.darkened(0.15), Vector3(0, _rng.randf_range(0, 90), 0))
+	# A metal desk, half in the rock.
+	Props.box(t, Vector3(1.2, 0.08, 0.7), Vector3(0, 0.76, 0.2), metal)
+	for s in [-1.0, 1.0]:
+		Props.box(t, Vector3(0.08, 0.76, 0.6), Vector3(s * 0.55, 0.38, 0.2), metal.darkened(0.15))
+	# The monitor: a deep beige box, the screen set into it.
+	Props.box(t, Vector3(0.62, 0.52, 0.5), Vector3(0, 1.08, 0.12), beige)
+	Props.box(t, Vector3(0.44, 0.38, 0.3), Vector3(0, 1.06, -0.2), beige.darkened(0.12))
+	Props.box(t, Vector3(0.5, 0.38, 0.02), Vector3(0, 1.1, 0.375), Color(0.05, 0.11, 0.07))
+	# The keyboard.
+	Props.box(t, Vector3(0.56, 0.05, 0.2), Vector3(0, 0.83, 0.45), beige.darkened(0.05), Vector3(8, 0, 0))
+	for row in 3:
+		Props.box(t, Vector3(0.48, 0.012, 0.035), Vector3(0, 0.865 + row * 0.006, 0.39 + row * 0.05), beige.darkened(0.25), Vector3(8, 0, 0))
+	# Cables into the rock.
+	for k in 3:
+		Props.box(t, Vector3(0.04, 0.04, 0.6), Vector3(-0.15 + k * 0.15, 0.85 - k * 0.12, -0.35), Color(0.12, 0.12, 0.12), Vector3(-25 + k * 15, 0, 0))
+	# The screen's text, glowing faintly.
+	screen = Label3D.new()
+	screen.text = "> _"
+	screen.font_size = 24
+	screen.pixel_size = SCREEN_PIXEL
+	# Kept inside the glass: wrapped to its width (less a margin).
+	screen.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	screen.width = SCREEN_W / SCREEN_PIXEL
+	screen.modulate = Color(0.55, 0.95, 0.62)
+	screen.outline_size = 0
+	screen.shaded = false
+	screen.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	screen.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	screen.position = Vector3(-0.21, 1.25, 0.39)
+	t.add_child(screen)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(0.5, 0.95, 0.6)
+	glow.light_energy = 0.3
+	glow.omni_range = 2.2
+	glow.position = Vector3(0, 1.1, 0.7)
+	t.add_child(glow)
+	# The hum.
+	hum = AudioStreamPlayer3D.new()
+	hum.stream = MineDecor.hum_loop()
+	hum.unit_size = 2.5
+	hum.max_distance = 18.0
+	hum.position = Vector3(0, 1.1, 0.3)
+	t.add_child(hum)
+	hum.play()
+	_solid(Vector3(1.4, 1.4, 1.0), at - out * 0.3 + Vector3(0, 0.7, 0), rad_to_deg(wall.rotation.y))
+	var use_at := Props.node(t, Vector3(0, 0, 0.7))
+	_examine(use_at, "Use", _use_terminal)
+
+
+static var _hum: AudioStreamWAV = null
+static var _tones := {}
+const RATE := 22050
+
+
+## The terminal's sound, made in code: a low hum and a little hiss under a
+## slow, looping pattern of soft computer chirps (6 s, seamless).
+static func hum_loop() -> AudioStreamWAV:
+	if _hum:
+		return _hum
+	var seconds := 6.0
+	var n := int(RATE * seconds)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	# [start, pitch, length]
+	var chirps := [[0.4, 1320.0, 0.05], [0.5, 1760.0, 0.04], [1.6, 990.0, 0.06], [2.9, 1480.0, 0.04],
+			[3.0, 1320.0, 0.04], [3.1, 1175.0, 0.05], [4.4, 880.0, 0.08], [5.3, 1660.0, 0.03]]
+	for i in n:
+		var t := float(i) / RATE
+		var v := 0.07 * sin(TAU * 110.0 * t) + 0.035 * sin(TAU * 220.0 * t) + 0.012 * (rng.randf() * 2.0 - 1.0)
+		for c in chirps:
+			var dt := t - float(c[0])
+			if dt >= 0.0 and dt < float(c[2]):
+				v += 0.16 * (1.0 - dt / float(c[2])) * (1.0 if sin(TAU * float(c[1]) * t) > 0.0 else -1.0)
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 32767.0))
+	_hum = AudioStreamWAV.new()
+	_hum.format = AudioStreamWAV.FORMAT_16_BITS
+	_hum.mix_rate = RATE
+	_hum.stereo = false
+	_hum.data = data
+	_hum.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_hum.loop_begin = 0
+	_hum.loop_end = n
+	return _hum
+
+
+## A short square-wave tone (made once per pitch and length).
+static func tone(freq: float, seconds: float) -> AudioStreamWAV:
+	var key := "%d:%d" % [int(freq), int(seconds * 1000.0)]
+	if _tones.has(key):
+		return _tones[key]
+	var n := int(RATE * seconds)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		var t := float(i) / RATE
+		var v := 0.3 * (1.0 - float(i) / n) * (1.0 if sin(TAU * freq * t) > 0.0 else -1.0)
+		data.encode_s16(i * 2, int(v * 32767.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.data = data
+	_tones[key] = w
+	return w
+
+
+## The shaft against the nearest wall to `near`: a timber-framed opening
+## going up into the rock, a column of pale daylight falling through it,
+## the rope hanging cut short and the rest of it coiled on the floor.
+func _air_shaft(near: Vector3) -> void:
+	var wall := _nearest_wall(near)
+	if wall == null:
+		return
+	var out: Vector3 = wall.get_meta("out")
+	var face := wall.position - out * (wall.size.z / 2.0)
+	var along := wall.basis.x.normalized()
+	var at := face + along * (near - face).dot(along)  # on the wall, level with the spot
+	at.y = 0.0
+	var yaw := rad_to_deg(atan2(-out.x, -out.z))  # the opening faces into the room
+	var shaft := Props.node(self, at, yaw)
+	# The opening: high up the rock face (a shaft coming down, not a way
+	# in), timber framed, and the shaft's dark mouth showing in the rock
+	# above it.
+	var top := float(wall.size.y)
+	Props.box(shaft, Vector3(0.95, 0.9, 0.1), Vector3(0, top - 0.6, 0.06), Color(0.05, 0.05, 0.05))
+	for s in [-1.0, 1.0]:
+		Props.box(shaft, Vector3(0.16, 1.05, 0.2), Vector3(s * 0.55, top - 0.6, 0.11), WOOD)
+	Props.box(shaft, Vector3(1.3, 0.16, 0.22), Vector3(0, top - 1.1, 0.11), WOOD_DARK)  # the sill
+	Props.box(shaft, Vector3(1.3, 0.16, 0.22), Vector3(0, top - 0.08, 0.11), WOOD_DARK)
+	Props.box(shaft, Vector3(0.95, 0.02, 0.95), Vector3(0, top + 0.01, -0.48), Color(0.04, 0.04, 0.04))  # the hole, from above
+	# Daylight slanting down out of it to the floor: a pale column
+	# (dithered) and a light.
+	var beam := Props.box(shaft, Vector3(0.75, top - 0.6, 0.55), Vector3(0, (top - 0.6) / 2.0, 0.55), Color(0.82, 0.85, 0.9), Vector3(-18, 0, 0))
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Actor.fade(beam, 0.25, 0.01)
+	Props.box(shaft, Vector3(1.0, 0.02, 0.9), Vector3(0, 0.02, 0.95), Color(0.42, 0.42, 0.4))  # the lit patch
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.8, 0.86, 0.95)
+	light.light_energy = 1.1
+	light.omni_range = 4.5
+	light.position = Vector3(0, top - 0.8, 0.7)
+	shaft.add_child(light)
+	# The rope: hanging out over the sill, cut off above head height
+	# (frayed end); the rest coiled on the floor where it fell.
+	Props.box(shaft, Vector3(0.05, 0.75, 0.05), Vector3(0.15, top - 1.45, 0.25), Color(0.55, 0.46, 0.32))
+	for k in 3:
+		Props.box(shaft, Vector3(0.02, 0.1, 0.02), Vector3(0.13 + k * 0.02, top - 1.85, 0.25), Color(0.6, 0.52, 0.38), Vector3(0, 0, -20 + k * 20))
+	for k in 3:
+		Props.cyl(shaft, 0.28 - k * 0.05, 0.28 - k * 0.05, 0.06, Vector3(-0.15, 0.04 + k * 0.06, 0.75), Color(0.55, 0.46, 0.32).darkened(k * 0.06), Vector3.ZERO, 8)
+	_solid(Vector3(0.7, 0.4, 0.7), at + out * 0.75 + Vector3(0, 0.2, 0))
+	var look_at := Props.node(shaft, Vector3(0, 0, 0.5))
+	_examine(look_at, "Look", _look_at_shaft)
+
+
+func _nearest_wall(near: Vector3) -> CSGBox3D:
+	var walls := get_parent().get_node_or_null("Geometry")
+	var best: CSGBox3D = null
+	var best_d := 99.0
+	for w in walls.get_children() if walls else []:
+		if not (w is CSGBox3D and String(w.name).begins_with("Wall_")) or (w as CSGBox3D).size.x < 1.6:
+			continue
+		var box := w as CSGBox3D
+		var out: Vector3 = box.get_meta("out", Vector3.ZERO)
+		var face := box.position - out * (box.size.z / 2.0)
+		var along := box.basis.x.normalized()
+		var off := (near - face).dot(along)
+		if absf(off) > box.size.x / 2.0 - 0.8:
+			continue  # it has to fit on this wall
+		var d := absf((near - face).dot(out))
+		if d < best_d:
+			best_d = d
+			best = box
+	return best
+
+
+## Something Confirm can be used on, in a dungeon ("Read", "Push"...).
+func _examine(node: Node3D, verb: String, action: Callable) -> void:
+	node.add_to_group("talkable")
+	node.set_meta("examine", verb)
+	node.set_meta("on_talk", action)
+
+
+func _solid(size: Vector3, at: Vector3, yaw := 0.0) -> CSGBox3D:
+	var b := CSGBox3D.new()
+	b.size = size
+	b.position = at
+	b.rotation_degrees.y = yaw
+	b.use_collision = true
+	b.visible = false
+	add_child(b)
+	return b
+
+
+func _rails(path: Array[Vector3]) -> void:
+	for j in range(1, path.size()):
+		var a := path[j - 1]
+		var b := path[j]
+		var d := b - a
+		d.y = 0.0
+		var length := d.length()
+		if length < 0.05:
+			continue
+		var yaw := rad_to_deg(atan2(-d.x, -d.z))
+		var mid := (a + b) / 2.0
+		var side := Vector3(-d.z, 0, d.x).normalized()
+		for s in [-0.5, 0.5]:
+			Props.box(self, Vector3(0.08, 0.1, length + 0.05), mid + side * s + Vector3(0, 0.1, 0), Props.RUST_DARK, Vector3(0, yaw, 0))
+		var ties := int(length / 0.75)
+		for k in ties:
+			Props.box(self, Vector3(1.5, 0.08, 0.22), a + d * ((k + 0.5) / float(ties)) + Vector3(0, 0.04, 0), Color(0.3, 0.23, 0.17), Vector3(0, yaw, 0))
+
+
+## A timber frame across a tunnel at `at` (going along `dir`): posts out to
+## the walls, a beam over, maybe a lamp hung from it.
+func _frame_across(at: Vector3, dir: Vector3, lamp: bool, lit: bool) -> void:
+	var side := Vector3(-dir.z, 0, dir.x).normalized()
+	var half := _half_width(at, side)
+	var yaw := rad_to_deg(atan2(-side.x, -side.z)) + 90.0
+	for s in [-1.0, 1.0]:
+		Props.box(self, Vector3(0.28, 2.7, 0.28), at + side * s * (half - 0.15) + Vector3(0, 1.35, 0), WOOD)
+	Props.box(self, Vector3(half * 2.0 + 0.2, 0.3, 0.32), at + Vector3(0, 2.75, 0), WOOD_DARK, Vector3(0, yaw - 90.0, 0))
+	# Cobwebs in the corners between the posts and the beam (some frames).
+	if _rng.randf() < 0.6:
+		var s := -1.0 if _rng.randf() < 0.5 else 1.0
+		var corner := at + side * s * (half - 0.35) + Vector3(0, 2.45, 0)
+		Props.cyl(self, 0.0, 0.42, 0.01, corner, Color(0.62, 0.61, 0.58), Vector3(90, yaw - 90.0, 180.0 if s > 0 else 0.0), 3)
+	if lamp:
+		Props.box(self, Vector3(0.03, 0.3, 0.03), at + Vector3(0, 2.45, 0), IRON)
+		if lit:
+			Props.glow(self, Vector3(0.2, 0.26, 0.2), at + Vector3(0, 2.2, 0), Props.LAMP)
+			Props.light(self, at + Vector3(0, 2.0, 0), Props.LAMP, 1.1, 6.0)
+		else:
+			Props.box(self, Vector3(0.2, 0.26, 0.2), at + Vector3(0, 2.2, 0), IRON)  # out, the oil gone
+
+
+## How far the walls are either side of a point (across `side`).
+func _half_width(at: Vector3, side: Vector3) -> float:
+	var best := 2.0
+	var walls := get_parent().get_node_or_null("Geometry")
+	if walls == null:
+		return best
+	var found := 99.0
+	for w in walls.get_children():
+		if not (w is CSGBox3D and w.is_in_group("wall")):
+			continue
+		var box := w as CSGBox3D
+		# Where the line across meets this wall's inner face.
+		var out: Vector3 = box.get_meta("out", Vector3.ZERO)
+		if out == Vector3.ZERO:
+			continue
+		var face := box.position - out * (box.size.z / 2.0)
+		for s in [-1.0, 1.0]:
+			var ray: Vector3 = side * s
+			var denom: float = ray.dot(out)
+			if denom <= 0.05:
+				continue
+			var t := (face - at).dot(out) / denom
+			if t <= 0.0 or t > 6.0:
+				continue
+			var hit := at + ray * t
+			var along := box.basis.x.normalized()
+			if absf((hit - box.position).dot(along)) <= box.size.x / 2.0:
+				found = minf(found, t)
+	return found if found < 99.0 else best
+
+
+func _post_lamp(at: Vector3, lit: bool) -> void:
+	Props.box(self, Vector3(0.18, 2.2, 0.18), at + Vector3(0, 1.1, 0), WOOD)
+	Props.box(self, Vector3(0.5, 0.12, 0.12), at + Vector3(0.2, 2.1, 0), WOOD_DARK)
+	if lit:
+		Props.glow(self, Vector3(0.2, 0.26, 0.2), at + Vector3(0.4, 1.85, 0), Props.LAMP)
+		Props.light(self, at + Vector3(0.4, 1.7, 0), Props.LAMP, 1.2, 7.0)
+	_solid(Vector3(0.3, 2.0, 0.3), at + Vector3(0, 1.0, 0))
+
+
+func _coal_cart(at: Vector3, yaw_deg: float, loaded: bool) -> Node3D:
+	var cart := Props.node(self, at, yaw_deg)
+	Props.box(cart, Vector3(1.0, 0.7, 1.4), Vector3(0, 0.6, 0), Props.RUST)
+	Props.box(cart, Vector3(0.9, 0.2, 1.3), Vector3(0, 0.88 if loaded else 0.7, 0), COAL)
+	if loaded:
+		for k in 4:
+			Props.box(cart, Vector3(0.3, 0.2, 0.3), Vector3(_rng.randf_range(-0.3, 0.3), 1.02, _rng.randf_range(-0.45, 0.45)), COAL, Vector3(_rng.randf_range(0, 40), _rng.randf_range(0, 90), 0))
+	for wx in [-0.5, 0.5]:
+		for wz in [-0.45, 0.45]:
+			Props.cyl(cart, 0.18, 0.18, 0.1, Vector3(wx, 0.18, wz), Props.STEEL_DARK, Vector3(0, 0, 90), 8)
+	return cart
+
+
+func _crate(at: Vector3, yaw_deg: float) -> void:
+	var c := Props.node(self, at, yaw_deg)
+	Props.box(c, Vector3(0.8, 0.8, 0.8), Vector3(0, 0.4, 0), WOOD)
+	Props.box(c, Vector3(0.82, 0.1, 0.82), Vector3(0, 0.62, 0), WOOD_DARK)
+
+
+func _pick(at: Vector3, yaw_deg: float) -> void:
+	var p := Props.node(self, at, yaw_deg)
+	Props.box(p, Vector3(0.06, 0.06, 1.0), Vector3(0, 0.05, 0), WOOD)
+	Props.box(p, Vector3(0.7, 0.06, 0.08), Vector3(0, 0.06, -0.48), IRON, Vector3(0, 0, 0))
+
+
+func _shovel(at: Vector3, yaw_deg: float) -> void:
+	var p := Props.node(self, at, yaw_deg)
+	Props.box(p, Vector3(0.06, 0.06, 1.1), Vector3(0, 0.05, 0), WOOD)
+	Props.box(p, Vector3(0.3, 0.04, 0.35), Vector3(0, 0.05, -0.68), IRON)
+
+
+func _rubble(at: Vector3, radius: float) -> void:
+	for k in 9:
+		var s := _rng.randf_range(0.25, 0.7)
+		var off := Vector3(_rng.randf_range(-radius, radius), s * 0.3, _rng.randf_range(-radius, radius) * 0.6)
+		Props.box(self, Vector3(s, s * 0.7, s), at + off, ROCK.darkened(_rng.randf_range(0.0, 0.25)), Vector3(_rng.randf_range(-20, 20), _rng.randf_range(0, 90), _rng.randf_range(-20, 20)))
+	_solid(Vector3(radius * 1.6, 0.8, radius), at + Vector3(0, 0.4, 0))
+
+
+## Black coal showing in the walls near a spot.
+func _seam(at: Vector3, reach: float) -> void:
+	var walls := get_parent().get_node_or_null("Geometry")
+	if walls == null:
+		return
+	for w in walls.get_children():
+		if not (w is CSGBox3D and w.is_in_group("wall")) or (w as Node3D).position.distance_to(at) > reach + 2.0:
+			continue
+		var box := w as CSGBox3D
+		var out: Vector3 = box.get_meta("out", Vector3.ZERO)
+		# On the wall itself, so it's cut away with it.
+		var local_out: Vector3 = box.basis.inverse() * out
+		var face := -local_out * (box.size.z / 2.0)
+		for k in 3:
+			var p := face + Vector3(_rng.randf_range(-box.size.x * 0.4, box.size.x * 0.4), 0, 0) - local_out * 0.05
+			Props.box(box, Vector3(_rng.randf_range(0.8, 1.8), _rng.randf_range(0.3, 0.7), 0.2), p + Vector3(0, _rng.randf_range(0.6, 2.2) - box.size.y / 2.0, 0), COAL, Vector3(0, 0, _rng.randf_range(-12, 12)))
+
+
+## Props along the walls of the bigger rooms: timber posts here and there,
+## loose stones at their feet.
+func _wall_dressing() -> void:
+	if kind == "tunnel":
+		return  # (the tunnel has its frames)
+	var walls := get_parent().get_node_or_null("Geometry")
+	if walls == null:
+		return
+	var every := 3 if kind == "cave" else 5
+	var n := 0
+	for w in walls.get_children():
+		if not (w is CSGBox3D and String(w.name).begins_with("Wall_")):
+			continue
+		var box := w as CSGBox3D
+		if box.size.x < 2.6:
+			continue
+		n += 1
+		var out: Vector3 = box.get_meta("out", Vector3.ZERO)
+		var face := box.position - out * (box.size.z / 2.0)
+		if n % every == 0:
+			Props.box(self, Vector3(0.26, 2.7, 0.26), face - out * 0.2 + Vector3(0, 1.35, 0), WOOD)
+			Props.box(self, Vector3(0.24, 0.24, 0.9), face - out * 0.1 + Vector3(0, 2.6, 0), WOOD_DARK, Vector3(0, rad_to_deg(atan2(-out.x, -out.z)), 0))
+		elif n % 2 == 0:
+			var s := _rng.randf_range(0.25, 0.5)
+			Props.box(self, Vector3(s, s * 0.7, s), face - out * 0.35 + Vector3(0, s * 0.3, 0), ROCK.darkened(0.12), Vector3(0, _rng.randf_range(0, 90), 0))

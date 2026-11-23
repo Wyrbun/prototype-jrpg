@@ -281,7 +281,7 @@ func _select() -> void:
 			BattleArena.start(get_tree(), index, false)
 		Page.NEW_GAME:
 			if _items()[index] == START_PROLOGUE:
-				FieldScene.start(get_tree())
+				IntroCutscene.start(get_tree())  # the opening, then the field
 			else:
 				page = Page.MAIN
 				index = _main_items().find("New Game")
@@ -584,7 +584,7 @@ func _draw() -> void:
 		if page == Page.OPTIONS:
 			_text(font, row.position + Vector2(36, 24), items[i], 20, Color.WHITE if selected else Color(0.85, 0.85, 0.9))
 			var note := "Back to the title menu" if items[i] == BACK_ROW else Settings.option_note(i)
-			_text(font, row.position + Vector2(36, 45), note, 14, Color(0.6, 0.62, 0.7))
+			_text(font, row.position + Vector2(36, 45), note, Settings.fit_size(font, note, row.size.x - 48.0), Color(0.6, 0.62, 0.7))
 		else:
 			_text(font, row.position + Vector2(36, baseline), items[i], font_size, Color.WHITE if selected else Color(0.85, 0.85, 0.9))
 		if page == Page.KEYS and i < Keybinds.ACTIONS.size():

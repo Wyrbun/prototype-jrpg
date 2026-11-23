@@ -4,6 +4,665 @@ How the battle system evolved, including ideas that were tried and changed.
 Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
+## The marble puzzle, easier to aim; the terminal's camera
+
+- **The puzzle reworked** (Thiago: a nice idea, but hard to aim). Three
+  plates, each its own way in:
+  - one on the party's side of the bars, stepped on (it stays down);
+  - one behind a small hole low in the bars' stone wall: a marble into
+    the hole's mouth is set going straight through, onto it (lines in the
+    floor run through the hole to it);
+  - one at the end of a groove: a marble into its funnel, on the party's
+    side by the bars, runs all the way round the room in the groove,
+    under the bars' wall (a little arch each side), onto it (about 11 s).
+  The two lamps by the bars moved off the line to the funnel. Albert's
+  and Merlowe's first look at the room was rewritten for it.
+- **Aiming the Marble Bag**: holding Use Tool shows the marble's path as
+  a faint dotted line (bounces and all; it stops at a funnel or a plate),
+  and letting go throws. A throw roughly toward a target (up to 25° off,
+  within 11 m) goes straight at it: the hole's mouth (only from in front)
+  or the groove's funnel. `FieldTools`: `marble_target`, `marble_chute`
+  and `marble_groove` groups, `aim_dir`, `aim_path`.
+- **The save point's camera** (Thiago): using the terminal glides the
+  camera round to face its screen; the chat's end gives it back.
+- Tests: `_minefloor2.gd` (nobody gets through the hole; the near plate
+  isn't a marble's; holding Use Tool shows the line through the hole
+  while Wyr faces a little off, nothing thrown till it's let go; the hole,
+  the groove all the way round, then the step plate; solved),
+  `_minefloor1.gd` (the camera turns to the screen and back). Pictures:
+  `_shotpuzzle.gd`, `_shotterminal.gd`.
+
+## The guards face you; signs and the terminal can be read
+
+- **The mine guards face the party** (Thiago: the left guard turned
+  sideways as the briefing began). Both guards now finish their walk to
+  the mouth before the scene goes on, then turn toward the middle of the
+  party (not a fixed direction), and again when everyone looks back from
+  the wounded soldier. The walk back to their posts waits for both too.
+- **Signs show their words** (Thiago: the Floor 1 sign showed nothing and
+  seemed to lock the game). A line with no letterbox bars to sit in (a
+  sign read during play) was drawn off the bottom of the screen, so the
+  game sat waiting for Confirm on text nobody could see. Such lines now
+  get a box of their own at the bottom, in the speech balloons' style
+  (`CutsceneUI.bottom_box`).
+- **The terminal's words stay on its screen** (Thiago: "> STORE SESSION"
+  ran off the glass). The screen's text is a little smaller and wraps to
+  the glass's width, less a margin (`MineDecor.SCREEN_W`).
+- Tests: `_camp.gd` (both guards face the party as they stop it, and
+  after the wounded come in), `_minefloor1.gd` (the sign's words are in a
+  box on screen; the terminal's widest line fits the glass). Pictures:
+  `_shotsign.gd`, `_shotterminal.gd`.
+
+## Tools get their own buttons
+
+- **Use Tool and Switch Tool** (Thiago: two new buttons, so Confirm is
+  free to swing the sword in the field). Defaults: **L** / **I** on the
+  keyboard, **RT** / **left stick click** on the pad; both rebindable in
+  Change Keys.
+- **Tools** (`FieldTools`, `FieldState.tools`): the Bottomless Marble Bag
+  is the first. Use Tool uses the one in hand; Switch Tool goes round
+  them (more tools to come; a new tool goes in hand). A small panel in the
+  corner shows the tool in hand and its button (and Switch, once there
+  are two), only once the party has a tool.
+- **Marbles anywhere**: the Marble Bag throws a marble the way Wyr faces in
+  any room, not just the puzzle room; it rolls, slows, bounces, and is
+  gone a moment after it stops (a new room clears the last room's). In
+  the puzzle room, Confirm is the sword again; plates are things a marble
+  can roll onto (`marble_plate` group), which press.
+- Tests: `_tools.gd` (the buttons in Change Keys; no tool, no panel and
+  nothing to throw; the bag throws in the cave; it rolls and stops;
+  Switch Tool; a new room clears marbles), `_minefloor2.gd` (the bag is
+  a tool; the panel; Confirm stays the sword in the puzzle room; the Use
+  Tool button throws).
+
+## Music and footsteps
+
+- **Music for the Prologue** (Thiago's picks, 22 Nov):
+  - The opening cutscene: **Town Theme** (cynicmusic; `opening.mp3`),
+    from the first shot until the transport.
+  - Inside the transport: **no music**, only background sounds: an engine
+    drone that wavers, the road's rumble, and loose metal rattling now
+    and then, made in code (`Ambience.bus_loop`).
+  - The Outskirts camp: **Exploration2 - Military Base** (Juhani Junkala;
+    the Round Select track, `round_select.ogg`).
+  - The mine, both floors: **Exploration3 - Tha'el Mines** (Juhani
+    Junkala; `mines.ogg`).
+  - Field fights: **Battle Theme A** (cynicmusic; `battle.mp3`); a boss:
+    **Action1 - Encounter With The Witches** (Juhani Junkala;
+    `living_armor.ogg`; `FieldFight.boss`).
+- Rooms have their own music (`FieldRoom.music`); the same track carries
+  on through doors, and comes back after a fight.
+- **Footsteps for everyone** (Thiago: even if faint): each time a foot
+  comes down in the walk cycle, a soft step from the walker's own
+  position (so you hear those near you), made in code (`Footsteps`): a
+  short thud with a little grit, a different one each step. The ground
+  changes it: grass (the camp), dirt (the mine's first floor), stone (the
+  second), metal (the transport's floor) (`FieldRoom.ground`).
+  **Bigger walkers step lower and a little heavier**, smaller ones higher
+  and lighter (Thiago). Floating figures don't step.
+- The two new tracks are copies of Thiago's picks in `audio_picks`
+  (credited in `audio/CREDITS.md`).
+- Tests: `_audio.gd` (the tracks; each room's music and ground; the
+  opening, the transport, the camp, the mine's floors; field fight and
+  boss music; footsteps walking, lower for bigger walkers; the transport
+  loop).
+
+## The marble puzzle
+
+- **The puzzle room, twice the size** (Thiago: it can be much bigger;
+  double it). The generator can grow a drawn shape now (about where its
+  corridor meets it, so they still join); the corridor stays as drawn.
+- **The puzzle**: iron bars across the room, stone at both ends and gaps
+  only in the middle (a marble goes through, a person doesn't), and three
+  plates out of reach behind them: one straight ahead, one on the
+  diagonal, one in the far corner that needs a bank shot off the far wall.
+- **Throwing marbles**: in that room, once you have the Bottomless Marble
+  Bag, Confirm throws a marble the way Wyr faces ("J: Throw"; a quick
+  underhand toss, `Actor.TOSS`). It rolls, slows, and bounces off walls,
+  bars and pillars with a click; one rolling onto a plate presses it (the
+  plate sinks and glows). Rooms can now give Confirm their own use
+  (`confirm_verb` / `on_confirm` on the room's Decor).
+- **All three**: a low rumble; Merlowe counts them, and Albert hears
+  something move back in the hall. The hall's west door is sunk open.
+- First time in the room: the party sees the plates are out of reach
+  (and, with the bag, that a marble might do it).
+- The near side has the miners' lamps and a few pillars, kept clear of
+  the lines a marble wants.
+- Tests: `_minefloor2.gd` (twice the size; Confirm throws; nobody walks
+  through the bars; the straight, diagonal and banked throws each press
+  their plate; solved; the hall's door open after). Screenshot:
+  `_shotmine1.gd` (puzzle_bars).
+
+## Geldast's Coal Mines, Floor 2: the rooms
+
+- **Floor 2 from Thiago's drawing**, as four screens: the **arrival**
+  room (in from Floor 1, the corridor north, the side branch), the
+  six-sided **hall**, the **puzzle** room and its corridor, and the
+  **hunters'** room and its corridor. Traced by the same generator as
+  Floor 1 (`make_mine.py`, now for both floors; shapes drawn touching,
+  like a corridor into a room, become one area). Floor 1's way down now
+  arrives here.
+- **Found recently, cut stone** (`Mine2Decor`): fitted grey stone walls
+  with mortar lines and a kerb (on the walls themselves, so they're cut
+  away with them), the miners' lamps brought down, steps up to Floor 1.
+  On arriving, Albert and Merlowe see the stone's been cut, not dug, and
+  opened up recently: the ruins, or the way into them.
+- **The cave-in** at the end of the side branch: a heap of rock with a
+  gloved hand showing from under it, and a backpack beside it. Looking
+  at it: someone's under there, gone a while; a treasure hunter, maybe,
+  but you can't tell from a hand. In the pack: the **Bottomless Marble
+  Bag** (flag `marble_bag`).
+- **The hall**: a pillar in each corner, a six-sided inlay in the floor.
+  The west doorway is shut by a stone slab, grooves running from it
+  across the floor to the east ("Look": no handle, no keyhole). Solving
+  the puzzle (next) sinks it into the floor (`Mine2Decor.open_door`, flag
+  `mine2_puzzle_solved`).
+- **The hunters' room**: the Mysterious Door in the west wall, a round
+  seal at its middle. (The treasure hunters and their fight come next.)
+- The Floor 1 coal seam is fixed to its walls too (it stayed floating
+  when its wall was cut away).
+- Design doc: Thiago's answers for Floor 2 (Gritt the Ratkin, Vessa the
+  Kobold, Tamsin the mole; their fight: one attack each, always missing,
+  keeping their distance; any damage or ~12 s of waiting ends it), the
+  fight display before Aurora (no ground markers, a simpler Command Bar),
+  and **Wyr only for the whole Prologue** (no switching to the others;
+  `FieldState.steer_unlocked` never set).
+- Tests: `_minefloor2.gd` (doors and entries both ways, Floor 1's way
+  down, walls, no enemies, floor underfoot, walkable, the party's lines,
+  the body and the bag, the hall's door shut then sunk, the Mysterious
+  Door). Screenshots: `_shotmine1.gd` (now both floors).
+
+## The quartermaster stays put
+
+- **The party walks over to the quartermaster** (Thiago: he pushed
+  through them and ended up facing the wrong way). He stays by his crates,
+  turns to call out, and the party walks over and stands in front of him;
+  afterwards he turns back to his crates. New `FieldScene.walk_party_to
+  (spot, look_at)`: in a scene, the leader walks there (round things, on
+  the room's walking grid) with the others falling in either side (or
+  just behind, if there's no room), then everyone faces whoever they're
+  meeting.
+- Fixed: turning someone in the party to face a speaker (`face_toward`)
+  only reached their figure on the next physics frame, so heads turned to
+  look at a speaker straight afterwards aimed from the old facing, and
+  could end up looking off to the side. The figure turns at once now.
+- Tests: `_camp.gd` (he stays by his crates; the party walks over and
+  faces him; he faces them; their heads look at him, not off to the side).
+
+## The save point: an old terminal; the air shaft up the wall
+
+- **The save point** (Thiago: an old computer terminal, lost technology
+  that would be everyday to us): in the passage's bottom-left chamber,
+  before the way down. A beige terminal on a metal desk, half dug out of
+  the rock by the miners, timber propped over it, cables into the wall, a
+  green screen with a blinking cursor. **It hums**: a looping sound made
+  in code (a low hum, a little hiss, soft computer chirps) that comes from
+  where it stands, so you can find it by ear.
+- **Using it** ("J: Use"): the screen types "> STORE SESSION", beeps, and
+  shows "SESSION STORED." Everyone's HP is restored and a lost fight comes
+  back here. **The pouch is not refilled** (Thiago: not for now;
+  `FieldState.rest` no longer refills it; the camp's quartermaster
+  still does). The first time, Albert and Merlowe wonder at it. Saving to
+  disk comes later, with saving itself.
+- **The air shaft is higher up the wall** (Thiago: at the floor it looked
+  like a door). A smaller timber-framed opening near the top of the rock
+  face, the shaft's dark mouth showing in the rock above it, daylight
+  slanting down from it to the floor, the cut rope hanging out over the
+  sill.
+- Tests: `_minefloor1.gd` (the terminal: it can be used, hums from where
+  it stands, types SESSION STORED, restores HP but not the pouch, sets the
+  return point). Screenshots: `_shotmine1.gd` (passage_terminal).
+
+## The air shaft
+
+- **An old air shaft in the passage** (Thiago: show the shafts the guards
+  and the sign talk about). A timber-framed opening in the outer wall,
+  a little past the sign. A column of pale daylight falls through it
+  (dithered), with a lit patch on the floor. A rope hangs from it, cut off
+  above head height, and the rest lies coiled below. (Moved up the wall
+  in the next change.) Looking at it
+  ("J: Look"): Merlowe and Albert see the rope was cut clean, from down
+  here: whoever came in that way didn't want anyone following.
+- Tests: `_minefloor1.gd` (the shaft can be looked at, in the outer wall,
+  and what the party makes of it). Screenshot: `_shotmine1.gd`
+  (passage_shaft).
+
+## Geldast's Coal Mines, Floor 1
+
+- **Floor 1 of the mine, from Thiago's drawing.** Each area between his
+  transition lines is a room, traced from the drawing (`make_mine.py`,
+  kept outside the repo, writes the scenes): the floor in the drawn shape
+  (a CSG polygon), thick rock walls along the outline, and at each line a
+  doorway with a short dark run of tunnel beyond, the door and an arrival
+  point. Three rooms: the **tunnel** in from the camp, the big **cave**,
+  and the **passage** (the old workings winding round to the way down).
+  The camp's mine door now leads into the tunnel; the way down to Floor 2
+  goes to the test hall until Floor 2 is built.
+- **Dressing** (`MineDecor`): rails from the camp into the cave, ending at
+  a buffer by a loaded cart; timber frames across the tunnel with hanging
+  lamps (the far ones out of oil) and cobwebs; posts along the cave's and
+  passage's walls; crates, picks and a shovel left where they were
+  dropped; a coal seam in the cave's east wall; rubble and dead lamps in
+  the old workings; rough steps going down into the dark.
+- **No enemies on this floor** (Thiago). The party finds it strangely
+  quiet, in balloons as you walk (lines by Claude).
+- **The sign** at the top of the loop (text by Claude) can be read
+  (Confirm: "Read"); Albert ties the old air shafts to the treasure
+  hunters.
+- **The cart**: the cave's side way is jammed by a mine cart ("Look": it's
+  caught on something on the far side). Coming round the long way, Wyr
+  pushes it through from the passage side ("Push"), opening the side way
+  as a shortcut back.
+- Things you can use Confirm on in dungeons (signs, the cart) say what
+  you'd do with them ("J: Read", "J: Push"); elsewhere in a dungeon
+  Confirm still swings. A sign is read without voice blips.
+- Rooms: walls can carry their own "out" direction for the cutaway
+  (winding caves, where the room's centre says little), and each room can
+  set how slanted a wall must be to the camera before it's cut away
+  (`cutaway_facing`; the mine's rooms cut more).
+- Design doc: the mine as drawn, and Thiago's answers for Floor 2 (the
+  body under the rubble, the marble puzzle, the treasure hunters and how
+  their fight ends).
+- Tests: `_minefloor1.gd` (every door leads to a room with its entry;
+  walls along the outline each with an "out"; no enemies; floor under
+  every arrival; the passage walkable end to end; the party's lines; the
+  sign; the cart jammed, then pushed through for good). Screenshots:
+  `_shotmine1.gd`.
+
+## The mine's hill; heads back to straight; Albert's book at his side
+
+- **The mine's hill** (Thiago: the rock wall ended abruptly; "make it like
+  a mine entrance", from a photo of a real drift entrance, not copied).
+  The flat cliff is now a grassy hillside rising north, in low-poly strips
+  that run well past the room's edges both ways and level off at the top.
+  Rocks poke out of it, with bare earth at its foot near the mine.
+- **The mine's mouth**: a heavy lintel with a dark weathered strip on
+  top. Earth is heaped over it, leaning back into the hill, its sides
+  sloping down to the ground either side. Plank walls line the passage,
+  and short plank wings flare out a little towards the camp. Inside, the
+  way goes down into the dark with the rails. The passage is cut out of
+  the earth (`MineEarth`, CSG). The old cliff boxes stay as unseen walls,
+  the floor stops at the mouth, and the way into the mine starts there.
+- **Fixed: the party stuck looking off to the side** (Thiago's
+  screenshot). Heads turned to whoever spoke in a scene and stayed that
+  way. After a scene or a passing remark everyone looks ahead again, with
+  a neutral face (`FieldScene._look_ahead_all`).
+- **People turn back after a chat** (Thiago): once Wyr is done talking to
+  someone, they turn back the way they were facing.
+- **Albert's book is put away where it can be seen** (Thiago: it counts
+  as a weapon). It hangs from his belt at the front of his right hip,
+  flat on the robe with the cover out. Before, it sat under his arm,
+  inside the robe, and couldn't be seen. Same spot in cutscenes and on
+  the field (`Npc.BOOK_AT_HIP`, and `Npc.BOOK_STOWED` for the book he
+  fights with).
+- Fixed: restyling someone who already had a face (`Npc.restyle`) left
+  the face pointing at the old, freed parts (script errors every frame).
+  The face now finds its new parts. In play the field restyles before
+  faces are added, so it didn't show there.
+- Tests: `_mine.gd` (new: the hill past the edges, earth over the
+  entrance, the mouth open, the floor going down inside, walls at the
+  wings), `_camp.gd` (turning back after a chat, heads straight after a
+  chat and a remark), `_carry.gd` (the book's new spot), `_face.gd` (a
+  face after a restyle). Screenshots: `_shotmine.gd` (the mine from four
+  angles), `_shotbook.gd` (Albert from four sides, both versions).
+
+
+- **Small talk on the field** (Thiago): people chatting among themselves
+  get small, see-through balloons with no name and no blips, typing out
+  and clearing themselves (`FieldScene.chatter`; only shown while they're
+  on screen). The game goes on.
+- **Ambient lines**: come within a few metres of someone in the camp and
+  they say a short line from their own small pool, taking turns (each
+  person waits a while before the next); one at a time. They can be
+  talked to straight away; talking stops the small talk.
+- **The two attacked are helped to the campfire** after the guards'
+  scene: the wounded leaning on the other, two soldiers with them,
+  talking it over as they go ("What happened out there?" / "Six, maybe
+  more. Masks and cloaks."...). Nobody in that group can be talked to
+  until they're done; then the two sit on the logs by the fire, the
+  others tending them. Coming back later, that's where they are.
+- A conversation counts as going on between its lines too, so someone
+  nearby saying their ambient line can't cut into it.
+- The scene camera checks its own shot now and pulls back until everyone
+  in the conversation is in it, wherever the scene starts.
+- Tests: `_camp.gd` (ambient small talk, the walk to the fire, not
+  talkable till done, seated by the fire). Screenshots: `_shotcamp.gd`.
+
+## Everyone in the shot
+
+- In the field's story scenes Albert's and Merlowe's lines fell back to
+  the bottom bar: they trailed behind, out of the shot (Thiago). Now, when
+  a story scene starts, they step up beside Wyr (Albert left, Merlowe
+  right), and the camera frames everyone in the conversation
+  (`FieldScene.frame`, `party_points`). A speaker just out of frame keeps
+  a balloon at the screen's edge pointing their way; only someone behind
+  the camera (the shout from the road) gets the bottom bar.
+- Tests: `_camp.gd` (everyone who speaks in a scene is on screen).
+
+## Talking works; people walk round things; "wrong way!"
+
+- **Fix: Confirm did nothing on the field** (Thiago): the subtitles took
+  every Confirm press, even with no line up, so you couldn't talk to
+  anyone (or swing in dungeons). They only take it while a line is up
+  now. The tests press the key itself now.
+- **"J: Talk"** (or the pad's button) shows at the bottom when someone's
+  in reach, with the marker over them.
+- **People walk round things** (Thiago): a walking grid (`FieldNav`) built
+  from the room's solids and the people standing about routes every walk
+  in the camp (patrols, the Captain, the driver, the quartermaster, the
+  guards, those running to help or going out). The patrol no longer
+  walks through the tent. The fences, the logs by the fire, the banner
+  pole, the mine's frame and the sign are solid now (the party bumps into
+  them too).
+- Fix: the plane's collision box lay across it (north-south, blocking its
+  door); it runs along it now.
+- **Wrong way!** (Thiago): pushing at the camp's edge, Albert or Merlowe
+  calls Wyr back in a passing balloon ("Wyr? The mine's the other way.");
+  the game goes on, and it clears by itself. Rooms mark their edge with
+  the "bounds" group; the camp gives its own lines (`wrong_way_line`).
+- Options: the Renderer's description fits the menu now, and any
+  description too long for its row is drawn smaller (`Settings.fit_size`;
+  the pause menu and the title screen).
+- Tests: `_camp.gd` (Confirm talks, the prompt, nobody walks through
+  anything all the way through, the wrong-way remark), `_carry.gd`
+  (Confirm swings in a dungeon), `_options.gd` (every description fits).
+
+## Speech balloons on the field
+
+- On the field, lines pop up in a **speech balloon over the speaker's
+  head** (Thiago): the menus' style (a dark panel, a thin gold border),
+  the name at the top, a tail down to them, typing with the same blips;
+  it pops in, follows them if they move and stays on screen. Someone not
+  on screen (the shout from the road) still gets the bottom bar.
+  Cutscenes keep their subtitles.
+- The letterbox comes in only for story scenes (the quartermaster, the
+  guards, the attack); a plain chat with someone has none.
+- Tests: `_camp.gd` (balloons, letterbox or not, the off-screen shout).
+
+## The camp comes alive: arriving, the pouch, the guards, the attack
+
+- **Scenes and talking on the field**: a room's decor can run scenes
+  (`FieldScene.scene_begin` / `say` / `scene_end`: the party stops, the
+  letterbox and subtitles come in, the camera holds a shot with
+  `FieldCamera.hold_shot`). Outside dungeons, Confirm talks to the person
+  in front of you (a small marker shows who); NPCs who can be talked to
+  are in the "talkable" group with an `on_talk`. Story flags in
+  `FieldState.flags`. The party have faces on the field too.
+- **Arriving at the camp** (once): someone walks from the plane's door to
+  the transport's cab; the Captain gets off by its middle door and walks
+  slowly to the plane; soldiers near him stop and salute (not those on
+  guard duty or patrol); the transport turns round and leaves down the
+  road, fading out past the fence. The party starts beside the transport.
+- **The quartermaster**, by the plane: heading north the first time, he
+  calls the party over and explains the field pouch (in-world: potions,
+  ethers, a revive draught; "come back and I'll fill it again"). Talking
+  to him later refills it (`FieldState.restock`).
+- **The guards** stop the party at the mine and explain: the diggers broke
+  into the old ruins two weeks ago, people keep going missing, someone's
+  been slipping in through the air shafts. Then a shout: two soldiers
+  come up the road, one wounded (bandaged, bloodied) and leaning on the
+  other: attacked on the road. Everyone off duty runs to them; two go out
+  down the road to look (fading out). Albert asks if they should help;
+  Merlowe says they have their own orders; the guards wave them in.
+- **Albert holds a spellbook and Merlowe a short staff** (a short
+  sword's length, a small sun disc on top), to tell them from the party's
+  Mage and Cleric (Thiago); put away, the book's at his right hip and the
+  staff at her left. In fights too (the same moves; `Npc.HELD`, look key
+  `weapon`).
+- **Fading in and out**: a dithered dissolve in the PS1 shader (a `fade`
+  uniform on the figure's own copies of its materials; `Actor.fade`) for people arriving at or
+  leaving a scene near its edge. The camp's grass and road now carry on
+  past the fence, so the edge of the world never shows.
+- Everyone in the camp has a line or two when talked to (changing after
+  the attack). New voices: soldier, soldier2, quartermaster, wounded.
+- The plane's door is on the camp's side now; the transport has a side
+  door (in the opening's shot too); the party starts beside it, on the
+  camp's side.
+- Tests: `_camp.gd`. Screenshots: `_shotcamp.gd`.
+
+## Weapons put away, the Captain's "Wait.", a faster run
+
+- **Weapons away outside dungeons** (Thiago): rooms say whether they're a
+  dungeon (`FieldRoom.dungeon`; the Outskirts camp isn't). At the camp
+  Wyr's sword is sheathed at the hip and Albert's and Merlowe's staffs are
+  slung on their backs; entering a dungeon room, they're out again. No
+  swinging at the camp (Wyr can talk to people there later). In the bus,
+  Wyr's sword is sheathed too (nobody wants a sword in the eye).
+  `Actor.sheathe()`.
+- **Soldiers carry their swords sheathed**; those on guard duty (the two
+  at the mine's mouth, the two patrols) hold a spear. The Captain has his
+  sword at his hip; Albert and Merlowe carry their staffs on their backs
+  in cutscenes. NPC looks: `sidearm`, `back`, tool `spear`.
+- **The bus scene's ending** (Thiago): the Captain steps in at the front
+  and calls everyone out from there; they get off by a **door in the
+  middle** of the left side (the bench is split for it), nearest first.
+  Wyr, Albert and Merlowe go to follow; the Captain raises his hand:
+  "Wait." They stop, and he walks down the aisle to them: "You three.
+  Yours is a much more sensitive and dangerous mission." Albert and
+  Merlowe, then Wyr, leave by the same door.
+- **A faster run on the field** (Thiago): 6.2 m/s (was 4.5); holding
+  Sneak (Shift) walks, about 2.3 m/s. Chasing enemies scale with it (5.6
+  m/s, still a little slower than you).
+- Tests: `_carry.gd` (weapons at the camp and in dungeons, no swing at the
+  camp, soldiers, guards, Albert, the bus, the run and walk speeds);
+  `_intro.gd` (the Captain at the front, Wait, the middle door).
+  Screenshot: `_shotcarry.gd`.
+
+## The bus: seated and standing soldiers
+
+- Inside the bus (Thiago): ten soldiers sit on the benches facing the
+  aisle (hips on the seat, legs down, hands on their knees) and three
+  stand holding on to the grab poles; the benches stop short of the back,
+  where Wyr, Albert and Merlowe stand, and the aisle stays clear down the
+  middle. `Actor.sit()` and `Actor.hold_pole()` (through the animator's
+  pose layer, so faces and gestures still play on top).
+- Getting off: the soldiers stand up (or let go of the pole) first, then
+  file out at the front, nearest first, the camera watching from the
+  back; the Captain waits until they're off before "Wait. You three." He
+  steps aside to let Albert and Merlowe by. The trio's close-up and the
+  salute shots were re-framed around the standing soldiers and the
+  Captain.
+- Tests: `_intro.gd` (seated and standing soldiers, the clear aisle,
+  everyone off before the Captain's orders). Screenshot:
+  `_shotbusinside.gd` (the bus from the scene's camera spots and the
+  benches side on).
+
+## Livelier figures in cutscenes: faces, looks and fidgets
+
+- **Faces** (`Face`, `scripts/cutscene/face.gd`) on every cutscene figure
+  (NPCs and the party): expressions from the eyes, with small brows (and
+  a mouth) that only appear when an expression needs them, so a neutral
+  face looks as before. Neutral, happy (squinted eyes, a small smile),
+  surprised (wide eyes, brows up, mouth open), stern (brows down at the
+  middle), sad, worried, stressed. Everyone **blinks** now and then.
+- **Brows stand out**: their colour is picked to differ from the eyes and
+  from any marking right behind them (Thiago).
+- **Eyes never vanish into a marking** (a general rule, Thiago): a face
+  marking the eyes sit on or touch (a badger's stripes) gets a lighter
+  shade when it's too close to the eyes' colour (a darker one for light
+  eyes), in `Figure._clear_eyes`, for every head. The badger's stripes are
+  now charcoal, not black.
+- **Wyr's face is subtle** (Thiago): faint expressions, no brows or mouth,
+  except when surprised or stressed (in danger).
+- **Heads turn** to look at someone (`look_at_point`, on top of any
+  animation through `FigureAnim.extra`). Idle figures **glance about**
+  and **fidget** now and then (shift their weight, a hand to the back of
+  the head, a tug at the belt), at random so a crowd isn't in step; not
+  while working, walking or gesturing. The camp's soldiers too.
+- The bus scene: everyone turns to look at whoever's talking; each line
+  carries its speaker's expression (Albert worried about the missing
+  people and surprised at "Look!", the Captain stern giving orders, then
+  worried for the two soldiers, Merlowe's wry smile...); Wyr is taken
+  aback when the Captain singles the three of them out.
+- The bus scene's No answer (Claude's wording) is approved by Thiago.
+- Tests: `_face.gd` (every species' eyes found, brows that stand out, expressions, blinking,
+  head turns, fidgets, Wyr's subtle face). Screenshot: `_shotfaces.gd`.
+
+## Wyr's new look
+
+- **Wyr's figure follows Thiago's reference sheet** (the Knight, in
+  battle, on the field and in cutscenes), kept in the same simple style as
+  everyone else so Wyr doesn't stand out: grey-beige fur, cream muzzle and
+  cream lop ears (pink inside), brown eyes, a fringe and side locks under the helm, long hair in a
+  **ponytail** (grey hair tie) down the back, the pink scar where the tail
+  joins, longer boots (rabbit feet). Colours kept muted (`Figure.WYR_*`).
+  Other rabbits keep the plain rabbit head.
+- Still to come with the story: the hair coming loose, the helmet off,
+  the blue sclera. The light blue marks under the eyes are left out for
+  now (Thiago).
+- Tests: `_wyr.gd`. Screenshot: `_shotwyr.gd` (Wyr turned round).
+
+## The bus scene, the Outskirts camp, Albert and Merlowe
+
+- **The bus dialogue** (Thiago's script, wording tidied; the opening now
+  has ten shots): Wyr meets Albert and Merlowe, who are nameless
+  ("Arcanist", "Physician") until they introduce themselves (Wyr shows as
+  "Knight" until saying their name). Wyr answers whether they've been
+  briefed (**Yes / No**: a choice box above the subtitles, Up/Down or the
+  mouse, Confirm); No has its own short explanation of the mission. Then
+  the camp comes into view (the bus rolling up the track, the barracks
+  still being hauled in on ropes), the Captain comes down the aisle and
+  gives the orders, the other soldiers get off, Albert and Merlowe
+  salute and leave, Wyr salutes and follows, and the field opens.
+- **Highlighted phrases** in subtitles: `*non-lethal*` shows in a warm
+  colour without the asterisks.
+- Speakers gesture as they talk; Wyr nods and salutes (`Actor.TALK`,
+  `NOD`, `SALUTE`, `HAUL`).
+- **The cast** (`Cast`): Albert (fox, blue robe), Merlowe (domestic cat,
+  long blue coat), the Captain (golden retriever, red armour with a cape,
+  gold trim and big pauldrons). Own voice blips. Soldiers wear blue like
+  Wyr; **red is for high-ranking officers** (Thiago). `Npc.soldier_look()`
+  makes the soldiers (all the same blue; armour, helmets on most).
+- **The Outskirts** (`outskirts.tscn`, `OutskirtsDecor`): "Outskirts of
+  Geldast's Coal Mines", the camp outside the mine and **where New Game
+  starts** (and where you come back after losing). The mine's mouth and
+  rails, the track with the parked bus, tents (the officers' one red), a campfire, supplies and
+  a quartermaster, the fuselage barracks, fences, guards, patrols and
+  soldiers by the fire. Solid things block the party. The mine's door
+  leads to the test hall for now. Resting and restocking come with
+  Stage 4.
+- **Albert and Merlowe in the party:** the Prologue's Mage and Cleric now
+  wear their looks on the field and in field fights and go by their
+  names (`Npc.restyle()` keeps the class, the staff and its spell marks).
+- Fixes: looping timers in cutscenes belong to their figure (no errors
+  when a set is cleared); NPCs in cutscenes no longer show the fighters'
+  ring; tents are proper A-frames.
+- Tests: `_intro.gd` (ten shots, the cast, the choice and the No branch,
+  names, highlights, the camp, the field in the Outskirts with Albert and
+  Merlowe), `_newgame.gd`. Screenshots: `_shotbus.gd`, `_shotcast.gd`.
+
+## NPCs for cutscenes; digging and prying in the opening
+
+- **NPC figures** (`Npc`, `scripts/cutscene/npc.gd`): townsfolk built from
+  parts like the party (so they breathe, walk and play pose sequences
+  the same way). 22 species (the party's and enemies' animals plus fox,
+  cat, dog, mouse, deer (antlers or not), horse, badger, otter, owl, mole,
+  sheep); **no humans** (Haidran's people are animals; the main villain
+  will be a human). Heights from a small child (bigger head) to very
+  tall; slim / average / stout builds. Outfits: tunic, apron, overalls,
+  robe, cloak, patched hoodie, vest; hats: hard hat, goggles, hood, cap,
+  straw hat, headscarf; a tool belt; a tool in hand (shovel, pickaxe,
+  crowbar, lantern, basket). Muted colours. A look is picked by hand, or
+  `Npc.random_look(seed)` makes one (the same seed, the same person) for
+  crowds.
+- **Work animations** (`Actor`): digging with a pickaxe (over the head and
+  down hard, grit flying), shovelling (blade in, scoop, a turn, dirt
+  tossed onto a heap), prying with a crowbar (reach in, lean back with a
+  foot braced, strain, ease off). `FigureAnim.play_sequence()` plays such
+  a sequence on any figure; `Actor.hold()` puts a tool in a figure's hand
+  (putting its weapon away); `Actor.loop_sequence()` repeats one with
+  moments for effects.
+- The opening: shot 3's diggers are now a badger in overalls and a hard
+  hat with a pickaxe, and a fox in a headscarf shovelling; in shot 6 the
+  Ratkin and the Bandit Arcanist work crowbars into the elevator's gap
+  (the doors shudder and creep a little wider, never open), the Kobold
+  keeps watch; shot 4's townsfolk (a child among them) and the crane
+  operator (an otter in goggles) are NPCs.
+- Tests: `_npc.gd`. Screenshots: `_shotnpcs.gd` (the line-up),
+  `_shotwork.gd` (digging or prying close up).
+
+## Prologue: the opening's wording
+
+- The narration's wording fixes, with Thiago's OK: "a civilization that
+  ruled", "for lack of a better name", "glean", "Wars have risen", "Those
+  ruins were also how I ended up involved with the past"
+  (`IntroCutscene.LINES`, `prologue-design.md`). `_intro.gd` checks them.
+
+## Prologue: the cutscene system and the opening
+
+- **Cutscenes** (`scripts/cutscene/`): `Cutscene` plays a story written in
+  a script's run(): in-engine sets, a camera gliding between set points,
+  black fades between shots, narration and dialogue as subtitles. The
+  PS1 screen filter applies as everywhere else.
+- **Subtitles** (`CutsceneUI`): letterbox bars, the line typing out in the
+  lower bar (readable over any picture) with the speaker's name above it
+  for dialogue. Confirm (or a click) shows the rest of the line, then
+  moves on. **Hold Esc** (the pad's Start) for a second to skip the whole
+  cutscene; the hint sits in the upper bar, a ring fills while held.
+- **Voice blips** (`Voice`): made in code, no sound files; each character
+  has their own pitch and wave (the older Wyr narrating: low and warm;
+  Wyr, the two soldiers and Aurora too). They follow the Sounds volume.
+- **The opening** (`IntroCutscene`, `scenes/cutscene/intro.tscn`): Thiago's
+  eight shots, narrated by an older Wyr, each a low-poly set built in
+  code (`IntroSets`, from `Props` and `Actor`): the Architects' cities lit
+  at night from high above; a grassy field of wrecked cars, a dead digger
+  and a broken road; a boar and a hyena digging into a fallen apartment
+  block down to a steel door; a town made of a broken plane, car shops and
+  a crane lifting a platform to a half-ruined building, at dusk; two
+  armies charging (riders on bikes with lamp-post lances; black as they
+  meet); the three treasure hunters (Ratkin, Bandit Arcanist, a Kobold on
+  guard) prying open an elevator; the tread bus on a broken highway; and
+  inside it, soldiers in the Empire's red with other fur, and Wyr with the
+  two soldiers at the back. Then the field opens (the bus dialogue comes
+  later).
+- **New Game** now plays the opening first (`IntroCutscene.start`).
+- `FigureAnim`-driven figures in cutscenes: `Actor` hides names, rings and
+  attack areas, recolours extras and walks or loops a move (once the
+  figure is built: sets are put together before they go on screen).
+- Tests: `_intro.gd` (the whole opening, Confirm on every line, then the
+  field), `_newgame.gd` (New Game plays it; holding Esc skips to the
+  field). Screenshots: `_shotintro.gd` (FROM / TO pick the shots).
+
+## Prologue design: the opening cutscene
+
+- `prologue-design.md`: the opening cutscene's script (eight shots,
+  narrated by an older Wyr), the Architects, and the elevator trio being
+  the mine's treasure hunters.
+
+## Prologue fixes from Thiago's play-test (19 Nov)
+
+- **Walking on the field had no leg movement** (figures slid): the walk
+  cycle measures how far a figure moved each screen frame, but on the
+  field figures move on physics ticks (60 a second), so on a faster
+  screen most frames saw no movement. `FigureAnim.speed_override`: field
+  walkers and field enemies now give the animation their real speed
+  (fights still measure it as before). Test `_fieldwalk.gd` (physics at
+  20 ticks against 60 frames to recreate it).
+- **Escaping counted from anywhere in the room**, whenever you steered
+  roughly towards a door. Now it's a zone in front of each door: the
+  doorway's width plus 0.6 m either side, 3.2 m deep, shown on the floor
+  during the fight (it lights up while you escape). You have to be in it
+  and steering out (within 50 degrees). `FieldRoom.exits()` now gives
+  each door's width and the way into the room. `_fieldfight.gd` checks
+  far away, along the wall and in the zone.
+- **Thrown enemies flew through the room's walls**: ragdolls only collided
+  with their own floor. In field fights the room's solid shapes (walls,
+  pillars, crates) are on the ragdoll layer too. Test `_fieldragdoll.gd`
+  (a throw at the wall: 7.9 m with it, 13.9 m, past the wall, without).
+- **A soldier dropped out of the room after a win** (the Cleric, beside
+  the steps room's wall): the party was lined up in a straight line
+  behind Wyr, through the wall. After a fight everyone now stands where
+  they ended it (`FieldFight.party_pos`, the trail through them), and
+  any follower placed behind a wall from Wyr or over no floor is moved to
+  Wyr (`FieldScene._settle_followers`, a frame or two after placing).
+
+## Handoff notes brought up to 1.0.1
+
+- `HANDOFF.md`: 1.0.1 is the current release (its builds don't include the
+  Prologue); what 1.0.1 changed; mouse-button keys and the Renderer
+  option under Where things are; Coryn as a play-tester and the crash to
+  watch for.
+
 ## 1.0.1 additions: play-test requests and a crash option
 
 From Thiago's and Coryn's play-tests (19 Nov). All in the 1.0.1 builds.

@@ -1,0 +1,396 @@
+class_name Actor
+extends RefCounted
+## Figures in a cutscene: the same fighters as in a fight (their look and
+## animation), without names, reach rings or attack areas, and optionally
+## recoloured (extras: soldiers in the bus with other fur and uniforms).
+
+## The knight's own colours (figure.gd), for recolouring extras.
+const KNIGHT_FUR := Figure.WYR_FUR
+const KNIGHT_FUR_LIGHT := Figure.WYR_LIGHT
+const KNIGHT_BLUE := Color(0.25, 0.45, 0.9)
+
+
+## A figure from a fighter scene, at a spot, facing yaw (radians; 0 = -Z).
+static func make(parent: Node3D, scene_path: String, pos: Vector3, yaw := 0.0) -> Combatant:
+	var c := (load(scene_path) as PackedScene).instantiate() as Combatant
+	parent.add_child(c)
+	c.position = pos
+	c.rotation.y = yaw
+	c.hide_reach = true
+	_when_ready(c, func(): _tidy(c))
+	# A face that blinks, shows expressions and looks about (Wyr's subtle).
+	Face.attach(c, c.class_id == "knight")
+	return c
+
+
+## Sets are put together before they go on screen, and a figure is only
+## built once it's in the scene: run this then (or now, if it already is).
+static func _when_ready(c: Combatant, f: Callable) -> void:
+	if c.is_node_ready():
+		f.call()
+	else:
+		c.ready.connect(f, CONNECT_ONE_SHOT)
+
+
+## No names, rings or attack areas in a cutscene.
+static func _tidy(c: Combatant) -> void:
+	c.remove_from_group("combatants")
+	for label in c.find_children("*", "Label3D", true, false):
+		(label as Label3D).visible = false
+	c.update_reach_ring(false, false)
+	var area := c.get_node_or_null("AttackRange") as Node3D
+	if area:
+		area.visible = false
+		area.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## Swaps colours on a built figure: {old colour: new colour}.
+static func recolor(c: Combatant, swaps: Dictionary) -> void:
+	_when_ready(c, func(): _recolor_now(c, swaps))
+
+
+static func _recolor_now(c: Combatant, swaps: Dictionary) -> void:
+	var from := {}
+	for old in swaps:
+		from[Figure.material(old)] = Figure.material(swaps[old])
+	for mi in c.find_children("*", "MeshInstance3D", true, false):
+		var m := (mi as MeshInstance3D).material_override
+		if from.has(m):
+			(mi as MeshInstance3D).material_override = from[m]
+
+
+## Walks it from where it is to a point over `seconds` (the walk cycle
+## follows); returns the tween.
+static func walk(c: Combatant, to: Vector3, seconds: float) -> Tween:
+	var from := c.position
+	var flat := to - from
+	flat.y = 0.0
+	if flat.length() > 0.01:
+		c.rotation.y = atan2(-flat.x, -flat.z)
+	if c.anim:
+		c.anim.speed_override = flat.length() / maxf(seconds, 0.01)
+	var tween := c.create_tween()
+	tween.tween_property(c, "position", to, seconds)
+	tween.tween_callback(func():
+		if c.anim:
+			c.anim.speed_override = 0.0)
+	return tween
+
+
+## Plays a move's animation over and over (digging, prying), every
+## `every` seconds.
+static func loop_action(c: Combatant, action: String, every: float) -> void:
+	var timer := Timer.new()
+	timer.wait_time = every
+	timer.autostart = true
+	c.add_child(timer)
+	c.set_meta("busy", true)  # no idle fidgets while working
+	timer.timeout.connect(func(): c.animate(action))
+	_when_ready(c, func(): c.animate(action))
+
+
+# --- Tools and work --------------------------------------------------------
+
+## A crowbar: [rotation at the wrist, parts] (as Npc's tools): a steel bar
+## running on along the arm from the hand, so with the arms reaching
+## forward it points ahead, its hooked end out front.
+const CROWBAR := [Vector3(-10, 0, 0), [
+	["box", Vector3(0.035, 0.85, 0.035), Vector3(0, 0.3, 0), Vector3.ZERO, Color(0.42, 0.44, 0.48)],
+	["box", Vector3(0.035, 0.14, 0.035), Vector3(0, 0.75, -0.05), Vector3(-45, 0, 0), Color(0.42, 0.44, 0.48)],
+	["box", Vector3(0.04, 0.06, 0.04), Vector3(0, -0.1, 0), Vector3.ZERO, Color(0.55, 0.22, 0.18)],
+]]
+## Where a hand holds things, in a figure's Body coordinates.
+const HAND := Vector3(0.37, -0.16, -0.13)
+
+## Digging with a pickaxe: raised over the head, brought down hard.
+const DIG_PICK := {"len": 1.3, "impact": 0.62, "keys": [
+	[0.45, {"ArmR": Vector3(-170, 0, 0), "ArmL": Vector3(-160, 0, 10), "lean": Vector3(-10, 0, 0), "Head": Vector3(-12, 0, 0), "LegL": Vector3(-12, 0, 0)}],
+	[0.62, {"ArmR": Vector3(-55, 0, 0), "ArmL": Vector3(-50, 0, 15), "lean": Vector3(26, 0, 0), "Head": Vector3(14, 0, 0), "step": Vector3(0, -0.1, -0.05), "LegL": Vector3(-25, 0, 0), "LegR": Vector3(15, 0, 0)}],
+	[0.9, {"ArmR": Vector3(-55, 0, 0), "ArmL": Vector3(-50, 0, 15), "lean": Vector3(24, 0, 0), "Head": Vector3(10, 0, 0), "step": Vector3(0, -0.1, -0.05), "LegL": Vector3(-25, 0, 0), "LegR": Vector3(15, 0, 0)}],
+]}
+## Shovelling: the blade pushed in, a scoop lifted and turned, the dirt
+## tossed over the shoulder.
+const DIG_SHOVEL := {"len": 1.7, "impact": 1.0, "keys": [
+	[0.35, {"ArmR": Vector3(-25, 0, 0), "ArmL": Vector3(-55, 0, 20), "lean": Vector3(28, 0, 0), "Head": Vector3(10, 0, 0), "step": Vector3(0, -0.12, 0), "LegL": Vector3(-30, 0, 0), "LegR": Vector3(12, 0, 0)}],
+	[0.55, {"ArmR": Vector3(-30, 0, 0), "ArmL": Vector3(-60, 0, 20), "lean": Vector3(30, 0, 0), "Head": Vector3(12, 0, 0), "step": Vector3(0, -0.14, 0), "LegL": Vector3(-32, 0, 0), "LegR": Vector3(14, 0, 0)}],
+	[0.85, {"ArmR": Vector3(-75, 0, 0), "ArmL": Vector3(-85, 0, 15), "lean": Vector3(4, -45, 0), "Head": Vector3(0, -25, 0)}],
+	[1.0, {"ArmR": Vector3(-125, 0, 0), "ArmL": Vector3(-110, 0, 10), "lean": Vector3(-8, -75, 0), "Head": Vector3(-8, -30, 0)}],
+	[1.2, {"ArmR": Vector3(-110, 0, 0), "ArmL": Vector3(-100, 0, 10), "lean": Vector3(-4, -60, 0), "Head": Vector3(0, -20, 0)}],
+]}
+
+
+## Prying something open with a crowbar: reaching in, then leaning back
+## with a foot braced, straining, easing off. side: 1 pulls to the
+## figure's right, -1 to its left.
+static func pry(side := 1.0) -> Dictionary:
+	var pull := {"ArmR": Vector3(-50, 0, 12), "ArmL": Vector3(-55, 0, -8), "lean": Vector3(-20, 18 * side, 0),
+			"Head": Vector3(-14, 8 * side, 0), "step": Vector3(0, -0.06, 0.2), "LegL": Vector3(-38, 0, 0), "LegR": Vector3(22, 0, 0)}
+	var strain := pull.duplicate()
+	strain["lean"] = Vector3(-23, 22 * side, 0)
+	strain["step"] = Vector3(0, -0.07, 0.24)
+	return {"len": 2.0, "impact": 0.9, "keys": [
+		[0.35, {"ArmR": Vector3(-82, 0, 0), "ArmL": Vector3(-82, 0, 0), "lean": Vector3(10, 0, 0), "Head": Vector3(6, 0, 0), "LegL": Vector3(-12, 0, 0)}],
+		[0.9, pull],
+		[1.05, strain],
+		[1.2, pull],
+		[1.35, strain],
+		[1.65, {"ArmR": Vector3(-75, 0, 0), "ArmL": Vector3(-75, 0, 0), "lean": Vector3(4, 0, 0), "LegL": Vector3(-10, 0, 0)}],
+	]}
+
+
+## Puts a tool in a figure's right hand (any figure with an ArmR joint),
+## first putting away what it held there (and in the left hand) if asked.
+## tool: [rotation at the wrist, parts], e.g. CROWBAR.
+static func hold(c: Combatant, tool: Array, put_away := true) -> void:
+	_when_ready(c, func():
+		var body := c.get_node_or_null("Body") as Node3D
+		var arm := body.find_child("ArmR", true, false) as Node3D if body else null
+		if arm == null:
+			return
+		if put_away:
+			for side in ["ArmR", "ArmL"]:
+				var a := body.find_child(side, true, false) as Node3D
+				if a:
+					for held in a.get_children():
+						# What a hand holds is a group (a weapon); the arm itself is meshes.
+						if held is Node3D and not held is MeshInstance3D:
+							held.visible = false
+		var wrist := Node3D.new()
+		wrist.name = "Tool"
+		wrist.position = HAND - arm.position
+		wrist.rotation_degrees = tool[0]
+		arm.add_child(wrist)
+		Figure._add_parts(wrist, tool[1]))
+
+
+## Plays a pose sequence over and over, every `every` seconds; `beats`:
+## {seconds into it: Callable} (dirt thrown, a door shaken).
+static func loop_sequence(c: Combatant, seq: Dictionary, every: float, beats := {}, offset := 0.0) -> void:
+	var timer := Timer.new()
+	timer.wait_time = every
+	c.add_child(timer)
+	c.set_meta("busy", true)  # no idle fidgets while working
+	# Timers are the figure's own children, so nothing fires once it's gone.
+	var go := func():
+		if c.anim:
+			c.anim.play_sequence(seq)
+		for at in beats:
+			_after(c, float(at), beats[at])
+	timer.timeout.connect(go)
+	_when_ready(c, func():
+		_after(c, offset + 0.01, func():
+			go.call()
+			timer.start()))
+
+
+## Calls f after `seconds`, unless the figure has gone by then.
+static func _after(c: Node, seconds: float, f: Callable) -> void:
+	var t := Timer.new()
+	t.one_shot = true
+	t.wait_time = maxf(seconds, 0.001)
+	t.autostart = true
+	t.timeout.connect(func():
+		f.call()
+		t.queue_free())
+	c.add_child(t)
+
+
+# --- Gestures ----------------------------------------------------------------
+
+## A small talking gesture: a hand comes up, the head tips.
+const TALK := {"len": 1.1, "impact": 0.4, "keys": [
+	[0.35, {"ArmR": Vector3(-35, 0, -8), "Head": Vector3(4, 6, 0), "lean": Vector3(3, 4, 0)}],
+	[0.75, {"ArmR": Vector3(-28, 0, -6), "Head": Vector3(-3, -4, 0)}],
+]}
+## A nod.
+const NOD := {"len": 0.8, "impact": 0.25, "keys": [
+	[0.2, {"Head": Vector3(22, 0, 0)}],
+	[0.4, {"Head": Vector3(-4, 0, 0)}],
+	[0.55, {"Head": Vector3(14, 0, 0)}],
+]}
+## A salute: right hand to the brow, held, then down.
+const SALUTE := {"len": 1.6, "impact": 0.3, "keys": [
+	[0.3, {"ArmR": Vector3(-150, 0, -48), "Head": Vector3(-4, 0, 0), "lean": Vector3(-3, 0, 0)}],
+	[1.2, {"ArmR": Vector3(-150, 0, -48), "Head": Vector3(-4, 0, 0), "lean": Vector3(-3, 0, 0)}],
+]}
+## Hauling on a rope over the shoulder: lean forward, dig in, heave.
+const HAUL := {"len": 1.4, "impact": 0.7, "keys": [
+	[0.4, {"ArmR": Vector3(-150, 0, -10), "ArmL": Vector3(-140, 0, 10), "lean": Vector3(22, 0, 0), "LegL": Vector3(-28, 0, 0), "LegR": Vector3(22, 0, 0), "step": Vector3(0, -0.08, -0.1)}],
+	[0.8, {"ArmR": Vector3(-160, 0, -10), "ArmL": Vector3(-150, 0, 10), "lean": Vector3(30, 0, 0), "LegL": Vector3(-32, 0, 0), "LegR": Vector3(26, 0, 0), "step": Vector3(0, -0.1, -0.16)}],
+]}
+
+
+## An underhand toss with the free (left) hand: back, then up and out.
+const TOSS := {"len": 0.6, "impact": 0.3, "keys": [
+	[0.14, {"ArmL": Vector3(38, 0, 6), "lean": Vector3(-3, 0, 0)}],
+	[0.3, {"ArmL": Vector3(-75, 0, 4), "lean": Vector3(7, 0, 0), "step": Vector3(0, 0, -0.05)}],
+]}
+
+
+## Plays a gesture once (if the figure is built).
+## Idle fidgets (Face plays one now and then on idle figures): shifting
+## weight, a hand to the back of the head, a tug at the belt looking down.
+const SHIFT := {"len": 1.8, "impact": 0.6, "keys": [
+	[0.6, {"lean": Vector3(0, 0, 4), "step": Vector3(0.03, 0, 0), "LegR": Vector3(-6, 0, 0), "Head": Vector3(0, 0, -3)}],
+	[1.2, {"lean": Vector3(0, 0, 4), "step": Vector3(0.03, 0, 0), "LegR": Vector3(-6, 0, 0), "Head": Vector3(0, 0, -3)}],
+]}
+const SCRATCH := {"len": 1.9, "impact": 0.6, "keys": [
+	[0.5, {"ArmR": Vector3(-155, 0, -30), "Head": Vector3(10, 0, 6)}],
+	[0.75, {"ArmR": Vector3(-160, 0, -26), "Head": Vector3(10, 0, 6)}],
+	[1.0, {"ArmR": Vector3(-155, 0, -30), "Head": Vector3(10, 0, 6)}],
+	[1.25, {"ArmR": Vector3(-160, 0, -26), "Head": Vector3(10, 0, 6)}],
+]}
+const ADJUST := {"len": 1.5, "impact": 0.5, "keys": [
+	[0.45, {"ArmL": Vector3(-28, 0, 12), "ArmR": Vector3(-28, 0, -12), "Head": Vector3(16, 0, 0)}],
+	[1.0, {"ArmL": Vector3(-24, 0, 10), "ArmR": Vector3(-32, 0, -12), "Head": Vector3(16, 0, 0)}],
+]}
+const FIDGETS := [SHIFT, SCRATCH, ADJUST]
+
+## A raised hand: "stop there" (held a moment).
+const HALT := {"len": 1.8, "impact": 0.3, "keys": [
+	[0.25, {"ArmR": Vector3(-105, 0, -12), "Head": Vector3(-4, 0, 0), "lean": Vector3(-2, 0, 0)}],
+	[1.4, {"ArmR": Vector3(-105, 0, -12), "Head": Vector3(-4, 0, 0), "lean": Vector3(-2, 0, 0)}],
+]}
+
+
+## Sits a figure down on a seat `seat_h` high (a bench: its hips on the
+## seat, legs out and down, hands on its knees), or stands it back up.
+static func sit(c: Combatant, on := true, seat_h := 0.47) -> void:
+	_when_ready(c, func():
+		if not c.anim:
+			return
+		for key in ["LegL", "LegR", "ArmL", "ArmR", "step"]:
+			c.anim.extra.erase(key)
+		if on:
+			var k := maxf((c.get_node("Body") as Node3D).scale.y, 0.01)
+			# Hips sit 0.55 (figure units) above the feet.
+			c.anim.extra["step"] = Vector3(0, seat_h / k - 0.55, -0.06)
+			c.anim.extra["LegL"] = Vector3(-78, 0, -4)
+			c.anim.extra["LegR"] = Vector3(-74, 0, 4)
+			c.anim.extra["ArmL"] = Vector3(-38, 0, 6)
+			c.anim.extra["ArmR"] = Vector3(-34, 0, -6)
+			c.set_meta("seated", true)
+		else:
+			c.remove_meta("seated"))
+
+
+## Puts a fighter's weapon away, or takes it out again (`on` false): the
+## Knight's sword goes in a scabbard at the left hip (the scabbard stays
+## there either way), Albert's book to his right hip, Merlowe's short staff
+## to her left hip, any other staff slung across the back. Outside dungeons
+## everyone's weapon is away (Thiago); in the crowded bus too, so nobody
+## loses an eye.
+static func sheathe(c: Combatant, on := true) -> void:
+	_when_ready(c, func():
+		var body := c.get_node_or_null("Body") as Node3D
+		var weapon := body.find_child("WeapR", true, false) as Node3D if body else null
+		if weapon == null:
+			return
+		var away := weapon.get_parent() == body
+		if on == away:
+			return
+		var sword := c.class_id == "knight"
+		var carry := String(weapon.get_meta("carry", ""))
+		var spot: Array = Npc.SWORD_AT_HIP if sword else Npc.STAFF_ON_BACK
+		if carry == "book":
+			spot = Npc.BOOK_STOWED
+		elif carry == "short_staff":
+			spot = Npc.SHORT_STAFF_AT_HIP
+		if sword and body.get_node_or_null("Scabbard") == null:
+			var scabbard := Node3D.new()
+			scabbard.name = "Scabbard"
+			body.add_child(scabbard)
+			scabbard.position = spot[0]
+			scabbard.rotation_degrees = spot[1]
+			Figure._add_parts(scabbard, [
+				["box", Vector3(0.085, 0.76, 0.05), Vector3(0, 0.5, 0), Vector3.ZERO, Color(0.3, 0.21, 0.14)],
+				["box", Vector3(0.095, 0.06, 0.06), Vector3(0, 0.88, 0), Vector3.ZERO, Figure.GOLD],
+			])
+		if on:
+			weapon.set_meta("hand", [weapon.get_parent(), weapon.transform])
+			weapon.get_parent().remove_child(weapon)
+			body.add_child(weapon)
+			weapon.position = spot[0]
+			weapon.rotation_degrees = spot[1]
+			if c.anim:
+				c.anim.joints.erase("WeapR")  # it stays put
+				for trail in c.anim._trails:
+					trail.emitting = false
+		else:
+			var hand: Array = weapon.get_meta("hand")
+			body.remove_child(weapon)
+			(hand[0] as Node3D).add_child(weapon)
+			weapon.transform = hand[1]
+			if c.anim:
+				c.anim.joints["WeapR"] = weapon
+				c.anim.rest["WeapR"] = weapon.rotation_degrees)
+
+
+## Fades something (a figure, a prop) in or out over `seconds` with the
+## PS1 shader's dithered dissolve: people arriving at or leaving a scene
+## near its edge. Returns the tween. Fading in starts from nothing. The
+## thing gets its own copies of its materials (the shared ones stay as
+## they are).
+static func fade(node: Node3D, to: float, seconds: float) -> Tween:
+	var mats: Array[ShaderMaterial] = []
+	var meshes := node.find_children("*", "GeometryInstance3D", true, false)
+	if node is GeometryInstance3D:
+		meshes.append(node)
+	for m in meshes:
+		var mat := _own_material(m)
+		if mat:
+			mats.append(mat)
+	var from := 0.0 if to > 0.5 else float(node.get_meta("fade", 1.0))
+	var set_fade := func(v: float):
+		node.set_meta("fade", v)
+		for mat in mats:
+			mat.set_shader_parameter("fade", v)
+	set_fade.call(from)
+	if to > 0.0:
+		node.visible = true
+	var tween := node.create_tween()
+	tween.tween_method(set_fade, from, to, maxf(seconds, 0.01))
+	if to <= 0.0:
+		tween.tween_callback(func(): node.visible = false)
+	return tween
+
+
+## A mesh's material made its own (once), if it's a PS1 one.
+static func _own_material(m: Node) -> ShaderMaterial:
+	if m.has_meta("own_mat"):
+		return m.get_meta("own_mat")
+	var mat: Material = null
+	if m is MeshInstance3D:
+		mat = (m as MeshInstance3D).material_override
+		if mat == null and (m as MeshInstance3D).mesh and (m as MeshInstance3D).mesh.get_surface_count() > 0:
+			mat = (m as MeshInstance3D).get_surface_override_material(0)
+	elif m is CSGShape3D:
+		mat = m.get("material")
+	if not mat is ShaderMaterial:
+		return null
+	var own := (mat as ShaderMaterial).duplicate() as ShaderMaterial
+	if m is MeshInstance3D:
+		if (m as MeshInstance3D).material_override:
+			(m as MeshInstance3D).material_override = own
+		else:
+			(m as MeshInstance3D).set_surface_override_material(0, own)
+	else:
+		m.set("material", own)
+	m.set_meta("own_mat", own)
+	return own
+
+
+## Holding on to a grab pole overhead with the right hand (standing).
+static func hold_pole(c: Combatant, on := true) -> void:
+	_when_ready(c, func():
+		if not c.anim:
+			return
+		if on:
+			c.anim.extra["ArmR"] = Vector3(-165, 0, 12)
+		else:
+			c.anim.extra.erase("ArmR"))
+
+
+static func gesture(c: Combatant, seq: Dictionary) -> void:
+	if is_instance_valid(c) and c.anim:
+		c.anim.play_sequence(seq)

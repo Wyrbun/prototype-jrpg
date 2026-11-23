@@ -72,6 +72,15 @@ func _process(d):
 			m._select()
 			check(m.page == m.Page.MAIN and m._main_items()[m.index] == "Options", "Back: to the title menu, on Options")
 			m.queue_free()
+			# Every description fits the menu's rows at the usual size.
+			var font := ThemeDB.fallback_font
+			var too_long := []
+			for row in 11:
+				var note := Settings.option_note(row)
+				if font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > 560.0 - 32.0 - 52.0:
+					too_long.append(note)
+			check(too_long.is_empty(), "every option's description fits its row (too long: %s)" % [too_long])
+			check(Settings.fit_size(font, "x".repeat(200), 300.0) == 10 and Settings.fit_size(font, "short", 300.0) == 14, "a longer one would shrink to fit")
 			Settings.set_screen_filter(before)
 			print("FAILS: %d" % fails)
 			quit()

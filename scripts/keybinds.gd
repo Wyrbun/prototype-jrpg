@@ -36,6 +36,8 @@ const ACTIONS := [
 	["next_round", "Next round", "next"],
 	["previous_round", "Previous round", "prev"],
 	["sneak", "Sneak (exploring)", "sneak"],
+	["use_tool", "Use tool (exploring)", "tool"],
+	["switch_tool", "Switch tool (exploring)", "tool_next"],
 ]
 
 ## The pad's defaults, Xbox layout: per action, buttons ["b", button] and
@@ -58,6 +60,8 @@ const PAD_DEFAULTS := {
 	"menu": [["b", JOY_BUTTON_START]],
 	"restart": [["b", JOY_BUTTON_BACK]],
 	"sneak": [["a", JOY_AXIS_TRIGGER_LEFT, 1.0]],
+	"use_tool": [["a", JOY_AXIS_TRIGGER_RIGHT, 1.0]],
+	"switch_tool": [["b", JOY_BUTTON_LEFT_STICK]],
 	# Pad only (made at start-up): the right stick tilts the camera.
 	"camera_tilt_up": [["a", JOY_AXIS_RIGHT_Y, -1.0]],
 	"camera_tilt_down": [["a", JOY_AXIS_RIGHT_Y, 1.0]],

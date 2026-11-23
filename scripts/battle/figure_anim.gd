@@ -33,6 +33,14 @@ var _time := 0.0
 var _walk_phase := 0.0
 var _walk := 0.0
 var _last_pos := Vector3.ZERO
+## Set by things that move their fighter on physics ticks (the field): its
+## real speed in m/s, so the walk cycle doesn't fade out when the screen
+## draws faster than physics runs (most frames would show no movement).
+## -1: measure the speed from the movement (fights).
+var speed_override := -1.0
+## Extra turns added on top of every pose (cutscenes: a head turned to look
+## at someone, set by Face). Joint -> degrees, in the poses' convention.
+var extra := {}
 var _action := ""
 var _action_t := 0.0
 var _action_len := 0.0
@@ -102,6 +110,12 @@ func _ready() -> void:
 	_style = String(fighter.get_meta("figure_style", "biped"))
 	_last_pos = fighter.global_position
 	_time = randf() * 10.0  # not everyone breathes in step
+
+
+## A pose sequence of its own, in MoveAnims' format (cutscenes: digging,
+## prying). It starts from the current pose and ends at rest.
+func play_sequence(seq: Dictionary) -> void:
+	_start_seq(seq, "custom", 0.0, 0.0)
 
 
 ## One hit of a party attack or Art with its own sequence (MoveAnims).
@@ -546,6 +560,8 @@ func _process(delta: float) -> void:
 	moved.y = 0.0
 	_last_pos = fighter.global_position
 	var speed := moved.length() / maxf(delta, 0.0001)
+	if speed_override >= 0.0:
+		speed = speed_override
 	var target := clampf(speed / 4.0, 0.0, 1.0) if speed > 0.3 and speed < 30.0 else 0.0
 	# A charge (Shield Bash) keys its own legs while the root runs: the walk
 	# cycle on top flickered.
@@ -554,7 +570,12 @@ func _process(delta: float) -> void:
 		target = 0.0
 	_walk = move_toward(_walk, target, delta * (12.0 if charging else 6.0))
 	if not charging:
-		_walk_phase += moved.length() * 4.5
+		var before := _walk_phase
+		_walk_phase += (speed_override * delta if speed_override >= 0.0 else moved.length()) * 4.5
+		# A foot comes down each half cycle: a footstep (faint; lower for
+		# bigger walkers).
+		if _walk > 0.25 and floor(_walk_phase / PI + 0.5) != floor(before / PI + 0.5) and _style != "float" and _style != "wall":
+			Footsteps.step(fighter, _walk, fighter.scale.y * (body.scale.y if body else 1.0))
 	var pose := _base_pose()
 	# A move's sequence.
 	_tick_seq(delta)
@@ -602,6 +623,8 @@ func _process(delta: float) -> void:
 			for key in _wind.keys() + _strike.keys():
 				var v := Vector3(_wind.get(key, Vector3.ZERO)) * w.x + Vector3(_strike.get(key, Vector3.ZERO)) * w.y
 				pose[key] = Vector3(pose.get(key, Vector3.ZERO)) + v
+	for key in extra:
+		pose[key] = Vector3(pose.get(key, Vector3.ZERO)) + Vector3(extra[key])
 	_apply(pose)
 
 

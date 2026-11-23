@@ -48,9 +48,19 @@ static func material(color: Color) -> ShaderMaterial:
 	return _materials[key]
 
 
+## Wyr's colours (from Thiago's reference sheet, kept muted).
+const WYR_FUR := Color(0.69, 0.65, 0.59)
+const WYR_LIGHT := Color(0.88, 0.83, 0.73)
+const WYR_HAIR := Color(0.64, 0.58, 0.51)
+const WYR_EYE := Color(0.42, 0.3, 0.18)
+const WYR_TIE := Color(0.42, 0.42, 0.44)
+const WYR_SCAR := Color(0.9, 0.66, 0.66)
+
 ## Height of each class, as a scale of the 1.9 m base figure: shortest to
 ## tallest, Cleric, Knight, Mage, Assassin, Archer, Monk. Looks only: reach
 ## and body size in the fight don't change.
+## How different (in brightness) a marking under the eyes must be from them.
+const EYE_CONTRAST := 0.25
 const HEIGHTS := {"cleric": 0.78, "knight": 0.86, "mage": 0.95, "assassin": 1.0, "archer": 1.07, "monk": 1.15}
 
 
@@ -65,21 +75,25 @@ static func build(c: Combatant) -> bool:
 	var torso: Array = []
 	match c.class_id:
 		"knight":
-			# Rabbit, beige fur, lop ears out from under an open-faced helm.
-			var fur := Color(0.86, 0.74, 0.56)
+			# Wyr (Thiago's reference sheet, in everyone's simple style): a
+			# lop-eared rabbit, grey-beige fur, cream muzzle and ears, brown
+			# eyes, a ponytail out from under an open-faced helm.
 			torso = ["cyl", 0.3, 0.25, 0.62, 6, Vector3(0, 0.12, 0)]
-			parts = _head(fur, Color(0.97, 0.92, 0.82), "rabbit") + [
+			parts = _head(WYR_FUR, WYR_LIGHT, "wyr") + [
 				# legs and boots
 				["box", Vector3(0.17, 0.5, 0.19), Vector3(-0.12, -0.6, 0), Vector3.ZERO, DARK_STEEL],
 				["box", Vector3(0.17, 0.5, 0.19), Vector3(0.12, -0.6, 0), Vector3.ZERO, DARK_STEEL],
-				["box", Vector3(0.19, 0.12, 0.3), Vector3(-0.12, -0.84, -0.05), Vector3.ZERO, BLACK],
-				["box", Vector3(0.19, 0.12, 0.3), Vector3(0.12, -0.84, -0.05), Vector3.ZERO, BLACK],
-				# skirt of mail, belt, a gold trim down the tabard, a cotton tail
+				# boots, long like a rabbit's feet
+				["box", Vector3(0.19, 0.12, 0.36), Vector3(-0.12, -0.84, -0.08), Vector3.ZERO, BLACK],
+				["box", Vector3(0.19, 0.12, 0.36), Vector3(0.12, -0.84, -0.08), Vector3.ZERO, BLACK],
+				# skirt of mail, belt, a gold trim down the tabard; a fluffy
+				# tail, the pink scar where it joins
 				["cyl", 0.27, 0.3, 0.2, 6, Vector3(0, -0.27, 0), Vector3.ZERO, STEEL],
 				["cyl", 0.27, 0.27, 0.07, 6, Vector3(0, -0.17, 0), Vector3.ZERO, LEATHER],
 				["box", Vector3(0.07, 0.5, 0.05), Vector3(0, 0.1, -0.27), Vector3.ZERO, GOLD],
 				["joint", "Tail", Vector3(0, -0.3, 0.24), [
-					["ball", 0.11, 6, Vector3(0, -0.3, 0.3), Vector3.ZERO, Color(0.98, 0.96, 0.92)],
+					["ball", 0.12, 6, Vector3(0, -0.3, 0.31), Vector3.ZERO, WYR_FUR],
+					["box", Vector3(0.1, 0.07, 0.02), Vector3(0, -0.4, 0.27), Vector3(-30, 0, 0), WYR_SCAR],
 				]],
 				# arms and pauldrons
 				["box", Vector3(0.13, 0.46, 0.14), Vector3(-0.36, 0.08, 0), Vector3(0, 0, -6), DARK_STEEL],
@@ -352,19 +366,20 @@ static func _head(fur: Color, light: Color, kind: String) -> Array:
 	var eye := BLACK
 	var parts := [["cyl", 0.16, 0.17, 0.3, 8, Vector3(0, 0.62, 0), Vector3.ZERO, fur],
 			["ball", 0.165, 8, Vector3(0, 0.75, 0), Vector3.ZERO, fur]]
+	var ear := light if kind == "wyr" else fur
 	match kind:
-		"rabbit":
+		"rabbit", "wyr":
 			parts += [
 				["box", Vector3(0.16, 0.11, 0.08), Vector3(0, 0.57, -0.17), Vector3.ZERO, light],
 				["box", Vector3(0.05, 0.035, 0.03), Vector3(0, 0.615, -0.215), Vector3.ZERO, Color(0.95, 0.55, 0.6)],
 				["box", Vector3(0.025, 0.05, 0.02), Vector3(0, 0.53, -0.212), Vector3.ZERO, WHITE],
 				# lop ears, hanging past the cheeks, pink inside
 				["sub", Vector3(-0.21, 0.74, -0.02), Vector3(0, 0, -16), [
-					["box", Vector3(0.06, 0.42, 0.13), Vector3(0, -0.17, 0), Vector3.ZERO, fur],
+					["box", Vector3(0.06, 0.42, 0.13), Vector3(0, -0.17, 0), Vector3.ZERO, ear],
 					["box", Vector3(0.02, 0.32, 0.08), Vector3(0.03, -0.17, 0), Vector3.ZERO, Color(0.95, 0.7, 0.72)],
 				]],
 				["sub", Vector3(0.21, 0.74, -0.02), Vector3(0, 0, 16), [
-					["box", Vector3(0.06, 0.42, 0.13), Vector3(0, -0.17, 0), Vector3.ZERO, fur],
+					["box", Vector3(0.06, 0.42, 0.13), Vector3(0, -0.17, 0), Vector3.ZERO, ear],
 					["box", Vector3(0.02, 0.32, 0.08), Vector3(-0.03, -0.17, 0), Vector3.ZERO, Color(0.95, 0.7, 0.72)],
 				]],
 			]
@@ -463,9 +478,70 @@ static func _head(fur: Color, light: Color, kind: String) -> Array:
 				["cyl", 0.0, 0.06, 0.13, 4, Vector3(-0.12, 0.85, 0.01), Vector3(0, 0, 18), fur],
 				["cyl", 0.0, 0.06, 0.13, 4, Vector3(0.12, 0.85, 0.01), Vector3(0, 0, -18), fur],
 			]
+	if kind == "wyr":
+		parts += _wyr_face()
+		return parts
+	_clear_eyes(parts, eye)
 	parts += [
 		["box", Vector3(0.05, 0.05, 0.02), Vector3(-0.07, 0.66, -0.165), Vector3.ZERO, eye],
 		["box", Vector3(0.05, 0.05, 0.02), Vector3(0.07, 0.66, -0.165), Vector3.ZERO, eye],
+	]
+	return parts
+
+
+## A rule for every face: a marking the eyes sit on (a badger's stripes, a
+## mask) must not be the eyes' colour, or the eyes vanish into it. Such a
+## marking gets a lighter shade (or a darker one, for light eyes). Changes
+## `parts` in place.
+static func _clear_eyes(parts: Array, eye: Color) -> void:
+	for i in parts.size():
+		var p: Array = parts[i]
+		if String(p[0]) != "box":
+			continue
+		var size: Vector3 = p[1]
+		var at: Vector3 = p[2]
+		if size.x <= 0.06 and size.y <= 0.06:
+			continue  # an eye, a nose: not a marking
+		if at.z - size.z / 2.0 > -0.12:
+			continue  # not on the front of the face
+		var covers := false
+		for x in [-0.07, 0.07]:
+			# touching counts (an eye is 0.05 across)
+			if absf(x - at.x) <= size.x / 2.0 + 0.03 and absf(0.66 - at.y) <= size.y / 2.0 + 0.03:
+				covers = true
+		var c: Color = p[p.size() - 1]
+		if not covers or absf(c.get_luminance() - eye.get_luminance()) >= EYE_CONTRAST:
+			continue
+		var k := 0.0
+		var shade := c
+		while absf(shade.get_luminance() - eye.get_luminance()) < EYE_CONTRAST and k < 1.0:
+			k += 0.05
+			shade = c.lightened(k) if eye.get_luminance() < 0.5 else c.darkened(k)
+		var q := p.duplicate()
+		q[q.size() - 1] = shade
+		parts[i] = q
+
+
+## Wyr's face and hair, kept as simple as everyone else's: brown eyes, a
+## fringe and side locks under the
+## helm, and the ponytail (a grey hair tie) down the back.
+static func _wyr_face() -> Array:
+	var parts := []
+	for s in [-1.0, 1.0]:
+		parts += [
+			["box", Vector3(0.05, 0.055, 0.02), Vector3(s * 0.07, 0.66, -0.165), Vector3.ZERO, WYR_EYE],
+			["box", Vector3(0.05, 0.2, 0.07), Vector3(s * 0.152, 0.66, -0.1), Vector3(0, 0, s * 6), WYR_HAIR],
+		]
+	parts += [
+		["box", Vector3(0.28, 0.06, 0.06), Vector3(0, 0.74, -0.14), Vector3.ZERO, WYR_HAIR],
+		["box", Vector3(0.3, 0.16, 0.1), Vector3(0, 0.69, 0.12), Vector3.ZERO, WYR_HAIR],
+		["sub", Vector3(0, 0.7, 0.19), Vector3(-35, 0, 0), [
+			["cyl", 0.045, 0.045, 0.05, 6, Vector3(0, -0.03, 0), Vector3.ZERO, WYR_TIE],
+			["box", Vector3(0.1, 0.22, 0.08), Vector3(0, -0.14, 0), Vector3.ZERO, WYR_HAIR],
+		]],
+		["sub", Vector3(0, 0.52, 0.27), Vector3(-2, 0, 0), [
+			["box", Vector3(0.09, 0.42, 0.075), Vector3(0, -0.2, 0), Vector3.ZERO, WYR_HAIR],
+		]],
 	]
 	return parts
 

@@ -306,7 +306,9 @@ func _draw() -> void:
 		if selected:
 			_text(font, ">", row.position + Vector2(12, 31), 22, GOLD, false)
 		_text(font, list[i], row.position + Vector2(40, 22), 22, Color.WHITE if selected else Color(0.85, 0.85, 0.9), false)
-		_text(font, _note(i, list[i]), row.position + Vector2(40, 41), 14, Color(0.6, 0.62, 0.7), false)
+		# The description, made smaller if it wouldn't fit the row.
+		var note := _note(i, list[i])
+		_text(font, note, row.position + Vector2(40, 41), Settings.fit_size(font, note, row.size.x - 52.0), Color(0.6, 0.62, 0.7), false)
 	var sub := in_options or in_keys
 	var hint := Keybinds.fill("{up} / {down}: choose     {confirm} / Enter: %s     Esc / {cancel}: %s" % ["change" if sub else "select", "back" if sub else "resume"])
 	if _capturing >= 0:

@@ -9,21 +9,27 @@ but here's where each came from. Licenses were checked on download (Nov 2026).
 - **rubberduck** (OpenGameArt): 80 CC0 RPG SFX. CC0.
 - **artisticdude** (OpenGameArt): RPG Sound Pack. CC0.
 - **Juhani Junkala** (OpenGameArt): JRPG Music Pack #1 (Exploration), #4 (Calm), #5 (Action); Epic Boss Battle. CC0.
-- **cynicmusic** (OpenGameArt): Battle Theme A. CC0.
+- **cynicmusic** (OpenGameArt): Battle Theme A, Town Theme. CC0.
 - **Wolfgang_** (OpenGameArt): Battle. CC0.
 
 ## Music (audio/music)
 
 | File | Used for | Source |
 |---|---|---|
-| battle.mp3 | Regular battles | cynicmusic: Battle Theme A |
+| battle.mp3 | Regular battles; every Prologue encounter | cynicmusic: Battle Theme A |
 | boss.mp3 | Boss battles | Wolfgang_: Battle |
-| living_armor.ogg | The Living Armor | Juhani Junkala: Action1 - Encounter With The Witches |
+| living_armor.ogg | The Living Armor; the Prologue's boss | Juhani Junkala: Action1 - Encounter With The Witches |
 | gale_maw.ogg | The Gale Maw | Juhani Junkala: Epic Boss Battle (converted from .wav) |
 | title.ogg | Main menu | Juhani Junkala: Calm1 - A Place I Call Home |
-| round_select.ogg | Round Select | Juhani Junkala: Exploration2 - Military Base |
+| round_select.ogg | Round Select; the Prologue's camp (the Outskirts) | Juhani Junkala: Exploration2 - Military Base |
+| opening.mp3 | The Prologue's opening cutscene | cynicmusic: Town Theme |
+| mines.ogg | The Prologue's coal mine (both floors) | Juhani Junkala: Exploration3 - Tha'el Mines |
 | tutorial.ogg | The tutorial | Juhani Junkala: Action3 - Preparing For Battle |
 | victory.ogg | The results screen after a win | Juhani Junkala: Town3 - Sunshine Coast |
+
+Made in code (no files): the voice blips, the save terminal's hum, the
+transport's engine and road (`scripts/ambience.gd`) and the footsteps
+(`scripts/footsteps.gd`).
 
 ## Sounds (audio/sfx)
 

@@ -46,7 +46,7 @@ const BEHIND_DOT := -0.5
 @export var look_seconds := 2.0
 ## Chasing: faster than its patrol, a little slower than you at full speed
 ## (4.5 m/s), so you can outrun it.
-@export var chase_speed := 4.0
+@export var chase_speed := 5.6  # a little under the party's run
 @export var give_up_seconds := 2.5
 ## Seconds between the "!" and the chase.
 @export var notice_seconds := 0.45
@@ -226,6 +226,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
+	if figure and figure.anim:
+		var real := get_real_velocity()
+		figure.anim.speed_override = Vector2(real.x, real.z).length()
 	_face_figure()
 	if leader and calm_left <= 0.0 and _distance_to_leader() <= body_radius + 0.35 + TOUCH_GAP:
 		touched.emit(self)

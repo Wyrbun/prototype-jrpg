@@ -12,7 +12,8 @@ extends Node3D
 ## - Walls: put them in the "wall" group. A wall on the camera's side of
 ##   the room is hidden while it is (cutaway, so it never covers the
 ##   party); it still blocks the way. Which side a wall is on: from the
-##   room's centre (the root's origin) to the wall's centre.
+##   room's centre (the root's origin) to the wall's centre, or its "out"
+##   metadata (a Vector3 pointing away from the floor) if it has one.
 ## - Entries: Marker3D nodes under an "Entries" node, where the party
 ##   arrives (the leader on it, facing the marker's -Z, followers lined up
 ##   behind it: leave about 3 m of floor behind each entry).
@@ -26,11 +27,20 @@ extends Node3D
 
 ## Shown when you enter (later: the menu's location line).
 @export var room_name := ""
+## A dungeon room (the mine, the Ruins): Wyr has their sword out and can
+## swing it. Outside dungeons (the camp) it stays sheathed, for talking to
+## people.
+@export var dungeon := true
 ## The camera's angle on entering: yaw in degrees (0 looks toward -Z),
 ## pitch down from level, distance in metres.
 @export var camera_yaw := 0.0
 @export_range(15.0, 75.0) var camera_pitch := 40.0
 @export_range(4.0, 18.0) var camera_distance := 10.0
+## The room's music (a track in res://audio/music, no extension; "" for
+## none) and its ground (footsteps: "grass", "dirt", "stone", "wood",
+## "metal").
+@export var music := ""
+@export var ground := "stone"
 ## Background (beyond the walls) and the light.
 @export var background := Color(0.07, 0.07, 0.09)
 @export var ambient := Color(0.6, 0.6, 0.66)
@@ -65,8 +75,10 @@ func _ready() -> void:
 
 
 ## Cutaway: a wall is hidden when its outward side faces the camera more
-## than this (1: straight at it).
+## than this (1: straight at it; lower hides walls at a slant too: winding
+## caves).
 const CUTAWAY_FACING := 0.3
+@export_range(-0.5, 1.0) var cutaway_facing := CUTAWAY_FACING
 
 
 ## Hides the walls on the camera's side (see "Walls" above).
@@ -75,13 +87,15 @@ func cut_away(camera_position: Vector3) -> void:
 		if not is_ancestor_of(node):
 			continue
 		var wall := node as Node3D
-		var out := wall.global_position - global_position
+		# Which way is "out": the wall's own "out" (metadata: winding caves,
+		# where the room's centre says little), else away from the centre.
+		var out: Vector3 = wall.get_meta("out", wall.global_position - global_position)
 		out.y = 0.0
 		var to_camera := camera_position - wall.global_position
 		to_camera.y = 0.0
 		if out.length() < 0.01 or to_camera.length() < 0.01:
 			continue
-		wall.visible = out.normalized().dot(to_camera.normalized()) < CUTAWAY_FACING
+		wall.visible = out.normalized().dot(to_camera.normalized()) < cutaway_facing
 
 
 ## The entry marker with this name (or the first one, or null).
@@ -127,17 +141,28 @@ func battle_obstacles() -> Array:
 	return list
 
 
-## Ways to escape a fight: [{pos, inside, facing, label}] per door.
+## Ways to escape a fight, one per door: {pos (the doorway's middle),
+## inward (into the room, across the doorway), width (the doorway's, from
+## the door's box: its X size), inside (where the party stands after
+## escaping), facing, label}.
 func exits() -> Array:
 	var list: Array = []
 	var middle := Vector3(battle_area.get_center().x, 0.0, battle_area.get_center().y) + global_position
 	for door in doors():
 		var at := door.global_position
 		at.y = 0.0
-		var inward := middle - at
+		# Across the doorway: the door's Z axis, whichever way faces the room.
+		var inward := door.global_basis.z
 		inward.y = 0.0
 		inward = inward.normalized() if inward.length() > 0.01 else Vector3.FORWARD
-		list.append({"pos": at, "inside": at + inward * 2.2, "facing": atan2(-inward.x, -inward.z), "label": door.label})
+		if inward.dot(middle - at) < 0.0:
+			inward = -inward
+		var width := 2.4
+		for child in door.get_children():
+			if child is CollisionShape3D and (child as CollisionShape3D).shape is BoxShape3D:
+				width = ((child as CollisionShape3D).shape as BoxShape3D).size.x * door.global_basis.x.length()
+		list.append({"pos": at, "inward": inward, "width": width, "inside": at + inward * 2.2,
+				"facing": atan2(-inward.x, -inward.z), "label": door.label})
 	return list
 
 

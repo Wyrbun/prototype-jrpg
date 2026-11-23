@@ -1,0 +1,1015 @@
+class_name OutskirtsDecor
+extends Node3D
+## The camp outside Geldast's Coal Mines (the Outskirts room's "Decor"):
+## the mine's timber-framed mouth with rails running out of it, tents, a
+## campfire, a plane's fuselage used as barracks, supplies, the parked
+## transport, fences, and the Empire's soldiers: two guarding the mine,
+## two on patrol, a few round the fire, a quartermaster by the supplies.
+## Solid things get invisible collision boxes (the party walks round them).
+##
+## arrival: the camp as the transport pulls in (the opening): the
+## fuselage still being hauled into place by four soldiers on ropes, the
+## transport not parked yet.
+
+static var arrival := false
+
+## Where the fuselage ends up, and where it starts when arriving.
+const BARRACKS_AT := Vector3(9.0, 0, -4.0)
+const BARRACKS_FROM := Vector3(14.5, 0, 2.5)
+const SOLDIER_SPOTS := {
+	"guard_w": [Vector3(-2.3, 0, -13.0), PI],
+	"guard_e": [Vector3(2.3, 0, -13.0), PI],
+	"fire_1": [Vector3(-6.6, 0, 1.2), deg_to_rad(-70)],
+	"fire_2": [Vector3(-3.0, 0, 0.9), deg_to_rad(80)],
+	"fire_3": [Vector3(-4.6, 0, -0.8), PI],
+	# By the plane, nearest to it: hands out (and refills) the field pouches.
+	"quartermaster": [Vector3(6.6, 0, -0.9), deg_to_rad(135)],
+	# Two chatting by the plane's tail, on the Captain's way.
+	"idle_1": [Vector3(12.2, 0, 4.4), deg_to_rad(-132)],
+	"idle_2": [Vector3(13.3, 0, 5.4), deg_to_rad(48)],
+}
+## The plane's door (camp side), the transport's door, the road out.
+const BARRACKS_DOOR := Vector3(9.3, 0, -1.6)
+const BUS_DOOR := Vector3(8.6, 0, 12.5)
+const ROAD_OUT := Vector3(8.6, 0, 26.0)
+## Where the party is stopped on its way to the mine (the guards), and
+## where the quartermaster calls them (heading north past him).
+const GUARD_LINE := -8.3
+const POUCH_LINE := 0.8
+
+var soldiers := {}
+## On the field (not the opening's shot): the field, the parked transport.
+var field: FieldScene = null
+var bus: Node3D
+var bus_solid: CSGBox3D
+var captain: Combatant
+var driver: Combatant
+var wounded: Combatant
+var helper: Combatant
+## A scene of the camp's is playing.
+var busy := false
+## How people get about without walking through things (FieldNav).
+var nav: FieldNav
+const NAV_AREA := Rect2(-19.5, -16.0, 39.0, 46.0)
+var barracks: Node3D
+var pullers: Array[Combatant] = []
+
+
+func _ready() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7311
+	_hillside(rng)
+	_mine_mouth()
+	_rails()
+	_road(rng)
+	# Grass on past the camp's edges (and the road on out), so people come
+	# and go along it without the edge of the world showing.
+	Props.box(self, Vector3(160, 0.1, 95.2), Vector3(0, -0.09, 32.4), Color(0.3, 0.36, 0.25))  # (up to the mine's mouth)
+	for i in 7:
+		Props.box(self, Vector3(4.4, 0.04, 2.3), Vector3(8.6, 0.02, 21.2 + i * 2.2), Props.DIRT)
+	_fences(rng)
+	_tents()
+	_campfire()
+	_supplies()
+	_barracks()
+	if not arrival:
+		bus = IntroSets._bus(self)
+		bus.position = Vector3(8.6, 0.1, 10.6)
+		bus.rotation_degrees.y = 90.0
+		bus_solid = _solid(Vector3(10.4, 3.6, 3.0), Vector3(8.6, 1.8, 10.6))
+	_people()
+	Props.rubble(self, Vector3(-14, 0, -11), 2.0, 14, rng)
+	Props.rubble(self, Vector3(14.5, 0, -11.5), 2.2, 16, rng)
+	Props.grass(self, Vector3(0, 0, 4), Vector2(36, 24), 260, rng)
+	_more_solids()
+	_build_nav.call_deferred()
+
+
+## An invisible box the party bumps into.
+func _solid(size: Vector3, at: Vector3, yaw := 0.0) -> CSGBox3D:
+	var b := CSGBox3D.new()
+	b.size = size
+	b.position = at
+	b.rotation_degrees.y = yaw
+	b.use_collision = true
+	b.visible = false
+	add_child(b)
+	return b
+
+
+## The hill the mine runs into: grassy slopes rising north, past the
+## room's edges both ways (no edge in sight), bare earth at their foot.
+func _hillside(rng: RandomNumberGenerator) -> void:
+	var grass := Color(0.28, 0.32, 0.23)
+	var scrub := Color(0.31, 0.33, 0.24)
+	var earth := Color(0.37, 0.32, 0.26)
+	# Slopes in strips, each tilted a little differently (facets). The
+	# middle strip starts higher: it's the earth over the mine's roof.
+	var x := -46.0
+	while x < 46.0:
+		var w := rng.randf_range(5.0, 8.0)
+		var mid := x + w / 2.0
+		if mid > -3.0 and mid < 3.0:
+			w = 2.0 * maxf(2.6, -x)  # centred on the mine, meeting the last strip
+			mid = 0.0
+		var over_mine := absf(mid) < 2.7
+		var tilt := rng.randf_range(28.0, 33.0)
+		var length := 24.0
+		var foot := Vector3(mid, 0.0, -15.0)
+		var c := Vector3(0, length / 2.0 * sin(deg_to_rad(tilt)) - 0.3, -length / 2.0 * cos(deg_to_rad(tilt)))
+		var col := grass if rng.randf() < 0.6 else scrub
+		if over_mine:
+			# Over the mine: part of the earth the passage is cut from.
+			tilt = 30.0
+			c = Vector3(0, length / 2.0 * sin(deg_to_rad(tilt)) - 0.3, -length / 2.0 * cos(deg_to_rad(tilt)))
+			var strip := CSGBox3D.new()
+			strip.size = Vector3(w + 1.6, 0.6, length)
+			strip.position = foot + c
+			strip.rotation_degrees.x = tilt
+			strip.material = Figure.material(col)
+			_heap().add_child(strip)
+		else:
+			Props.box(self, Vector3(w + 1.6, 0.6, length), foot + c, col, Vector3(tilt, rng.randf_range(-1.5, 1.5), 0))
+		# Its crest, flattening out: the hill's top is rounded, not a ridge.
+		var top := foot + Vector3(0, length * sin(deg_to_rad(tilt)) - 0.4, -length * cos(deg_to_rad(tilt)))
+		var flat := rng.randf_range(8.0, 13.0)
+		Props.box(self, Vector3(w + 1.6, 0.6, 14.0), top + Vector3(0, 7.0 * sin(deg_to_rad(flat)), -7.0 * cos(deg_to_rad(flat))), col.darkened(0.06), Vector3(flat, 0, 0))
+		# Along its foot: bare earth near the mine (spoil from the digging),
+		# scrub further off.
+		if not over_mine and absf(mid) > 5.0:
+			var foot_col := earth if absf(mid) < 12.0 else scrub.darkened(0.08)
+			Props.box(self, Vector3(w + 0.6, 0.5, 2.6), Vector3(mid, 0.2, -15.5), foot_col, Vector3(tilt - 8.0, 0, 0))
+		x = mid + w / 2.0
+	# Rocks poking out of the slope.
+	for i in 9:
+		var at := Vector3(rng.randf_range(-24.0, 24.0), 0, rng.randf_range(-19.0, -16.5))
+		if absf(at.x) < 6.0:
+			continue
+		at.y = (-15.0 - at.z) * 0.6
+		var size := Vector3(rng.randf_range(1.0, 2.6), rng.randf_range(0.8, 1.8), rng.randf_range(1.0, 2.0))
+		Props.box(self, size, at, Color(0.4, 0.37, 0.33).darkened(rng.randf_range(0.0, 0.2)), Vector3(rng.randf_range(-12, 12), rng.randf_range(0, 90), rng.randf_range(-10, 10)))
+
+
+## The earth around the mine's mouth, one CSG shape (the passage is cut
+## out of it).
+func _heap() -> CSGCombiner3D:
+	var heap := get_node_or_null("MineEarth") as CSGCombiner3D
+	if heap == null:
+		heap = CSGCombiner3D.new()
+		heap.name = "MineEarth"
+		add_child(heap)
+	return heap
+
+
+func _mound(parent: Node3D, size: Vector3, at: Vector3, rot: Vector3, col: Color) -> void:
+	var m := CSGBox3D.new()
+	m.size = size
+	m.position = at
+	m.rotation_degrees = rot
+	m.material = Figure.material(col)
+	parent.add_child(m)
+
+
+## The mine's mouth (after a real drift entrance; not a copy): a heavy
+## lintel with a dark roof strip, the earth heaped on it, rounded earth
+## shoulders curving down either side, plank walls flaring out a little,
+## and inside, the way going down into the dark with the rails.
+func _mine_mouth() -> void:
+	var timber := Color(0.47, 0.42, 0.35)
+	var post := Color(0.4, 0.33, 0.25)
+	var earth := Color(0.37, 0.32, 0.26)
+	var dark := Color(0.05, 0.05, 0.05)
+	# The earth heaped over the entrance, leaning back into the hill, its
+	# sides sloping down to the ground either side (a low hip roof of
+	# earth); the passage is cut out of it.
+	var heap := _heap()
+	_mound(heap, Vector3(4.8, 6.0, 14.0), Vector3(0, 2.271, -22.621), Vector3(12, 0, 0), earth.lerp(Color(0.31, 0.33, 0.24), 0.3))
+	for side in [-1.0, 1.0]:
+		_mound(heap, Vector3(6.0, 6.0, 14.0), Vector3(side * 2.937, 1.118, -22.866), Vector3(12, 0, side * -35.0), earth)
+	var cut := CSGBox3D.new()
+	cut.operation = CSGShape3D.OPERATION_SUBTRACTION
+	cut.size = Vector3(4.0, 6.2, 16.0)
+	cut.position = Vector3(0, 0.05, -22.5)
+	heap.add_child(cut)
+	# Plank walls: inside the mouth, and a short wing either side flaring
+	# out towards the camp, lower as the ground comes up to meet them.
+	for side in [-1.0, 1.0]:
+		for i in 7:
+			var z := -15.2 - i * 0.55
+			Props.box(self, Vector3(0.16, 3.2, 0.52), Vector3(side * 1.95, 1.4 - i * 0.25, z), timber.darkened(0.04 * (i % 2)))
+		for i in 4:
+			var k := float(i + 1) / 4.0
+			var h := lerpf(2.6, 1.1, k)
+			Props.box(self, Vector3(0.18, h, 0.34), Vector3(side * (1.98 + k * 0.42), h / 2.0, -15.05 + k * 0.95), timber.darkened(0.05 * (i % 2)), Vector3(0, side * -24.0, 0))
+		Props.box(self, Vector3(0.4, 3.2, 0.4), Vector3(side * 2.05, 1.6, -15.05), post)
+	# The lintel: one heavy beam, a dark weathered strip on top.
+	Props.box(self, Vector3(4.9, 0.5, 0.55), Vector3(0, 3.4, -15.1), timber)
+	Props.box(self, Vector3(5.1, 0.08, 0.75), Vector3(0, 3.69, -15.15), Color(0.3, 0.31, 0.32), Vector3(-4, 0, 0))
+	# Inside: roof planks and the dark, going down.
+	for i in 5:
+		Props.box(self, Vector3(3.9, 0.14, 0.5), Vector3(0, 3.1 - i * 0.33, -15.6 - i * 0.62), timber.darkened(0.25))
+	var ramp := CSGBox3D.new()
+	ramp.size = Vector3(3.8, 0.4, 7.0)
+	ramp.position = Vector3(0, -1.0 - 0.2, -18.5)
+	ramp.rotation_degrees.x = -16.0
+	ramp.use_collision = true
+	ramp.material = Figure.material(Color(0.2, 0.18, 0.16))
+	ramp.add_to_group("ramp")
+	add_child(ramp)
+	Props.box(self, Vector3(3.8, 6.0, 0.4), Vector3(0, 0.6, -20.8), dark)
+	Props.box(self, Vector3(3.8, 0.3, 4.0), Vector3(0, 1.2, -19.6), dark, Vector3(-16, 0, 0))
+	# Ties and rails running down into it.
+	for i in 5:
+		var z := -15.6 - i * 0.75
+		var y := 0.0 - (-15.2 - z) * tan(deg_to_rad(16.0))
+		Props.box(self, Vector3(1.5, 0.08, 0.22), Vector3(0, y + 0.04, z), Color(0.33, 0.25, 0.18).darkened(0.1 * i), Vector3(-16, 0, 0))
+	for rx in [-0.5, 0.5]:
+		Props.box(self, Vector3(0.08, 0.1, 3.8), Vector3(rx, -0.42, -17.0), Props.RUST_DARK, Vector3(-16, 0, 0))
+	# A lamp hung from the lintel.
+	Props.glow(self, Vector3(0.22, 0.28, 0.22), Vector3(0, 2.8, -14.9), Props.LAMP)
+	Props.box(self, Vector3(0.03, 0.35, 0.03), Vector3(0, 3.1, -14.9), Props.STEEL_DARK)
+	Props.light(self, Vector3(0, 2.7, -14.5), Props.LAMP, 1.4, 7.0)
+	# A sign on a post: the mine's name, in no letters anyone reads now.
+	var wood := Color(0.36, 0.26, 0.17)
+	Props.box(self, Vector3(0.12, 1.6, 0.12), Vector3(3.4, 0.8, -14.2), wood)
+	Props.box(self, Vector3(1.3, 0.6, 0.08), Vector3(3.4, 1.55, -14.2), wood.lightened(0.1), Vector3(0, -8, 3))
+
+
+func _rails() -> void:
+	for i in 15:
+		var z := -15.2 + i * 0.75
+		Props.box(self, Vector3(1.5, 0.08, 0.22), Vector3(0, 0.04, z), Color(0.33, 0.25, 0.18))
+	for x in [-0.5, 0.5]:
+		Props.box(self, Vector3(0.08, 0.1, 11.2), Vector3(x, 0.1, -9.8), Props.RUST_DARK)
+	# An old cart left by the rails.
+	var cart := Props.node(self, Vector3(1.9, 0, -9.0), 10)
+	Props.box(cart, Vector3(1.0, 0.7, 1.4), Vector3(0, 0.6, 0), Props.RUST)
+	Props.box(cart, Vector3(0.9, 0.2, 1.3), Vector3(0, 0.92, 0), Color(0.12, 0.12, 0.12))
+	for wx in [-0.5, 0.5]:
+		for wz in [-0.45, 0.45]:
+			Props.cyl(cart, 0.18, 0.18, 0.1, Vector3(wx, 0.18, wz), Props.STEEL_DARK, Vector3(0, 0, 90), 8)
+	_solid(Vector3(1.1, 1.2, 1.5), Vector3(1.9, 0.6, -9.0), 10)
+
+
+func _road(rng: RandomNumberGenerator) -> void:
+	# A dirt track up from the south to the camp.
+	for i in 9:
+		var z := 19.0 - i * 2.2
+		Props.box(self, Vector3(4.4 + rng.randf_range(-0.4, 0.4), 0.04, 2.3), Vector3(8.6 + rng.randf_range(-0.3, 0.3), 0.02, z), Props.DIRT)
+
+
+func _fences(rng: RandomNumberGenerator) -> void:
+	var wood := Color(0.38, 0.28, 0.18)
+	for side in [-1.0, 1.0]:
+		for i in 13:
+			var z := 17.0 - i * 2.6
+			if z < -12.0:
+				continue
+			Props.box(self, Vector3(0.18, 1.2, 0.18), Vector3(side * 18.6, 0.6, z), wood, Vector3(rng.randf_range(-6, 6), 0, rng.randf_range(-6, 6)))
+			Props.box(self, Vector3(0.08, 0.12, 2.6), Vector3(side * 18.6, 0.85, z - 1.3), wood)
+	for i in 15:
+		var x := -17.5 + i * 2.6
+		if x > 5.5 and x < 11.5:
+			continue  # the road comes in here
+		Props.box(self, Vector3(0.18, 1.2, 0.18), Vector3(x, 0.6, 18.6), wood, Vector3(rng.randf_range(-6, 6), 0, rng.randf_range(-6, 6)))
+		Props.box(self, Vector3(2.6, 0.12, 0.08), Vector3(x + 1.3, 0.85, 18.6), wood)
+
+
+func _tent(at: Vector3, yaw: float, color: Color) -> void:
+	var t := Props.node(self, at, yaw)
+	Props.box(t, Vector3(0.08, 2.0, 0.08), Vector3(0, 1.0, -1.6), Color(0.35, 0.26, 0.17))
+	Props.box(t, Vector3(0.08, 2.0, 0.08), Vector3(0, 1.0, 1.6), Color(0.35, 0.26, 0.17))
+	# Two panels meeting at the ridge pole (2 m up), down to the ground.
+	Props.box(t, Vector3(2.05, 0.06, 3.4), Vector3(-0.64, 1.22, 0), color, Vector3(0, 0, 50))
+	Props.box(t, Vector3(2.05, 0.06, 3.4), Vector3(0.64, 1.22, 0), color.darkened(0.12), Vector3(0, 0, -50))
+	Props.box(t, Vector3(0.1, 0.1, 3.5), Vector3(0, 2.0, 0), Color(0.35, 0.26, 0.17))
+	Props.box(t, Vector3(0.9, 1.2, 0.04), Vector3(0, 0.6, -1.62), Color(0.12, 0.1, 0.09))
+	_solid(Vector3(2.4, 2.0, 3.4), at + Vector3(0, 1.0, 0), yaw)
+
+
+func _tents() -> void:
+	_tent(Vector3(-11.0, 0, -2.5), 90, Color(0.56, 0.5, 0.4))
+	_tent(Vector3(-11.5, 0, 3.5), 90, Npc.EMPIRE_RED)  # the officers' tent
+	_tent(Vector3(-7.0, 0, 7.5), 0, Color(0.56, 0.5, 0.4))
+	# The Empire's banner on a pole.
+	Props.box(self, Vector3(0.1, 4.0, 0.1), Vector3(-2.0, 2.0, 5.5), Color(0.3, 0.3, 0.32))
+	Props.box(self, Vector3(0.05, 1.4, 0.9), Vector3(-2.0, 3.2, 5.05), Npc.EMPIRE_BLUE)
+	Props.box(self, Vector3(0.06, 0.3, 0.3), Vector3(-2.0, 3.3, 5.0), Npc.GOLD, Vector3(45, 0, 0))
+
+
+func _campfire() -> void:
+	var at := Vector3(-4.6, 0, 1.6)
+	for i in 8:
+		var a := TAU * i / 8.0
+		Props.box(self, Vector3(0.3, 0.2, 0.25), at + Vector3(cos(a) * 0.65, 0.1, sin(a) * 0.65), Props.CONCRETE_DARK, Vector3(0, rad_to_deg(-a), 0))
+	for i in 3:
+		Props.box(self, Vector3(0.12, 0.12, 0.8), at + Vector3(0, 0.12, 0), Color(0.3, 0.2, 0.12), Vector3(0, i * 60.0, 12))
+	var flame := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.28
+	cone.height = 0.7
+	cone.radial_segments = 5
+	flame.mesh = cone
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.62, 0.3)
+	flame.material_override = mat
+	flame.position = at + Vector3(0, 0.45, 0)
+	add_child(flame)
+	var flicker := flame.create_tween().set_loops()
+	flicker.tween_property(flame, "scale", Vector3(0.9, 1.15, 0.9), 0.18)
+	flicker.tween_property(flame, "scale", Vector3(1.05, 0.9, 1.05), 0.22)
+	Props.light(self, at + Vector3(0, 1.0, 0), Color(1.0, 0.65, 0.35), 2.0, 7.0)
+	# Logs to sit on.
+	Props.box(self, Vector3(1.6, 0.3, 0.35), at + Vector3(0, 0.15, 1.6), Color(0.34, 0.24, 0.15), Vector3(0, 8, 0))
+	Props.box(self, Vector3(1.6, 0.3, 0.35), at + Vector3(-1.7, 0.15, 0), Color(0.34, 0.24, 0.15), Vector3(0, 80, 0))
+	_solid(Vector3(1.6, 0.8, 1.6), at + Vector3(0, 0.4, 0))
+
+
+func _supplies() -> void:
+	var at := Vector3(3.2, 0, -7.0)
+	var wood := Color(0.44, 0.33, 0.2)
+	for i in 5:
+		var p := at + Vector3((i % 3) * 0.9, 0.4, (i / 3) * 0.9)
+		Props.box(self, Vector3(0.8, 0.8, 0.8), p, wood.darkened(0.05 * i), Vector3(0, i * 13.0, 0))
+	Props.box(self, Vector3(0.7, 0.7, 0.7), at + Vector3(0.45, 1.15, 0.0), wood.lightened(0.05), Vector3(0, 20, 0))
+	for i in 3:
+		Props.cyl(self, 0.32, 0.32, 0.9, at + Vector3(-1.0, 0.45, 0.8 * i - 0.4), Color(0.4, 0.3, 0.2), Vector3.ZERO, 8)
+	# A trestle table with packs on it.
+	Props.box(self, Vector3(2.0, 0.08, 0.8), at + Vector3(0.9, 0.85, 2.0), wood)
+	for x in [-0.8, 0.8]:
+		Props.box(self, Vector3(0.08, 0.85, 0.7), at + Vector3(0.9 + x, 0.42, 2.0), wood.darkened(0.2))
+	Props.box(self, Vector3(0.4, 0.3, 0.3), at + Vector3(0.5, 1.04, 2.0), Npc.LEATHER)
+	Props.box(self, Vector3(0.35, 0.25, 0.3), at + Vector3(1.3, 1.02, 2.0), Npc.EMPIRE_BLUE)
+	_solid(Vector3(3.6, 1.6, 2.0), at + Vector3(0.6, 0.8, 0.4))
+	_solid(Vector3(2.0, 1.0, 0.8), at + Vector3(0.9, 0.5, 2.0))
+
+
+func _barracks() -> void:
+	barracks = Props.node(self, BARRACKS_FROM if arrival else BARRACKS_AT, 90)
+	barracks.name = "Barracks"
+	var hull := Color(0.6, 0.6, 0.58)
+	Props.cyl(barracks, 1.6, 1.6, 7.5, Vector3(0, 1.6, 0), hull, Vector3(90, 0, 0), 10)
+	Props.cyl(barracks, 1.62, 1.62, 0.12, Vector3(0, 1.6, -3.78), Color(0.25, 0.24, 0.24), Vector3(90, 0, 0), 10)
+	Props.cyl(barracks, 1.62, 1.62, 0.12, Vector3(0, 1.6, 3.78), Color(0.25, 0.24, 0.24), Vector3(90, 0, 0), 10)
+	for k in 5:
+		Props.box(barracks, Vector3(0.08, 0.36, 0.4), Vector3(1.58, 2.1, -2.6 + k * 1.3), Props.WINDOW)
+		Props.box(barracks, Vector3(0.08, 0.36, 0.4), Vector3(-1.58, 2.1, -2.6 + k * 1.3), Props.WINDOW)
+	# The door in the midsection, on the camp's side.
+	Props.box(barracks, Vector3(0.1, 1.7, 1.0), Vector3(-1.6, 1.2, 0.3), Color(0.15, 0.12, 0.1))
+	# A tarp over the broken end, and a wooden step.
+	Props.box(barracks, Vector3(3.3, 3.1, 0.06), Vector3(0, 1.6, 3.86), Npc.EMPIRE_BLUE.darkened(0.3))
+	Props.box(barracks, Vector3(0.8, 0.25, 1.0), Vector3(-2.1, 0.12, 0.3), Color(0.38, 0.28, 0.18))
+	if not arrival:
+		# Along the fuselage (it lies east-west).
+		_solid(Vector3(7.8, 3.2, 3.3), BARRACKS_AT + Vector3(0, 1.6, 0))
+
+
+func _soldier(key: String, seed: int, keep := {}) -> Combatant:
+	var spot: Array = SOLDIER_SPOTS.get(key, [Vector3.ZERO, 0.0])
+	var c := Npc.make(self, Npc.soldier_look(seed, keep), spot[0], spot[1])
+	c.name = key.capitalize().replace(" ", "")
+	soldiers[key] = c
+	if not key.begins_with("patrol"):
+		# Something solid to bump into (moves with them).
+		var post := CSGCylinder3D.new()
+		post.radius = 0.4
+		post.height = 1.8
+		post.position = Vector3(0, 0.9, 0)
+		post.use_collision = true
+		post.visible = false
+		c.add_child(post)
+	return c
+
+
+func _people() -> void:
+	# On guard duty: spears in hand. Everyone else's sword is sheathed.
+	_soldier("guard_w", 11, {"hat": "helmet", "tool": "spear"})
+	_soldier("guard_e", 12, {"hat": "helmet", "tool": "spear"})
+	_soldier("fire_1", 13)
+	_soldier("fire_2", 14)
+	_soldier("fire_3", 15, {"hat": "none"})
+	_soldier("idle_1", 19)
+	_soldier("idle_2", 20, {"hat": "none"})
+	_soldier("quartermaster", 16, {"outfit": "apron", "cloth": Npc.EMPIRE_BLUE, "cloth2": Color(0.55, 0.5, 0.42), "hat": "cap"})
+	# Two on patrol, walking their rounds.
+	var a := Npc.make(self, Npc.soldier_look(17, {"hat": "helmet", "tool": "spear"}), Vector3(-14, 0, -8), 0.0)
+	var b := Npc.make(self, Npc.soldier_look(18, {"hat": "helmet", "tool": "spear"}), Vector3(14, 0, 14), 0.0)
+	a.name = "PatrolW"
+	b.name = "PatrolE"
+	soldiers["patrol_w"] = a
+	soldiers["patrol_e"] = b
+	_patrol(a, [Vector3(-14, 0, -8), Vector3(-14, 0, 12), Vector3(-6, 0, 14), Vector3(-6, 0, -9)], 1.4)
+	_patrol(b, [Vector3(15, 0, 14), Vector3(15, 0, -10), Vector3(5, 0, -11), Vector3(5, 0, 14)], 1.3)
+	if arrival:
+		# Four hauling the fuselage into place on ropes.
+		for i in 4:
+			var at := BARRACKS_FROM + Vector3(-4.6 - (i % 2) * 1.1, 0, -1.2 + (i / 2) * 2.4 - (i % 2) * 0.4)
+			var p := Npc.make(self, Npc.soldier_look(30 + i, {"hat": "none"}), at, deg_to_rad(90))
+			pullers.append(p)
+			Actor.loop_sequence(p, Actor.HAUL, 1.4, {}, i * 0.17)
+			var rope := Props.box(self, Vector3(0.05, 0.05, 1.0), Vector3.ZERO, Color(0.55, 0.48, 0.34))
+			rope.set_meta("from", p)
+			p.set_meta("rope", rope)
+
+
+## Walks a soldier round and round its points.
+func _patrol(c: Combatant, points: Array, speed: float) -> void:
+	c.set_meta("patrol_i", 0)
+	await get_tree().process_frame
+	await get_tree().process_frame  # the walking grid's built
+	while is_instance_valid(c) and c.is_inside_tree():
+		var i: int = c.get_meta("patrol_i")
+		c.set_meta("patrol_i", i + 1)
+		await _walk_path(c, [points[i % points.size()]], speed)
+		if not is_inside_tree():
+			return
+		await get_tree().create_timer(0.6).timeout
+
+
+## Arriving: the fuselage creeps towards its place; the ropes run from the
+## haulers' hands to its nose.
+func _process(delta: float) -> void:
+	_process_field()
+	if not arrival or barracks == null:
+		return
+	var to := BARRACKS_AT
+	if barracks.position.distance_to(to) > 0.05:
+		var step := (to - barracks.position).normalized() * minf(0.35 * delta, barracks.position.distance_to(to))
+		barracks.position += step
+		for p in pullers:
+			p.position += step
+	var nose := barracks.position + Vector3(-3.8, 1.2, 0)
+	for p in pullers:
+		var rope: MeshInstance3D = p.get_meta("rope")
+		var hand := p.position + Vector3(0, 1.35, 0)
+		rope.position = (hand + nose) / 2.0
+		rope.look_at(nose, Vector3.UP)
+		(rope.mesh as BoxMesh).size.z = hand.distance_to(nose)
+
+
+# --- On the field: the camp's goings-on ---------------------------------------
+# (Thiago, 22 Nov; the camp's people's lines are Claude's, for him to check.)
+#
+# Arriving (once): someone walks from the plane's door to the transport's
+# cab, the Captain gets off and walks slowly to the plane (soldiers near
+# him stop and salute; not those on guard duty), and the transport turns
+# round and leaves down the road. Heading north the first time, the
+# quartermaster calls the party over and explains the field pouch (talk to
+# him again to refill it). At the mine, the guards stop the party and
+# explain; two soldiers come in from the road, one wounded, attacked
+# outside; everyone not on duty runs to help, two go out to look.
+
+## The field opened this room (FieldScene calls it).
+func field_enter(f: FieldScene) -> void:
+	field = f
+	for key in soldiers:
+		var c: Combatant = soldiers[key]
+		if not key.begins_with("patrol"):
+			c.add_to_group("talkable")
+	_set_lines()
+	if not FieldState.flag("camp_arrival"):
+		FieldState.set_flag("camp_arrival")
+		_arrival()
+	else:
+		_settled()
+
+
+func _process_field() -> void:
+	if field == null or busy or field.in_scene or field.changing or field.leader == null:
+		return
+	var at := field.leader.global_position
+	if not FieldState.flag("pouch_given") and at.z < POUCH_LINE:
+		_pouch_scene()
+	elif FieldState.flag("pouch_given") and not FieldState.flag("mine_briefing") and at.z < GUARD_LINE and absf(at.x) < 5.0:
+		_briefing_scene()
+
+
+## Coming back (or after a load): the transport long gone, the Captain in
+## the plane; after the attack, the wounded resting by the road.
+func _settled() -> void:
+	if bus:
+		bus.queue_free()
+		bus_solid.queue_free()
+		bus = null
+	if FieldState.flag("mine_briefing"):
+		_after_attack_positions()
+
+
+# --- Arriving ---------------------------------------------------------------
+
+func _arrival() -> void:
+	busy = false
+	driver = Npc.make(self, Npc.soldier_look(40, {"hat": "cap"}), BARRACKS_DOOR + Vector3(0, 0, 0.5), PI)
+	driver.name = "Driver"
+	captain = Npc.make(self, Cast.CAPTAIN, BUS_DOOR, PI)
+	captain.name = "Captain"
+	captain.visible = false
+	# The driver comes out of the plane and goes to the cab.
+	Actor.fade(driver, 1.0, 0.6)
+	_driver_walk()
+	# The Captain gets off and walks slowly to the plane.
+	await get_tree().create_timer(1.6).timeout
+	if not is_inside_tree():
+		return
+	Actor.fade(captain, 1.0, 0.5)
+	_captain_walk()
+
+
+func _driver_walk() -> void:
+	await _walk_path(driver, [Vector3(8.4, 0, 2.0), Vector3(4.4, 0, 6.2), Vector3(3.0, 0, 9.0)], 1.2)
+	if not is_instance_valid(driver):
+		return
+	driver.rotation.y = 0.0
+	await Actor.fade(driver, 0.0, 0.7).finished
+	if is_instance_valid(driver):
+		driver.queue_free()
+	await _bus_leaves()
+	_build_nav()  # the transport's spot is open ground now
+
+
+func _captain_walk() -> void:
+	var saluted := {}
+	var path := [Vector3(10.2, 0, 12.6), Vector3(14.8, 0, 12.6), Vector3(14.8, 0, 8.4), Vector3(11.4, 0, 1.6), BARRACKS_DOOR + Vector3(0, 0, 0.4)]
+	await _walk_path(captain, path, 1.0, func(): _salutes(saluted))
+	if not is_instance_valid(captain):
+		return
+	captain.rotation.y = 0.0
+	await Actor.fade(captain, 0.0, 0.8).finished
+	if is_instance_valid(captain):
+		captain.visible = false
+
+
+## Soldiers near the passing Captain stop and salute (once); not those on
+## guard duty or on patrol.
+func _salutes(done: Dictionary) -> void:
+	for key in soldiers:
+		if done.has(key) or key.begins_with("guard") or key.begins_with("patrol"):
+			continue
+		var c: Combatant = soldiers[key]
+		if not is_instance_valid(c) or c.position.distance_to(captain.position) > 3.8:
+			continue
+		done[key] = true
+		var d := captain.position - c.position
+		c.rotation.y = atan2(-d.x, -d.z)
+		Actor.gesture(c, Actor.SALUTE)
+		if Face.of(c):
+			Face.of(c).look_at_point(captain.global_position + Vector3(0, 1.8, 0))
+
+
+## The transport turns round in the open ground and leaves down the road,
+## fading out past the fence.
+func _bus_leaves() -> void:
+	if bus == null:
+		return
+	bus_solid.queue_free()
+	var route := [[Vector3(8.6, 0.1, 10.6), 90.0], [Vector3(3.6, 0.1, 10.6), 90.0], [Vector3(1.6, 0.1, 11.4), 120.0],
+			[Vector3(0.8, 0.1, 13.2), 160.0], [Vector3(1.4, 0.1, 15.0), 210.0], [Vector3(3.2, 0.1, 15.9), 250.0],
+			[Vector3(6.0, 0.1, 16.2), 262.0], [Vector3(7.8, 0.1, 17.0), 215.0], [Vector3(8.6, 0.1, 18.8), 180.0],
+			[Vector3(8.6, 0.1, 32.0), 180.0]]
+	var faded := false
+	for i in range(1, route.size()):
+		var from: Array = route[i - 1]
+		var to: Array = route[i]
+		var seconds := Vector3(from[0]).distance_to(to[0]) / 3.2
+		var t := create_tween()
+		t.tween_method(func(k: float):
+			if is_instance_valid(bus):
+				bus.position = Vector3(from[0]).lerp(to[0], k)
+				bus.rotation_degrees.y = lerpf(from[1], to[1], k), 0.0, 1.0, seconds)
+		await t.finished
+		if bus == null or not is_instance_valid(bus):
+			return
+		if not faded and bus.position.z > 18.0:
+			faded = true
+			Actor.fade(bus, 0.0, 2.5)
+	bus.queue_free()
+	bus = null
+
+
+# --- The quartermaster and the pouch -------------------------------------------
+
+func _pouch_scene() -> void:
+	busy = true
+	FieldState.set_flag("pouch_given")
+	var qm: Combatant = soldiers["quartermaster"]
+	await field.scene_begin()
+	field.face_toward(qm, field.leader.global_position)
+	await field.say("Quartermaster", "Hold on, you three! You're heading into the mine?", "quartermaster", qm)
+	# The party goes over to him (he stays by his crates).
+	var to_party := field.leader.global_position - qm.global_position
+	to_party.y = 0.0
+	var meet := qm.global_position + to_party.normalized() * 1.7
+	await field.walk_party_to(meet, qm.global_position)
+	field.face_toward(qm, field.leader.global_position)
+	field.frame([qm.global_position] + field.party_points())
+	await field.say("Quartermaster", "Then you'll want one of these. A field pouch: potions for cuts and burns, ethers for when a caster's running on fumes, and a revive draught. Pray you don't need that last one.", "quartermaster", qm)
+	await field.say("Quartermaster", "Use what you must down there. When it runs low, come back up and find me. I'll fill it again.", "quartermaster", qm, "happy")
+	await field.say("Merlowe", "That's generous of you.", "merlowe", field.party[2].figure, "happy")
+	await field.say("Quartermaster", "Generous? It's army stock. Bring yourselves back in one piece and we'll call it even.", "quartermaster", qm, "happy")
+	await field.scene_end()
+	# Back to his crates.
+	if is_instance_valid(qm):
+		var tween := qm.create_tween()
+		tween.tween_property(qm, "rotation:y", qm.rotation.y + wrapf(SOLDIER_SPOTS["quartermaster"][1] - qm.rotation.y, -PI, PI), 0.5)
+	busy = false
+
+
+# --- The guards, and the attack on the road -----------------------------------
+
+func _briefing_scene() -> void:
+	busy = true
+	FieldState.set_flag("mine_briefing")
+	var gw: Combatant = soldiers["guard_w"]
+	var ge: Combatant = soldiers["guard_e"]
+	await field.scene_begin()
+	# They step in front of the mouth (both, then turn to the party).
+	await _walk_together([[gw, Vector3(-0.75, 0, -12.4)], [ge, Vector3(0.75, 0, -12.4)]], 2.2)
+	_guards_face_party(gw, ge)
+	var mid := Vector3(0, 0, -12.4)
+	var group := [gw.global_position, ge.global_position] + field.party_points()
+	field.frame(group)
+	await field.say("Senior Guard", "Hold it. Nobody goes into the mine without the Captain's say-so.", "soldier", gw, "stern")
+	await field.say("Guard", "Easy. Look at them. These are the three he told us about. The escort.", "soldier2", ge)
+	await field.say("Senior Guard", "...Right. Then you'd better know what you're walking into.", "soldier", gw)
+	await field.say("Senior Guard", "Two weeks back the diggers broke through into the old ruins underneath. Since then, the night shift keeps coming up short.", "soldier", gw, "worried")
+	await field.say("Guard", "Five gone, last count. And someone's been slipping in through the old air shafts. Lamps gone, ropes cut, the works.", "soldier2", ge, "worried")
+	await field.say("Senior Guard", "Treasure hunters, most likely. They can smell old ruins from a mile off.", "soldier", gw, "stern")
+	# A shout from the road.
+	_wounded_arrive()
+	await field.say("???", "Help! Somebody, help us!", "soldier2")
+	for c in [gw, ge] + field.party.map(func(w): return w.figure):
+		if Face.of(c):
+			Face.of(c).show_expression("surprised")
+			Face.of(c).look_at_point(Vector3(8.6, 1.2, 20.0))
+	# Down the camp, towards the road they're coming up.
+	field.camera.hold_shot(Vector3(5.6, 3.3, 5.0), Vector3(8.4, 1.2, 16.5), 1.6)
+	while is_instance_valid(wounded) and wounded.position.z > 17.5:
+		await get_tree().process_frame
+	await field.say("Soldier", "We were jumped on the road! Came out of the brush on both sides, never saw their faces!", "soldier2", helper, "stressed")
+	_rush_to_help()
+	while is_instance_valid(wounded) and wounded.position.z > 13.6:
+		await get_tree().process_frame
+	await field.say("Wounded Soldier", "...It's not deep. I'm fine. I'm fine.", "wounded", wounded, "stressed")
+	await field.say("Soldier", "Get him a medic! And someone tell the Captain!", "soldier2", helper, "stressed")
+	await get_tree().create_timer(1.5).timeout
+	# Back to the mine.
+	for c in [gw, ge] + field.party.map(func(w): return w.figure):
+		if Face.of(c):
+			Face.of(c).show_expression("neutral")
+	field.frame(group, 1.2)
+	_guards_face_party(gw, ge)
+	await get_tree().create_timer(1.2).timeout
+	await field.say("Guard", "On the road you just came in on...", "soldier2", ge, "worried")
+	await field.say("Albert", "Should we... help them?", "albert", field.party[1].figure, "worried")
+	await field.say("Merlowe", "Their medics have him. We'd only be in the way, and we have our own orders.", "merlowe", field.party[2].figure)
+	await field.say("Senior Guard", "She's right. We'll keep this post. Go on in, and watch yourselves down there.", "soldier", gw, "stern")
+	await field.scene_end()
+	await _walk_together([[gw, SOLDIER_SPOTS["guard_w"][0]], [ge, SOLDIER_SPOTS["guard_e"][0]]], 2.0)
+	gw.rotation.y = SOLDIER_SPOTS["guard_w"][1]
+	ge.rotation.y = SOLDIER_SPOTS["guard_e"][1]
+	_build_nav()  # people have moved
+	_set_lines()
+	busy = false
+	_to_the_fire()
+
+
+## Several people walk to their spots at once: returns when all are there.
+func _walk_together(walks: Array, speed: float) -> void:
+	var left := [walks.size()]
+	for w in walks:
+		var go := func():
+			await _walk_path(w[0], [w[1]], speed)
+			left[0] -= 1
+		go.call()
+	while left[0] > 0:
+		await get_tree().process_frame
+
+
+## The guards turn to face the party (the middle of it).
+func _guards_face_party(gw: Combatant, ge: Combatant) -> void:
+	var middle := Vector3.ZERO
+	for p in field.party_points():
+		middle += Vector3(p)
+	middle /= maxf(field.party_points().size(), 1)
+	for g in [gw, ge]:
+		if is_instance_valid(g):
+			field.face_toward(g, middle)
+
+
+## Two soldiers come up the road from outside, one holding the other up.
+func _wounded_arrive() -> void:
+	helper = Npc.make(self, Npc.soldier_look(44), Vector3(9.3, 0, 24.0), PI)
+	helper.name = "Helper"
+	wounded = Npc.make(self, Npc.soldier_look(45, {"hat": "none", "wounded": true}), Vector3(8.4, 0, 24.2), PI)
+	wounded.name = "Wounded"
+	for c in [helper, wounded]:
+		Actor.fade(c, 1.0, 1.2)
+	# A limp: leaning on the helper, who has an arm round him.
+	Actor._when_ready(wounded, func():
+		if wounded.anim:
+			wounded.anim.extra["lean"] = Vector3(6, 0, 10)
+			wounded.anim.extra["Head"] = Vector3(14, 0, 0))
+	Actor._when_ready(helper, func():
+		if helper.anim:
+			helper.anim.extra["ArmL"] = Vector3(-20, 0, 70))
+	_walk_path(helper, [Vector3(8.5, 0, 13.0)], 0.95)
+	await _walk_path(wounded, [Vector3(7.7, 0, 13.2)], 0.95)
+	if not is_instance_valid(wounded):
+		return
+	if helper.anim:
+		helper.anim.extra.erase("ArmL")
+	wounded.anim.extra.erase("lean")
+	Actor.sit(wounded, true, 0.28)  # down on the ground
+	wounded.add_to_group("talkable")
+	helper.add_to_group("talkable")
+	_set_lines()
+
+
+## Everyone not on duty (or busy) runs to the two; two of them go on out
+## to see what happened, fading out down the road.
+func _rush_to_help() -> void:
+	var around := {"fire_2": Vector3(6.6, 0, 12.4), "fire_3": Vector3(7.0, 0, 14.4), "idle_1": Vector3(9.4, 0, 12.2)}
+	for key in around:
+		var c: Combatant = soldiers.get(key)
+		if c:
+			var to: Vector3 = around[key]
+			_walk_path(c, [to], 3.4)
+	for key in ["fire_1", "idle_2"]:
+		var c: Combatant = soldiers.get(key)
+		if c:
+			_go_out(c)
+
+
+func _go_out(c: Combatant) -> void:
+	var out := ROAD_OUT + Vector3(randf_range(-1.0, 1.0), 0, 0)
+	await _walk_path(c, [Vector3(8.2 + randf_range(-0.6, 0.6), 0, 17.5), out], 3.4, func():
+		if c.position.z > 19.5 and not c.has_meta("fading"):
+			c.set_meta("fading", true)
+			Actor.fade(c, 0.0, 1.2))
+	if is_instance_valid(c):
+		c.visible = false
+		c.remove_from_group("talkable")
+		c.set_meta("gone", true)
+
+
+## By the fire, after the attack: the wounded on the south log (facing the
+## fire), the other on the west one, two tending them.
+const FIRE := Vector3(-4.6, 0, 1.6)
+const FIRE_SEATS := {
+	"wounded": [Vector3(-4.6, 0, 3.15), 0.0],
+	"helper": [Vector3(-6.25, 0, 1.6), deg_to_rad(-90)],
+	"fire_2": [Vector3(-3.55, 0, 3.45), deg_to_rad(-55)],
+	"fire_3": [Vector3(-5.6, 0, 3.7), deg_to_rad(-140)],
+}
+
+
+## The two attacked are helped over to the fire to have their wounds seen
+## to, talking it over as they go (small talk); nobody in it can be talked
+## to till they're done.
+func _to_the_fire() -> void:
+	var f2: Combatant = soldiers.get("fire_2")
+	var f3: Combatant = soldiers.get("fire_3")
+	var group := [wounded, helper, f2, f3]
+	for c in group:
+		if is_instance_valid(c):
+			c.set_meta("chatting", true)
+	for c in [wounded, helper]:
+		c.set_meta("to_seat", true)  # sitting on the logs (they're solid)
+	# The wounded gets up, leaning on the other again.
+	Actor.sit(wounded, false)
+	if wounded.anim:
+		wounded.anim.extra["lean"] = Vector3(6, 0, 10)
+	var walks := []
+	for pair in [[wounded, "wounded", 0.8], [helper, "helper", 0.8], [f2, "fire_2", 0.9], [f3, "fire_3", 1.0]]:
+		if is_instance_valid(pair[0]):
+			walks.append(pair)
+			_walk_path(pair[0], [FIRE_SEATS[pair[1]][0]], pair[2])
+	# Each sits or settles once there.
+	for pair in walks:
+		_settle_at_fire(pair[0], pair[1])
+	# They talk it over where you can see them (you may be up by the mine,
+	# looking the other way): the talk starts once they're on screen.
+	while is_inside_tree() and is_instance_valid(wounded) and not _on_screen(wounded):
+		await get_tree().create_timer(0.2).timeout
+	if not is_inside_tree():
+		return
+	await field.chatter([
+		[f2, "Easy, easy. Let's get you by the fire.", "worried"],
+		[wounded, "I can walk... mostly.", "stressed"],
+		[f3, "What happened out there?", "worried"],
+		[helper, "They came out of the brush on both sides. Didn't say a word.", "stressed"],
+		[f3, "How many?", "worried"],
+		[helper, "Six, maybe more. Masks and cloaks. They took nothing.", "worried"],
+		[f2, "Then what did they want?", "worried"],
+		[helper, "Us, off that road. That's all I know.", "stern"],
+		[wounded, "Ow! Careful with that!", "stressed"],
+		[f2, "Hold still. You'll live, you big baby.", "happy"],
+	], group)
+	_build_nav()
+	_set_lines()
+
+
+func _settle_at_fire(c: Combatant, key: String) -> void:
+	var seat: Vector3 = FIRE_SEATS[key][0]
+	while is_instance_valid(c) and c.position.distance_to(seat) > 0.1:
+		await get_tree().process_frame
+	if not is_instance_valid(c):
+		return
+	c.rotation.y = FIRE_SEATS[key][1]
+	if c.anim:
+		c.anim.extra.erase("lean")
+		c.anim.extra.erase("ArmL")
+	if key == "wounded" or key == "helper":
+		Actor.sit(c, true, 0.32)  # on the log
+
+
+## After the attack (coming back to the camp): the two by the fire, two
+## tending them, two still out.
+func _after_attack_positions() -> void:
+	if wounded == null:
+		helper = Npc.make(self, Npc.soldier_look(44), FIRE_SEATS["helper"][0], FIRE_SEATS["helper"][1])
+		wounded = Npc.make(self, Npc.soldier_look(45, {"hat": "none", "wounded": true}), FIRE_SEATS["wounded"][0], FIRE_SEATS["wounded"][1])
+		Actor.sit(wounded, true, 0.32)
+		Actor.sit(helper, true, 0.32)
+		for c in [helper, wounded]:
+			c.add_to_group("talkable")
+	for key in ["fire_2", "fire_3"]:
+		if soldiers.has(key):
+			(soldiers[key] as Node3D).position = FIRE_SEATS[key][0]
+			(soldiers[key] as Node3D).rotation.y = FIRE_SEATS[key][1]
+	for key in ["fire_1", "idle_2"]:
+		if soldiers.has(key):
+			(soldiers[key] as Node3D).visible = false
+			(soldiers[key] as Node3D).set_meta("gone", true)
+			(soldiers[key] as Node3D).remove_from_group("talkable")
+	_set_lines()
+
+
+# --- What people say when talked to --------------------------------------------
+
+func _set_lines() -> void:
+	var attacked := FieldState.flag("mine_briefing")
+	var lines := {
+		"guard_w": [["Senior Guard", "Go on in. We'll keep the way out clear for you.", "soldier", "neutral"]],
+		"guard_e": [["Guard", "If you hear the bell up here, don't come running out. Come out careful.", "soldier2", "worried"]],
+		"fire_1": [["Soldier", "First hot meal in three days. Don't tell the quartermaster I said it was good, he'll start rationing it.", "soldier", "happy"]],
+		"fire_2": [["Soldier", "They say the ruins hum at night. I say it's the wind in the shafts. Probably.", "soldier2", "worried"]],
+		"fire_3": [["Soldier", "The Captain's been in that fuselage all morning. Whatever this is, it's bigger than a few missing diggers.", "soldier", "neutral"]],
+		"idle_1": [["Soldier", "The Captain? Fair, but hard. Do your job and he'll have your back.", "soldier", "neutral"]],
+		"idle_2": [["Soldier", "Don't wander past the fence. The road's not as quiet as it looks.", "soldier2", "neutral"]],
+	}
+	if not FieldState.flag("pouch_given"):
+		lines["guard_w"] = [["Senior Guard", "The quartermaster's looking for you. By the plane.", "soldier", "neutral"]]
+	if attacked:
+		lines["fire_2"] = [["Soldier", "He'll live. Lost some blood, that's all. Whoever did this wasn't trying to kill him.", "soldier2", "worried"]]
+		lines["fire_3"] = [["Soldier", "Two of ours went out to look. If they're not back by dark, we go after them.", "soldier", "stern"]]
+		lines["idle_1"] = [["Soldier", "Whoever it was knew that road. They hit them right where it bends out of sight.", "soldier", "stern"]]
+	for key in lines:
+		if soldiers.has(key):
+			_lines_for(soldiers[key], lines[key])
+	# Small talk when you come close (a few each, taking turns).
+	var ambient := {
+		"guard_w": ["Quiet morning. Too quiet.", "Eyes front...", "Another hour till relief."],
+		"guard_e": ["Smells like rain.", "Wonder what they'll dig up next.", "Feet are killing me."],
+		"fire_1": ["Pass the bread, would you?", "This stew's mostly water.", "I could sleep for a week."],
+		"fire_2": ["Who's on watch tonight?", "Mind the sparks.", "That humming kept me up again."],
+		"fire_3": ["The Captain's in a mood.", "Two weeks of this...", "Better than the front, I suppose."],
+		"idle_1": ["...so I told him, not my shovel.", "Heard the cook's leaving.", "You still owe me a drink."],
+		"idle_2": ["Ha! You didn't.", "Who'd cook, then? You?", "I owe you nothing."],
+		"quartermaster": ["Forty crates of rope and not one nail.", "Count's off again...", "Who keeps taking the lamp oil?"],
+		"patrol_w": ["Fence is holding.", "Nothing to report.", "Rounds, rounds, rounds."],
+		"patrol_e": ["All clear this side.", "Keep it moving.", "Long day."],
+	}
+	if attacked:
+		ambient["fire_2"] = ["Hold still.", "Almost done. Almost.", "Who's got the clean cloth?"]
+		ambient["fire_3"] = ["They'd better be back by dark.", "Masks... who wears masks?", "I'll keep the fire up."]
+		ambient["idle_1"] = ["Road's closed till we know more.", "Saw the blood on that one...", "Keep your blade close tonight."]
+	for key in ambient:
+		if soldiers.has(key):
+			(soldiers[key] as Node).set_meta("ambient", ambient[key])
+	for key in ["patrol_w", "patrol_e"]:
+		if soldiers.has(key):
+			(soldiers[key] as Node).add_to_group("talkable")
+	if soldiers.has("quartermaster"):
+		var qm: Combatant = soldiers["quartermaster"]
+		qm.set_meta("on_talk", func(f: FieldScene):
+			if not FieldState.flag("pouch_given"):
+				return
+			if FieldState.restock():
+				Sfx.play("menu_confirm")
+				await f.say("Quartermaster", "There. Topped up. Try not to use it all in one go.", "quartermaster", qm, "happy")
+			else:
+				await f.say("Quartermaster", "You're still fully stocked. Off you go, and come back in one piece.", "quartermaster", qm))
+	if wounded:
+		_lines_for(wounded, [["Wounded Soldier", "Just a scratch. A big scratch. Go on, don't stand there staring.", "wounded", "neutral"]])
+		wounded.set_meta("ambient", ["It's fine. It's fine.", "Ow.", "Could use a drink."])
+	if helper:
+		_lines_for(helper, [["Soldier", "Six of them, maybe more. Masks, cloaks... they took nothing. They just wanted us off the road.", "soldier2", "worried"]])
+		helper.set_meta("ambient", ["Six of them...", "We should've seen them coming.", "Never saw their faces."])
+
+
+func _lines_for(c: Combatant, lines: Array) -> void:
+	c.set_meta("on_talk", func(f: FieldScene):
+		for l in lines:
+			await f.say(l[0], l[1], l[2], c, l[3]))
+
+
+# --- Helpers ------------------------------------------------------------------
+
+## Albert or Merlowe, when Wyr heads off out of the camp (FieldScene asks):
+## [speaker, line, voice].
+func wrong_way_line(i: int) -> Array:
+	var lines := [
+		["Albert", "Wyr? The mine's the other way.", "albert"],
+		["Merlowe", "Our orders are in the mine, not out there.", "merlowe"],
+		["Albert", "I don't think the Captain meant *that* way.", "albert"],
+		["Merlowe", "Lost already? Follow the rails north.", "merlowe"],
+		["Albert", "Er... are we going somewhere?", "albert"],
+		["Merlowe", "Wyr. The mine. It's behind us.", "merlowe"],
+	]
+	return lines[i % lines.size()]
+
+
+## The walking grid from the camp's solids and everyone standing about (not
+## the patrols: they're walking themselves).
+func _build_nav() -> void:
+	if not is_inside_tree():
+		return
+	var people: Array = []
+	for key in soldiers:
+		var c: Combatant = soldiers[key]
+		if is_instance_valid(c) and c.visible and not key.begins_with("patrol"):
+			people.append(c.global_position)
+	nav = FieldNav.build(get_parent() if get_parent() is Node3D else self, NAV_AREA, people)
+
+
+## Solid things that had no collision yet: the fences, the logs by the
+## fire, the banner's pole, the mine's frame, the sign (the party bumps into
+## them; people walk round them).
+func _more_solids() -> void:
+	# The fences are the camp's edge ("bounds": the party's told off for
+	# pushing at them).
+	for side in [-1.0, 1.0]:
+		_solid(Vector3(0.3, 1.2, 29.0), Vector3(side * 18.6, 0.6, 2.5)).add_to_group("bounds")
+	_solid(Vector3(23.0, 1.2, 0.3), Vector3(-6.0, 0.6, 18.6)).add_to_group("bounds")
+	_solid(Vector3(7.6, 1.2, 0.3), Vector3(15.3, 0.6, 18.6)).add_to_group("bounds")
+	var fire := Vector3(-4.6, 0, 1.6)
+	_solid(Vector3(1.6, 0.6, 0.4), fire + Vector3(0, 0.3, 1.6), 8)
+	_solid(Vector3(1.6, 0.6, 0.4), fire + Vector3(-1.7, 0.3, 0), 80)
+	_solid(Vector3(0.3, 2.0, 0.3), Vector3(-2.0, 1.0, 5.5))
+	for side in [-1.0, 1.0]:
+		# The mouth's posts and its flared plank wings.
+		_solid(Vector3(0.45, 2.0, 0.45), Vector3(side * 2.05, 1.0, -15.05))
+		_solid(Vector3(0.25, 2.0, 1.1), Vector3(side * 2.2, 1.0, -14.6), side * -24.0)
+	_solid(Vector3(0.3, 2.0, 0.3), Vector3(3.4, 1.0, -14.2))
+
+## Walks someone through points at a speed (an optional check each frame),
+## going round anything in the way (the walking grid).
+func _walk_path(c: Combatant, points: Array, speed: float, each_frame := Callable()) -> void:
+	var legs: Array = []
+	var from := c.position if is_instance_valid(c) else Vector3.ZERO
+	for p in points:
+		var target: Vector3 = p
+		if nav:
+			var corners := nav.route(from, target)
+			legs.append_array(corners)
+			if Vector3(corners.back()).distance_to(target) > 0.05 and Vector3(corners.back()).distance_to(target) < 1.2:
+				legs.append(target)  # their own spot (where they stood)
+		else:
+			legs.append(target)
+		from = target
+	for p in legs:
+		if not is_instance_valid(c):
+			return
+		var to: Vector3 = p
+		var t := Actor.walk(c, to, maxf(c.position.distance_to(to) / speed, 0.05))
+		while t.is_valid() and t.is_running():
+			if each_frame.is_valid():
+				each_frame.call()
+			await get_tree().process_frame
+
+
+## Whether someone's in the field camera's view.
+func _on_screen(c: Node3D) -> bool:
+	if field == null or field.camera == null:
+		return false
+	var p := c.global_position + Vector3(0, 1.4, 0)
+	if field.camera.is_position_behind(p):
+		return false
+	var s := field.camera.unproject_position(p)
+	var vp := field.get_viewport().get_visible_rect().size
+	return s.x > 0 and s.x < vp.x and s.y > 0 and s.y < vp.y
+
+
+## A camera spot for two people talking: off to the side of the line
+## between them, a little above, far enough to frame both.
+func _two_shot(a: Vector3, b: Vector3) -> Vector3:
+	var mid := (a + b) / 2.0
+	var across := (b - a)
+	across.y = 0.0
+	var side := Vector3(-across.z, 0, across.x).normalized()
+	if side.z < 0.0:
+		side = -side  # from the camp's side (the south), like the field camera
+	return mid + side * maxf(across.length() * 1.1, 4.5) + Vector3(0, 2.6, 0)

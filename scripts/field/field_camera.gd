@@ -37,6 +37,11 @@ var home_distance := 10.0
 var focus := Vector3.ZERO
 ## The camera input is ignored (menus, room changes).
 var locked := false
+## A held shot (a scene on the field): the camera sits here looking there,
+## instead of following the party.
+var shot_on := false
+var shot_pos := Vector3.ZERO
+var shot_look := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -61,7 +66,30 @@ func reset_view() -> void:
 	distance = home_distance
 
 
+## Holds a shot (gliding there over `seconds`, or cutting if 0).
+func hold_shot(pos: Vector3, look: Vector3, seconds := 0.0) -> void:
+	if seconds <= 0.0 or not shot_on:
+		shot_pos = pos
+		shot_look = look
+		if seconds > 0.0:
+			shot_pos = global_position
+			shot_look = global_position - global_basis.z * 10.0
+	shot_on = true
+	var tween := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(self, "shot_pos", pos, maxf(seconds, 0.01))
+	tween.tween_property(self, "shot_look", look, maxf(seconds, 0.01))
+
+
+## Back to following the party.
+func release_shot() -> void:
+	shot_on = false
+
+
 func _process(delta: float) -> void:
+	if shot_on:
+		global_position = shot_pos
+		look_at(shot_look, Vector3.UP)
+		return
 	if not locked:
 		var turn := Input.get_axis("camera_left", "camera_right")
 		yaw -= turn * _turn_sign() * TURN_DEGREES_PER_SECOND * Settings.camera_speed() / 100.0 * delta

@@ -1,0 +1,78 @@
+class_name Voice
+extends RefCounted
+## Dialogue "blips": the short tone each character's text makes as it
+## types out, PS1-style. Every voice is made in code (no sound files): a
+## soft wave at the voice's pitch with a quick fade, played a little higher
+## or lower each time so a line has a lilt.
+##
+## A voice: [pitch in Hz, wave ("sine", "triangle", "square", "saw"),
+## blip length in seconds, how much the pitch wanders (0-1), loudness dB].
+
+const VOICES := {
+	# The narrator of the opening: Wyr, years later. Low and warm.
+	"older_wyr": [150.0, "triangle", 0.055, 0.06, -9.0],
+	"wyr": [230.0, "triangle", 0.045, 0.1, -9.0],
+	"mage_soldier": [190.0, "square", 0.04, 0.12, -16.0],
+	"cleric_soldier": [330.0, "sine", 0.045, 0.12, -8.0],
+	"aurora": [520.0, "sine", 0.06, 0.04, -10.0],
+	# Albert (fox, the Arcanist): quick and bright.
+	"albert": [245.0, "saw", 0.035, 0.14, -18.0],
+	# Merlowe (cat, the Physician): even and clear.
+	"merlowe": [360.0, "triangle", 0.04, 0.07, -9.0],
+	# The Captain (golden retriever): deep and steady.
+	"captain": [120.0, "square", 0.05, 0.04, -17.0],
+	# The camp's soldiers: a few different voices to go round.
+	"soldier": [175.0, "square", 0.045, 0.06, -17.0],
+	"soldier2": [215.0, "triangle", 0.045, 0.08, -10.0],
+	"quartermaster": [150.0, "saw", 0.04, 0.1, -19.0],
+	"wounded": [195.0, "triangle", 0.06, 0.05, -12.0],
+	"default": [260.0, "triangle", 0.045, 0.1, -9.0],
+}
+const RATE := 22050
+
+static var _cache := {}
+
+
+## The blip for a voice (made once).
+static func blip(voice: String) -> AudioStreamWAV:
+	if _cache.has(voice):
+		return _cache[voice]
+	var v: Array = VOICES.get(voice, VOICES["default"])
+	var freq := float(v[0])
+	var seconds := float(v[2])
+	var count := int(RATE * seconds)
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	for i in count:
+		var t := float(i) / RATE
+		var phase := fmod(t * freq, 1.0)
+		var s := 0.0
+		match String(v[1]):
+			"sine":
+				s = sin(phase * TAU)
+			"square":
+				s = 0.6 if phase < 0.5 else -0.6
+			"saw":
+				s = phase * 2.0 - 1.0
+			_:
+				s = 1.0 - 4.0 * absf(phase - 0.5)
+		# A quick rise and a softer fall, so it doesn't click.
+		var env := minf(float(i) / (RATE * 0.004), 1.0) * pow(1.0 - float(i) / count, 1.6)
+		var sample := int(clampf(s * env * 0.55, -1.0, 1.0) * 32767.0)
+		data.encode_s16(i * 2, sample)
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	wav.stereo = false
+	wav.data = data
+	_cache[voice] = wav
+	return wav
+
+
+## How loud (dB) and how much the pitch wanders, for a voice.
+static func volume_db(voice: String) -> float:
+	return float(VOICES.get(voice, VOICES["default"])[4])
+
+
+static func wander(voice: String) -> float:
+	return float(VOICES.get(voice, VOICES["default"])[3])

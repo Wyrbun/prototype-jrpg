@@ -1,0 +1,368 @@
+class_name FieldTools
+extends Node
+## Tools on the field (Thiago, 23 Nov): their own two buttons, so Confirm
+## stays for talking and swinging the sword. Use Tool uses the one in hand;
+## Switch Tool goes to the next (more tools to come). The ones the party
+## has are FieldState.tools (FieldState.tool: which is in hand).
+##
+## The Bottomless Marble Bag ("marble_bag"): a marble thrown the way Wyr
+## faces, in any room. It rolls along the floor, slows, bounces off walls
+## and things with a click; one rolling onto a plate (a node in the
+## "marble_plate" group, with metas "radius" and "on_marble", a Callable
+## that returns true if it took the marble) is taken by it.
+##
+## Aiming (Thiago: hard to aim): holding Use Tool shows the marble's path as
+## a faint dotted line, letting go throws. A throw roughly toward a target
+## (a node in "marble_target": a chute's mouth, a groove's funnel) goes
+## straight at it. A chute ("marble_chute", metas "radius" and "dir") sets
+## a marble going straight along it; a groove ("marble_groove", metas
+## "radius" and "on_marble_node", a Callable taking the marble that returns
+## true if it took it) carries it off on its own.
+##
+## A small panel in the corner shows the tool in hand and the two buttons,
+## once the party has a tool.
+
+const NAMES := {"marble_bag": "Marble Bag"}
+const THROW_SPEED := 10.0
+const ROLL_SLOWING := 1.0  # m/s lost each second
+const MARBLE_R := 0.06
+const MAX_MARBLES := 10
+## Snapping to a target: how far off Wyr can face, and how far it can be.
+const SNAP_ANGLE := 25.0
+const SNAP_REACH := 11.0
+## The aim line: how far it looks ahead, and the gap between dots.
+const AIM_LENGTH := 14.0
+const AIM_GAP := 0.35
+
+var field: FieldScene
+## Rolling marbles: [node, velocity, still-for].
+var marbles: Array = []
+var _panel: Label
+var _cooldown := 0.0
+## Use Tool held: the aim line shows.
+var aiming := false
+var _dots: Array = []
+
+
+func _ready() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 5
+	add_child(layer)
+	_panel = Label.new()
+	_panel.anchor_left = 1.0
+	_panel.anchor_right = 1.0
+	_panel.anchor_top = 1.0
+	_panel.anchor_bottom = 1.0
+	_panel.offset_left = -300
+	_panel.offset_right = -24
+	_panel.offset_top = -86
+	_panel.offset_bottom = -24
+	_panel.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_panel.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_panel.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_panel.add_theme_constant_override("outline_size", 6)
+	_panel.add_theme_font_size_override("font_size", 17)
+	layer.add_child(_panel)
+
+
+func _process(delta: float) -> void:
+	_cooldown = maxf(_cooldown - delta, 0.0)
+	if aiming and (field == null or field.in_scene or field.changing or held() != "marble_bag"):
+		aiming = false
+	_show_aim()
+	var hidden := field == null or field.in_scene or field.changing or FieldState.tools.is_empty()
+	_panel.visible = not hidden
+	if not hidden:
+		var line := Keybinds.fill("{tool}: ") + held_name()
+		if FieldState.tools.size() > 1:
+			line += Keybinds.fill("   {tool_next}: Switch")
+		_panel.text = line
+
+
+## The tool in hand ("" for none).
+func held() -> String:
+	if FieldState.tools.is_empty():
+		return ""
+	FieldState.tool = clampi(FieldState.tool, 0, FieldState.tools.size() - 1)
+	return String(FieldState.tools[FieldState.tool])
+
+
+func held_name() -> String:
+	return String(NAMES.get(held(), held().capitalize()))
+
+
+## Switch Tool: the next one.
+func switch() -> void:
+	if FieldState.tools.size() < 2:
+		return
+	FieldState.tool = (FieldState.tool + 1) % FieldState.tools.size()
+	Sfx.play("menu_move")
+
+
+## Use Tool pressed: the bag aims first (the line shows while it's held);
+## other tools are used at once.
+func press_use() -> void:
+	if held() == "marble_bag":
+		aiming = true
+	else:
+		use()
+
+
+## Use Tool let go: the aimed marble goes.
+func release_use() -> void:
+	if aiming:
+		aiming = false
+		use()
+
+
+## Use Tool: the one in hand.
+func use() -> void:
+	if field == null or field.leader == null or _cooldown > 0.0:
+		return
+	match held():
+		"marble_bag":
+			_cooldown = 0.45
+			Actor.gesture(field.leader.figure, Actor.TOSS)
+			await get_tree().create_timer(0.22).timeout
+			if field and field.leader:
+				var from := throw_from()
+				throw_marble(from, aim_dir(from, field.leader.flat_forward()))
+
+
+## Where Wyr's marble starts.
+func throw_from() -> Vector3:
+	return field.leader.global_position + field.leader.flat_forward() * 0.45
+
+
+## The way a marble goes from `from` with Wyr facing `facing`: straight at
+## a target if one is roughly ahead (the nearest to the facing), or just
+## the facing.
+func aim_dir(from: Vector3, facing: Vector3) -> Vector3:
+	facing.y = 0.0
+	facing = facing.normalized()
+	var best := facing
+	var best_angle := SNAP_ANGLE
+	for t in get_tree().get_nodes_in_group("marble_target"):
+		var to: Vector3 = (t as Node3D).global_position - from
+		to.y = 0.0
+		if to.length() < 0.3 or to.length() > float(t.get_meta("reach", SNAP_REACH)):
+			continue
+		var angle := rad_to_deg(facing.angle_to(to))
+		# A chute's mouth only from in front of it.
+		if t.has_meta("dir") and rad_to_deg(to.angle_to(Vector3(t.get_meta("dir")))) > 65.0:
+			continue
+		if angle < best_angle:
+			best_angle = angle
+			best = to.normalized()
+	return best
+
+
+## A marble from `from`, rolling along `dir` (on the floor).
+func throw_marble(from: Vector3, dir: Vector3) -> void:
+	dir.y = 0.0
+	if dir.length() < 0.01 or field == null or field.room == null:
+		return
+	var m := Props.ball(field.room, MARBLE_R, Vector3.ZERO, Color(0.55, 0.75, 0.9), 6)
+	m.global_position = Vector3(from.x, field.room.global_position.y + MARBLE_R, from.z)
+	marbles.append([m, dir.normalized() * THROW_SPEED, 0.0])
+	_beep(1480.0, 0.03, -24.0)
+	if marbles.size() > MAX_MARBLES:
+		if is_instance_valid(marbles[0][0]):
+			marbles[0][0].queue_free()
+		marbles.remove_at(0)
+
+
+## A new room: the old room's marbles went with it.
+func clear() -> void:
+	marbles.clear()
+
+
+func _physics_process(delta: float) -> void:
+	if marbles.is_empty() or field == null:
+		return
+	var space := field.get_world_3d().direct_space_state
+	var party_rids: Array[RID] = []
+	for w in field.party:
+		party_rids.append(w.get_rid())
+	for m in marbles.duplicate():
+		var node: Node3D = m[0]
+		if not is_instance_valid(node):
+			marbles.erase(m)
+			continue
+		var vel: Vector3 = m[1]
+		var speed := vel.length()
+		if speed > 0.0:
+			# A few small steps a frame, so it can't skip through a bar.
+			var steps := maxi(1, int(ceil(speed * delta / 0.08)))
+			var taken := false
+			var carried := false
+			for i in steps:
+				var from := node.global_position
+				# Into a groove (it carries the marble off), or a chute (it
+				# straightens it).
+				var groove := _groove_at(from)
+				if groove and (groove.get_meta("on_marble_node") as Callable).call(node):
+					carried = true
+					break
+				vel = _chute(node, vel)
+				var stepped := _step(space, from, vel, delta / steps, party_rids)
+				node.global_position = stepped[0]
+				if stepped[2]:
+					_beep(2200.0, 0.015, -30.0)
+				vel = stepped[1]
+				if _onto_plate(node):
+					taken = true
+					break
+			if carried:
+				marbles.erase(m)
+				continue
+			if taken:
+				node.queue_free()
+				marbles.erase(m)
+				continue
+			speed = maxf(vel.length() - ROLL_SLOWING * delta, 0.0)
+			vel = vel.normalized() * speed if speed > 0.0 else Vector3.ZERO
+			node.rotate_x(speed * delta / MARBLE_R)
+			m[1] = vel
+		else:
+			m[2] = float(m[2]) + delta
+			if float(m[2]) > 2.5:
+				node.queue_free()
+				marbles.erase(m)
+
+
+## One small step of a rolling marble: [new position, new velocity,
+## bounced]. Walls and things bounce it (losing a fifth of its speed).
+func _step(space: PhysicsDirectSpaceState3D, from: Vector3, vel: Vector3, dt: float, exclude: Array[RID]) -> Array:
+	var to := from + vel * dt
+	var q := PhysicsRayQueryParameters3D.create(from, to + vel.normalized() * MARBLE_R)
+	q.exclude = exclude
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return [to, vel, false]
+	var n: Vector3 = hit["normal"]
+	n.y = 0.0
+	if n.length() > 0.01:
+		return [from, vel.bounce(n.normalized()) * 0.8, true]
+	return [from, vel, false]
+
+
+## A groove whose funnel the point is in (null for none).
+func _groove_at(at: Vector3) -> Node3D:
+	for g in get_tree().get_nodes_in_group("marble_groove"):
+		var d: Vector3 = at - (g as Node3D).global_position
+		d.y = 0.0
+		if d.length() < float(g.get_meta("radius", 0.4)):
+			return g
+	return null
+
+
+## A chute's mouth: the marble is set going straight along it (once per
+## chute: the chutes it went through are kept on it).
+func _chute(marble: Node3D, vel: Vector3) -> Vector3:
+	for c in get_tree().get_nodes_in_group("marble_chute"):
+		var d: Vector3 = marble.global_position - (c as Node3D).global_position
+		d.y = 0.0
+		var dir: Vector3 = c.get_meta("dir")
+		var done: Array = marble.get_meta("chutes", [])
+		if d.length() < float(c.get_meta("radius", 0.35)) and vel.dot(dir) > 0.0 and not done.has(c.get_instance_id()):
+			done.append(c.get_instance_id())
+			marble.set_meta("chutes", done)
+			var mouth: Vector3 = (c as Node3D).global_position
+			marble.global_position = Vector3(mouth.x, marble.global_position.y, mouth.z)
+			return dir.normalized() * vel.length()
+	return vel
+
+
+## The aim line: dots along the path a marble would take now (bounces and
+## all), up to a groove's funnel or a plate, or AIM_LENGTH.
+func aim_path() -> Array:
+	var points: Array = []
+	if field == null or field.leader == null or field.room == null:
+		return points
+	var space := field.get_world_3d().direct_space_state
+	var rids: Array[RID] = []
+	for w in field.party:
+		rids.append(w.get_rid())
+	var pos := throw_from()
+	pos.y = field.room.global_position.y + MARBLE_R
+	var vel := aim_dir(pos, field.leader.flat_forward()) * THROW_SPEED
+	var ghost := Node3D.new()  # stands in for the marble at chutes
+	add_child(ghost)
+	ghost.top_level = true
+	var travelled := 0.0
+	var next_dot := 0.0
+	var dt := 0.08 / THROW_SPEED
+	while travelled < AIM_LENGTH:
+		if _groove_at(pos):
+			points.append(pos)
+			break
+		ghost.global_position = pos
+		vel = _chute(ghost, vel)
+		pos = ghost.global_position
+		var stepped := _step(space, pos, vel, dt, rids)
+		travelled += (stepped[0] - pos).length() + (0.0 if not stepped[2] else 0.08)
+		pos = stepped[0]
+		vel = stepped[1]
+		if travelled >= next_dot:
+			points.append(pos)
+			next_dot += AIM_GAP
+		if _plate_at(pos):
+			break
+	ghost.queue_free()
+	return points
+
+
+func _plate_at(at: Vector3) -> bool:
+	for p in get_tree().get_nodes_in_group("marble_plate"):
+		var d: Vector3 = at - (p as Node3D).global_position
+		d.y = 0.0
+		if d.length() < float(p.get_meta("radius", 0.42)):
+			return true
+	return false
+
+
+func _show_aim() -> void:
+	var points: Array = aim_path() if aiming else []
+	while _dots.size() < points.size():
+		var dot := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.05
+		mesh.height = 0.1
+		mesh.radial_segments = 6
+		mesh.rings = 3
+		dot.mesh = mesh
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(0.75, 0.9, 1.0, 0.75)
+		dot.material_override = mat
+		dot.top_level = true
+		add_child(dot)
+		_dots.append(dot)
+	for i in _dots.size():
+		var dot: MeshInstance3D = _dots[i]
+		dot.visible = i < points.size()
+		if dot.visible:
+			dot.global_position = points[i]
+
+
+func _onto_plate(marble: Node3D) -> bool:
+	for p in get_tree().get_nodes_in_group("marble_plate"):
+		var d: Vector3 = marble.global_position - (p as Node3D).global_position
+		d.y = 0.0
+		if d.length() < float(p.get_meta("radius", 0.42)):
+			var take: Callable = p.get_meta("on_marble")
+			if take.is_valid() and take.call():
+				return true
+	return false
+
+
+func _beep(freq: float, seconds: float, db: float) -> void:
+	var p := AudioStreamPlayer.new()
+	p.stream = MineDecor.tone(freq, seconds)
+	var percent := Settings.sound_volume() * Settings.master_volume() / 100.0
+	p.volume_db = db + linear_to_db(maxf(percent, 0.01) / 100.0)
+	add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()

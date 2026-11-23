@@ -1,0 +1,440 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/field/field_door.gd" id="2_door"]
+[ext_resource type="Script" path="res://scripts/field/mine2_decor.gd" id="4_decor"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_color = Color(0.27, 0.27, 0.27, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_wall"]
+albedo_color = Color(0.42, 0.41, 0.4, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_way"]
+albedo_color = Color(0.12, 0.12, 0.13, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_Door_up"]
+size = Vector3(3.750, 3, 0.8)
+
+[sub_resource type="BoxShape3D" id="Shape_Door_south"]
+size = Vector3(4.350, 3, 0.8)
+
+[node name="Mine2Arrival" type="Node3D"]
+script = ExtResource("1_room")
+room_name = "Geldast's Coal Mines"
+battle_area = Rect2(-9.9, -11.6, 21.4, 20.1)
+camera_yaw = 0
+camera_pitch = 58
+camera_distance = 11.5
+background = Color(0.04, 0.035, 0.03, 1)
+ambient = Color(0.62, 0.56, 0.5, 1)
+ambient_energy = 0.5
+cutaway_facing = 0.0
+music = "mines"
+ground = "stone"
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Spots" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("4_decor")
+kind = "arrival"
+
+[node name="Floor" type="CSGPolygon3D" parent="Geometry"]
+position = Vector3(0, -0.5, 0)
+rotation = Vector3(1.570796, 0, 0)
+use_collision = true
+polygon = PackedVector2Array(11.825, -3.927, 6.475, -6.727, 4.125, -7.627, 0.875, -7.827, 0.825, -11.977, -3.825, -11.977, -3.725, 0.723, -8.525, 0.823, -9.625, 1.123, -10.275, 1.623, -10.225, 7.973, -9.575, 8.423, -8.375, 8.723, -2.825, 8.773, -2.675, 6.973, -0.175, 6.973, 0.175, 7.473, 0.325, 8.323, 1.275, 8.323, 7.675, 5.573, 7.525, 1.523, 6.925, 1.123, 5.425, 0.773, 0.825, 0.773, 0.725, -2.577, 3.175, -0.727, 7.225, 0.773, 8.725, 0.923, 8.825, 0.323, 9.475, -0.177, 10.175, -0.327, 10.575, -0.977, 10.575, -1.927, 10.025, -2.427, 10.625, -2.877, 11.825, -3.027)
+depth = 0.5
+material = SubResource("Mat_floor")
+
+[node name="Wall_0" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(9.464, 1.3, -5.420)
+rotation = Vector3(0, 2.6594, 0)
+use_collision = true
+size = Vector3(7.167, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.464, 0, -0.886)
+
+[node name="Wall_1" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(5.138, 1.3, -7.505)
+rotation = Vector3(0, 2.7758, 0)
+use_collision = true
+size = Vector3(3.013, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.358, 0, -0.934)
+
+[node name="Wall_2" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(2.350, 1.3, -8.066)
+rotation = Vector3(0, 3.0801, 0)
+use_collision = true
+size = Vector3(3.571, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.061, 0, -0.998)
+
+[node name="Wall_3" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(1.192, 1.3, -10.261)
+rotation = Vector3(0, 1.5828, 0)
+use_collision = true
+size = Vector3(5.550, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(1.000, 0, -0.012)
+
+[node name="Wall_4" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-4.130, 1.3, -5.972)
+rotation = Vector3(0, -1.5629, 0)
+use_collision = true
+size = Vector3(14.100, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(-1.000, 0, 0.008)
+
+[node name="Wall_5" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-5.926, 1.3, 0.426)
+rotation = Vector3(0, -3.1208, 0)
+use_collision = true
+size = Vector3(5.074, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(-0.021, 0, -1.000)
+
+[node name="Wall_6" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-8.959, 1.3, 0.661)
+rotation = Vector3(0, -2.8753, 0)
+use_collision = true
+size = Vector3(1.789, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(-0.263, 0, -0.965)
+
+[node name="Wall_7" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-10.194, 1.3, 1.296)
+rotation = Vector3(0, -2.4859, 0)
+use_collision = true
+size = Vector3(1.993, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(-0.610, 0, -0.793)
+
+[node name="Wall_8" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-10.600, 1.3, 4.818)
+rotation = Vector3(0, -1.5619, 0)
+use_collision = true
+size = Vector3(7.273, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(-1.000, 0, 0.009)
+
+[node name="Wall_9" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-10.142, 1.3, 8.289)
+rotation = Vector3(0, -0.6055, 0)
+use_collision = true
+size = Vector3(1.971, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(-0.569, 0, 0.822)
+
+[node name="Wall_10" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-8.838, 1.3, 8.891)
+rotation = Vector3(0, -0.2450, 0)
+use_collision = true
+size = Vector3(1.857, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(-0.243, 0, 0.970)
+
+[node name="Wall_11" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-5.040, 1.3, 9.103)
+rotation = Vector3(0, -0.0103, 0)
+use_collision = true
+size = Vector3(6.515, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(-0.010, 0, 1.000)
+
+[node name="Wall_12" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-2.459, 1.3, 8.252)
+rotation = Vector3(0, 1.4899, 0)
+use_collision = true
+size = Vector3(3.256, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.997, 0, 0.081)
+
+[node name="Wall_13" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(0.023, 1.3, 8.260)
+rotation = Vector3(0, -1.3473, 0)
+use_collision = true
+size = Vector3(2.528, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(-0.975, 0, 0.222)
+
+[node name="Wall_14" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(4.099, 1.3, 7.314)
+rotation = Vector3(0, 0.3921, 0)
+use_collision = true
+size = Vector3(9.632, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.382, 0, 0.924)
+
+[node name="Wall_15" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(8.025, 1.3, 3.957)
+rotation = Vector3(0, 1.5708, 0)
+use_collision = true
+size = Vector3(4.603, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(1.000, 0, 0.000)
+
+[node name="Wall_16" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(7.657, 1.3, 1.499)
+rotation = Vector3(0, 2.2143, 0)
+use_collision = true
+size = Vector3(1.893, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.800, 0, -0.600)
+
+[node name="Wall_17" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(6.304, 1.3, 0.737)
+rotation = Vector3(0, 2.8706, 0)
+use_collision = true
+size = Vector3(2.728, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.268, 0, -0.964)
+
+[node name="Wall_18" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(2.899, 1.3, 0.399)
+rotation = Vector3(0, 3.1308, 0)
+use_collision = true
+size = Vector3(4.933, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.011, 0, -1.000)
+
+[node name="Wall_19" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(1.075, 1.3, -1.119)
+rotation = Vector3(0, 1.5938, 0)
+use_collision = true
+size = Vector3(4.351, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(1.000, 0, -0.023)
+
+[node name="Wall_20" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(0.627, 1.3, -2.607)
+rotation = Vector3(0, 0.1107, 0)
+use_collision = true
+size = Vector3(0.453, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.110, 0, 0.994)
+
+[node name="Wall_21" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(1.152, 1.3, -1.988)
+rotation = Vector3(0, -0.7690, 0)
+use_collision = true
+size = Vector3(2.405, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(-0.695, 0, 0.719)
+
+[node name="Wall_22" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(2.560, 1.3, -0.855)
+rotation = Vector3(0, -0.5586, 0)
+use_collision = true
+size = Vector3(1.925, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(-0.530, 0, 0.848)
+
+[node name="Wall_23" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(6.263, 1.3, 0.594)
+rotation = Vector3(0, -0.3279, 0)
+use_collision = true
+size = Vector3(6.785, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(-0.322, 0, 0.947)
+
+[node name="Wall_24" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(9.000, 1.3, 1.078)
+rotation = Vector3(0, 1.4056, 0)
+use_collision = true
+size = Vector3(2.008, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.986, 0, 0.164)
+
+[node name="Wall_25" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(9.227, 1.3, 0.277)
+rotation = Vector3(0, 0.6557, 0)
+use_collision = true
+size = Vector3(0.820, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.610, 0, 0.793)
+
+[node name="Wall_26" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(10.019, 1.3, -0.003)
+rotation = Vector3(0, 0.2111, 0)
+use_collision = true
+size = Vector3(1.528, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.210, 0, 0.978)
+
+[node name="Wall_27" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(10.724, 1.3, -0.976)
+rotation = Vector3(0, 1.1526, 0)
+use_collision = true
+size = Vector3(2.901, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.914, 0, 0.406)
+
+[node name="Wall_28" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(10.780, 1.3, -2.018)
+rotation = Vector3(0, 2.3962, 0)
+use_collision = true
+size = Vector3(1.988, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.678, 0, -0.735)
+
+[node name="Wall_29" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(10.315, 1.3, -2.362)
+rotation = Vector3(0, 1.4056, 0)
+use_collision = true
+size = Vector3(0.608, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.986, 0, 0.164)
+
+[node name="Wall_30" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(10.395, 1.3, -2.442)
+rotation = Vector3(0, 0.6435, 0)
+use_collision = true
+size = Vector3(0.750, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.600, 0, 0.800)
+
+[node name="Wall_31" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(11.625, 1.3, -2.691)
+rotation = Vector3(0, 0.1244, 0)
+use_collision = true
+size = Vector3(2.545, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.124, 0, 0.992)
+
+[node name="Wall_32" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(12.175, 1.3, -3.283)
+rotation = Vector3(0, 1.5708, 0)
+use_collision = true
+size = Vector3(2.483, 2.6, 1.4)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(1.000, 0, 0.000)
+
+[node name="Way_up" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-1.356, -0.25, 8.274)
+rotation = Vector3(0, 0.0286, 0)
+use_collision = true
+size = Vector3(3.950, 0.5, 3.400)
+material = SubResource("Mat_way")
+
+[node name="WayWall_up_0" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-3.730, 1.3, 8.342)
+rotation = Vector3(0, 0.0286, 0)
+use_collision = true
+size = Vector3(1.400, 2.6, 4.800)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.029, 0, 1.000)
+
+[node name="WayWall_up_1" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(1.018, 1.3, 8.206)
+rotation = Vector3(0, 0.0286, 0)
+use_collision = true
+size = Vector3(1.400, 2.6, 4.800)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.029, 0, 1.000)
+
+[node name="Door_up" type="Area3D" parent="Doors"]
+position = Vector3(-1.368, 1.5, 7.874)
+rotation = Vector3(0, 0.0286, 0)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/mine_passage.tscn"
+to_entry = "from_below"
+label = "back up to the old workings"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_up"]
+shape = SubResource("Shape_Door_up")
+
+[node name="from_above" type="Marker3D" parent="Entries"]
+position = Vector3(-1.491, 0.000, 3.576)
+rotation = Vector3(0.000, 0.029, 0.000)
+
+[node name="door_up" type="Marker3D" parent="Spots"]
+position = Vector3(-1.405, 0.000, 6.575)
+rotation = Vector3(0.000, 0.029, 0.000)
+metadata/width = 3.350
+
+[node name="at_up" type="Marker3D" parent="Spots"]
+position = Vector3(-1.451, 0.000, 4.976)
+rotation = Vector3(0.000, 0.029, 0.000)
+metadata/width = 3.350
+
+[node name="Way_south" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-1.500, -0.25, -13.377)
+rotation = Vector3(0, -0.0000, 0)
+use_collision = true
+size = Vector3(4.550, 0.5, 3.400)
+material = SubResource("Mat_way")
+
+[node name="WayWall_south_0" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-4.175, 1.3, -13.377)
+rotation = Vector3(0, -0.0000, 0)
+use_collision = true
+size = Vector3(1.400, 2.6, 4.800)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.000, 0, -1.000)
+
+[node name="WayWall_south_1" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(1.175, 1.3, -13.377)
+rotation = Vector3(0, -0.0000, 0)
+use_collision = true
+size = Vector3(1.400, 2.6, 4.800)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.000, 0, -1.000)
+
+[node name="Door_south" type="Area3D" parent="Doors"]
+position = Vector3(-1.500, 1.5, -12.977)
+rotation = Vector3(0, -0.0000, 0)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/mine2_hall.tscn"
+to_entry = "from_south"
+label = "into the hall"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_south"]
+shape = SubResource("Shape_Door_south")
+
+[node name="from_hall" type="Marker3D" parent="Entries"]
+position = Vector3(-1.500, 0.000, -8.677)
+rotation = Vector3(0.000, 3.142, 0.000)
+
+[node name="door_south" type="Marker3D" parent="Spots"]
+position = Vector3(-1.500, 0.000, -11.677)
+rotation = Vector3(0.000, 3.142, 0.000)
+metadata/width = 3.950
+
+[node name="at_south" type="Marker3D" parent="Spots"]
+position = Vector3(-1.500, 0.000, -10.077)
+rotation = Vector3(0.000, 3.142, 0.000)
+metadata/width = 3.950
+
+[node name="rubble" type="Marker3D" parent="Spots"]
+position = Vector3(11.275, 0.000, -0.927)
+rotation = Vector3(0.000, 0.000, 0.000)
+
+[node name="hand" type="Marker3D" parent="Spots"]
+position = Vector3(9.425, 0.000, 0.073)
+rotation = Vector3(0.000, 0.000, 0.000)
+
+[node name="backpack" type="Marker3D" parent="Spots"]
+position = Vector3(7.775, 0.000, -1.427)
+rotation = Vector3(0.000, 0.000, 0.000)
+
+[node name="branch" type="Marker3D" parent="Spots"]
+position = Vector3(3.525, 0.000, -4.677)
+rotation = Vector3(0.000, 0.000, 0.000)
+
+[node name="lamp_0" type="Marker3D" parent="Spots"]
+position = Vector3(-8.475, 0.000, 3.823)
+rotation = Vector3(0.000, 0.000, 0.000)
+
+[node name="lamp_1" type="Marker3D" parent="Spots"]
+position = Vector3(6.025, 0.000, 3.823)
+rotation = Vector3(0.000, 0.000, 0.000)

@@ -14,20 +14,29 @@ extends Node
 ##   enemies ahead on the timeline, and the party's AP doesn't recharge
 ##   until they're all back up.
 ##
-## Escaping (when the fight allows it): steer towards a door and keep going
-## for ESCAPE_SECONDS; the room resets around the party, standing inside
-## that door. Set fights can't be escaped.
+## Escaping (when the fight allows it): in the marked zone in front of a
+## door, keep steering out through it for ESCAPE_SECONDS; the room resets
+## around the party, standing inside that door. Set fights can't be
+## escaped.
 
 const AMBUSH_AP := 50.0
 const ESCAPE_SECONDS := 2.0
-## Steering within this many degrees of a door counts as heading for it.
-const ESCAPE_ANGLE := 35.0
+## The escape zone in front of each door: the doorway's width plus this
+## much either side, and this deep into the room from the doorway's
+## middle. You have to be in it and steering out (within ESCAPE_ANGLE
+## degrees of straight out through the door). Shown on the floor.
+const ESCAPE_ZONE_MARGIN := 0.6
+const ESCAPE_ZONE_DEPTH := 3.2
+const ESCAPE_ANGLE := 50.0
+const ZONE_COLOR := Color(0.55, 0.75, 0.8, 0.16)
+const ZONE_COLOR_ACTIVE := Color(0.6, 0.85, 0.9, 0.34)
 ## Enemies' timeline start when the party was caught (out of 100).
 const CAUGHT_ENEMY_START := Vector2(55.0, 70.0)
-## The field fights' own theme (audio/music/<name>.ogg or .mp3); the
-## battle theme until it's chosen.
-const MUSIC := "field_battle"
-const MUSIC_FALLBACK := "battle"
+## The Prologue's fight music (Thiago, 22 Nov): every encounter Battle
+## Theme A (cynicmusic, "battle"), the boss Encounter With The Witches
+## (Juhani Junkala, "living_armor").
+const MUSIC := "battle"
+const BOSS_MUSIC := "living_armor"
 const FADE_IN := 0.45
 
 var battle: BattleArena
@@ -89,6 +98,12 @@ func build(b: BattleArena, f: FieldFight) -> void:
 		room.remove_child(enemies_node)
 		enemies_node.free()  # the fighters stand in for them
 	battle.add_child(room)
+	# Thrown bodies (ragdolls) hit the room's walls, pillars and crates, not
+	# just their own floor: put the room's solid shapes on their layer too.
+	for node in room.find_children("*", "CSGShape3D", true, false):
+		var csg := node as CSGShape3D
+		if csg.use_collision:
+			csg.collision_layer |= Ragdoll.LAYER
 	var env: Environment = battle.get_node("WorldEnvironment").environment
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = room.background
@@ -99,12 +114,24 @@ func build(b: BattleArena, f: FieldFight) -> void:
 	battle.enemies = battle._spawn(encounter.enemies, battle.get_node("Enemies"), true)
 	for i in battle.party.size():
 		_place(battle.party[i], f.party[i], center)
+		# Their own looks and names (Albert and Merlowe fight as the Mage and
+		# the Cleric).
+		var look: Dictionary = f.party[i].get("look", {})
+		if not look.is_empty():
+			Npc.restyle(battle.party[i], look)
+		var who := String(f.party[i].get("name", ""))
+		if who != "":
+			battle.party[i].display_name = who
+			var label := battle.party[i].get_node_or_null("NameLabel") as Label3D
+			if label:
+				label.text = who
 	for i in battle.enemies.size():
 		_place(battle.enemies[i], f.enemies[i], center)
 		battle.enemies[i].set_meta("field_name", f.enemies[i]["name"])
 	battle.add_child(self)
+	_build_zones(center)
 	Sfx.duck(false)
-	Sfx.music(MUSIC if _has_music(MUSIC) else MUSIC_FALLBACK)
+	Sfx.music(BOSS_MUSIC if fight.boss else MUSIC)
 
 
 func _place(c: Combatant, data: Dictionary, center: Vector3) -> void:
@@ -145,7 +172,7 @@ func after_ready() -> void:
 		_:
 			battle._intro_message = ""
 	if fight.can_escape and not fight.exits.is_empty():
-		battle._intro_message += ("\n" if battle._intro_message != "" else "") + "To escape, keep heading for a door."
+		battle._intro_message += ("\n" if battle._intro_message != "" else "") + "To escape, walk out through a door (its marked area)."
 	battle._intro_left = 4.0 if battle._intro_message != "" else 0.0
 	if battle.playtest:
 		battle.playtest.mode = "Prologue (%s)" % fight.how
@@ -208,6 +235,9 @@ func _process(delta: float) -> void:
 	_escape_bar.visible = escape_time > 0.0 and not escaped
 	_escape_label.visible = _escape_bar.visible
 	_escape_bar.value = escape_time
+	for i in _zones.size():
+		var lit := escape_time > 0.0 and i == escape_exit
+		(_zones[i].material_override as StandardMaterial3D).albedo_color = ZONE_COLOR_ACTIVE if lit else ZONE_COLOR
 	if escape_exit >= 0 and escape_exit < fight.exits.size():
 		_escape_label.text = "Escaping %s..." % String(fight.exits[escape_exit].get("label", "through the door"))
 
@@ -243,17 +273,12 @@ func tick_escape(input: Vector2, delta: float) -> void:
 		return
 	dir = dir.normalized()
 	var center := Vector3(fight.area.get_center().x, 0.0, fight.area.get_center().y)
+	var at := who.global_position + center  # room coordinates
 	var best := -1
-	var best_dot := cos(deg_to_rad(ESCAPE_ANGLE))
 	for i in fight.exits.size():
-		var to: Vector3 = Vector3(fight.exits[i]["pos"]) - center - who.global_position
-		to.y = 0.0
-		if to.length() < 0.01:
-			continue
-		var d := dir.dot(to.normalized())
-		if d >= best_dot:
-			best_dot = d
+		if in_zone(i, at) and dir.dot(-_inward(i)) >= cos(deg_to_rad(ESCAPE_ANGLE)):
 			best = i
+			break
 	if best < 0:
 		return
 	_heading = true
@@ -263,6 +288,53 @@ func tick_escape(input: Vector2, delta: float) -> void:
 	escape_time += delta
 	if escape_time >= ESCAPE_SECONDS:
 		_escape()
+
+
+func _inward(i: int) -> Vector3:
+	return Vector3(fight.exits[i].get("inward", Vector3.FORWARD))
+
+
+func _along(i: int) -> Vector3:
+	var inward := _inward(i)
+	return Vector3(-inward.z, 0.0, inward.x)
+
+
+## Whether a point (room coordinates) is in exit i's escape zone.
+func in_zone(i: int, point: Vector3) -> bool:
+	var rel: Vector3 = point - Vector3(fight.exits[i]["pos"])
+	rel.y = 0.0
+	var depth := rel.dot(_inward(i))
+	var side := absf(rel.dot(_along(i)))
+	var half := float(fight.exits[i].get("width", 2.4)) * 0.5 + ESCAPE_ZONE_MARGIN
+	return depth >= -1.0 and depth <= ESCAPE_ZONE_DEPTH and side <= half
+
+
+## The zones on the floor (lit up while escaping through them).
+var _zones: Array[MeshInstance3D] = []
+
+
+func _build_zones(center: Vector3) -> void:
+	if not fight.can_escape:
+		return
+	for i in fight.exits.size():
+		var w := float(fight.exits[i].get("width", 2.4)) + ESCAPE_ZONE_MARGIN * 2.0
+		var mesh := PlaneMesh.new()
+		mesh.size = Vector2(w, ESCAPE_ZONE_DEPTH)
+		var zone := MeshInstance3D.new()
+		zone.mesh = mesh
+		zone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = ZONE_COLOR
+		zone.material_override = mat
+		var inward := _inward(i)
+		var mid: Vector3 = Vector3(fight.exits[i]["pos"]) + inward * (ESCAPE_ZONE_DEPTH * 0.5) - center
+		mid.y = 0.03
+		zone.position = mid
+		zone.rotation.y = atan2(inward.x, inward.z)
+		battle.add_child(zone)
+		_zones.append(zone)
 
 
 func _escape() -> void:
@@ -316,6 +388,11 @@ func _finish_and_return() -> void:
 	for e in battle.enemies:
 		if e.is_down or e.hp <= 0:
 			fight.beaten.append(String(e.get_meta("field_name", e.name)))
+	fight.party_pos = []
+	for m in battle.party:
+		var p: Vector3 = m.global_position + center
+		p.y = 0.0
+		fight.party_pos.append(p)
 	var lead: Combatant = battle.party[0]
 	fight.leader_pos = lead.global_position + center
 	fight.leader_pos.y = 0.0

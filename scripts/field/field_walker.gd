@@ -16,9 +16,10 @@ extends CharacterBody3D
 const LEADER_LAYER := 2
 const FOLLOWER_LAYER := 3
 
-## Metres per second at full stick. (The walk cycle is at full stride from
+## Metres per second at full stick: a run (Thiago: faster on the field;
+## holding Sneak, Shift, walks). (The walk cycle is at full stride from
 ## 4 m/s.)
-@export var walk_speed := 4.5
+@export var walk_speed := 6.2
 ## How quickly it gets up to speed and stops (m/s per second).
 @export var acceleration := 30.0
 ## Degrees per second it turns to face where it's going.
@@ -92,6 +93,21 @@ func place(at: Vector3, face: float) -> void:
 		trail.clear()
 
 
+## Leader: a trail through these points (the farthest first), ending at
+## the leader: followers standing on it walk on from where they are.
+func lay_trail_through(points: Array) -> void:
+	trail.clear()
+	var all: Array = points.duplicate()
+	all.append(global_position)
+	for i in range(all.size() - 1):
+		var a: Vector3 = all[i]
+		var b: Vector3 = all[i + 1]
+		var steps := maxi(int(a.distance_to(b) / TRAIL_STEP), 1)
+		for k in steps:
+			trail.append(a.lerp(b, float(k) / steps))
+	trail.append(global_position)
+
+
 ## Leader: refills the trail as a straight line behind it, so followers
 ## start out lined up behind (entering a room).
 func lay_trail_behind(length: float) -> void:
@@ -117,6 +133,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
+	var real := get_real_velocity()
+	figure.anim.speed_override = Vector2(real.x, real.z).length()
 	if flat.length() > 0.3:
 		facing = rotate_toward(facing, atan2(-flat.x, -flat.z), deg_to_rad(turn_speed) * delta)
 	figure.rotation.y = facing
