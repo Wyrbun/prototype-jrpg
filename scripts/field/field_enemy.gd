@@ -25,6 +25,13 @@ extends CharacterBody3D
 ##
 ## Touching the leader, or being hit by the leader's swing, starts a fight
 ## (the field decides how; see FieldScene.engage).
+##
+## A marble (FieldTools) knocks it back and stuns it for a moment: it
+## stops, sees nothing, its sight goes grey (marble_hit; "marble_hittable"
+## group). alarm_only (the Compound's round automatons): it never fights;
+## seeing or touching the party raises the alarm instead (the `alarmed`
+## signal), and a swing just knocks it back like a marble. own_pace: it
+## keeps moving whatever the party does (the round automatons' circuit).
 
 enum Sense { CONE, CIRCLE }
 enum State { UNAWARE, NOTICED, CHASE, RETURN }
@@ -50,6 +57,16 @@ const BEHIND_DOT := -0.5
 @export var give_up_seconds := 2.5
 ## Seconds between the "!" and the chase.
 @export var notice_seconds := 0.45
+## Never fights: being seen (or touched) sounds the alarm instead.
+@export var alarm_only := false
+## Moves at its own steady pace (not the party's).
+@export var own_pace := false
+## Notices no one, shows no sight (the sorting floor's automatons, set to
+## their work).
+@export var blind := false
+## A marble's knock: seconds stunned, metres pushed.
+const STUN_SECONDS := 2.5
+const KNOCK_METRES := 1.2
 
 const TURN_SPEED := 4.0  # radians per second (paced while unaware)
 const TOUCH_GAP := 0.15  # metres between bodies that counts as touching
@@ -90,9 +107,23 @@ var _cone_mat: StandardMaterial3D
 var _cone_facing := 0.0
 var _cone_at := Vector3.ZERO
 var _alert: Label3D
+## Stunned (a marble): seconds left, and the knock still being carried out.
+var stunned_left := 0.0
+var _knock := Vector3.ZERO
+## Heard a noise (a marble clacking nearby): turns to look that way for a
+## few seconds instead of going about its round.
+var heard_left := 0.0
+var _heard_at := Vector3.ZERO
+const HEAR_SECONDS := 3.0
+const HEAR_RANGE := 4.5
+## (alarm_only) Seconds before it can sound the alarm again.
+var _alarm_wait := 0.0
 
 signal spotted(enemy: FieldEnemy)
 signal touched(enemy: FieldEnemy)
+## (alarm_only) It saw or touched the party.
+signal alarmed(enemy: FieldEnemy)
+signal stunned(enemy: FieldEnemy)
 
 
 func _ready() -> void:
@@ -131,6 +162,7 @@ func _ready() -> void:
 	_home = global_position
 	_home_facing = facing
 	_build_cone()
+	add_to_group("marble_hittable")
 	_alert = Label3D.new()
 	_alert.text = "!"
 	_alert.font_size = 96
@@ -187,14 +219,77 @@ func is_aware() -> bool:
 	return state == State.NOTICED or state == State.CHASE
 
 
+## Hit by a marble (or, alarm_only, a swing) going `dir`: knocked back a
+## little, stunned for a moment (it stops and sees nothing; its sight goes
+## grey), then carries on, unaware, from where it ended up.
+func marble_hit(dir: Vector3) -> void:
+	if gone:
+		return
+	dir.y = 0.0
+	_knock = dir.normalized() * KNOCK_METRES
+	stunned_left = STUN_SECONDS
+	if state == State.NOTICED or state == State.CHASE:
+		state = State.RETURN
+	_alert.visible = false
+	_update_cone()
+	stunned.emit(self)
+
+
+## Turns at once to face a point (scenes).
+func face_toward_point(point: Vector3) -> void:
+	var to := point - global_position
+	if Vector2(to.x, to.z).length() > 0.01:
+		facing = atan2(-to.x, -to.z)
+		_face_figure()
+
+
+## A noise at `point` (a marble clacking): an unaware enemy in earshot
+## turns to look there for a few seconds.
+func hear(point: Vector3) -> void:
+	if gone or blind or stunned_left > 0.0 or state != State.UNAWARE:
+		return
+	var d := point - global_position
+	d.y = 0.0
+	if d.length() > HEAR_RANGE:
+		return
+	_heard_at = point
+	heard_left = HEAR_SECONDS
+
+
+func is_stunned() -> bool:
+	return stunned_left > 0.0
+
+
 func _physics_process(delta: float) -> void:
 	if gone:
 		return
 	var want := Vector3.ZERO
 	calm_left = maxf(calm_left - delta, 0.0)
+	_alarm_wait = maxf(_alarm_wait - delta, 0.0)
+	if own_pace:
+		pace = 1.0
+	if stunned_left > 0.0:
+		# Knocked back (quickly, over a quarter second), then still.
+		stunned_left -= delta
+		var step := _knock * minf(delta / 0.25, 1.0)
+		_knock -= step
+		velocity = Vector3(step.x / maxf(delta, 0.001), velocity.y, step.z / maxf(delta, 0.001))
+		if not is_on_floor():
+			velocity.y -= GRAVITY * delta
+		move_and_slide()
+		_stunned_look(true)
+		if stunned_left <= 0.0:
+			_stunned_look(false)
+			_update_cone()
+		return
 	match state:
 		State.UNAWARE:
-			want = _unaware(delta)
+			if heard_left > 0.0:
+				# Looking toward the noise (in real time: it's startled).
+				heard_left -= delta
+				_turn_to(_heard_at, delta, 1.0)
+			else:
+				want = _unaware(delta)
 			if _sees_leader():
 				_notice()
 		State.RETURN:
@@ -209,8 +304,15 @@ func _physics_process(delta: float) -> void:
 			if leader:
 				_turn_to(leader.global_position, delta, 1.0)
 			if _notice_t <= 0.0:
-				state = State.CHASE
-				_lost_t = 0.0
+				if alarm_only:
+					# It doesn't chase: it calls for help, then goes back
+					# to its round.
+					_sound_alarm()
+					state = State.RETURN
+					_alert.visible = false
+				else:
+					state = State.CHASE
+					_lost_t = 0.0
 		State.CHASE:
 			if leader:
 				want = _walk_to(leader.global_position, chase_speed, delta, 1.0)
@@ -231,7 +333,11 @@ func _physics_process(delta: float) -> void:
 		figure.anim.speed_override = Vector2(real.x, real.z).length()
 	_face_figure()
 	if leader and calm_left <= 0.0 and _distance_to_leader() <= body_radius + 0.35 + TOUCH_GAP:
-		touched.emit(self)
+		if alarm_only:
+			if _alarm_wait <= 0.0:
+				_sound_alarm()
+		else:
+			touched.emit(self)
 	# Rebuilt when it turns or moves (the walls cut it short from where it
 	# stands), and every so often anyway.
 	_cone_t -= delta
@@ -306,6 +412,20 @@ func _face_figure() -> void:
 		_cone.rotation.y = facing
 
 
+## alarm_only: calls for help (the room decides what comes).
+func _sound_alarm() -> void:
+	_alarm_wait = 4.0
+	alarmed.emit(self)
+
+
+## Stunned: its sight goes grey (and doesn't see), the figure sags.
+func _stunned_look(on: bool) -> void:
+	if _cone_mat:
+		_cone_mat.albedo_color = Color(0.6, 0.6, 0.6, 0.12) if on else (ALARM if is_aware() else CALM)
+	if _cone:
+		_cone.visible = not on and not blind
+
+
 func _notice() -> void:
 	state = State.NOTICED
 	_notice_t = notice_seconds
@@ -315,7 +435,7 @@ func _notice() -> void:
 
 
 func _sees_leader() -> bool:
-	if leader == null or calm_left > 0.0:
+	if blind or leader == null or calm_left > 0.0 or stunned_left > 0.0 or (alarm_only and _alarm_wait > 0.0):
 		return false
 	var dist := _distance_to_leader()
 	match sense:
@@ -362,6 +482,9 @@ func _build_cone() -> void:
 ## (CIRCLE), calm or alarmed.
 func _update_cone() -> void:
 	if _cone == null:
+		return
+	if blind:
+		_cone.visible = false
 		return
 	_cone_mat.albedo_color = ALARM if is_aware() else CALM
 	_cone_facing = facing

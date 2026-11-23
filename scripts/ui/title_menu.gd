@@ -8,7 +8,7 @@ extends Control
 ## Keyboard: W / S (or arrows) to choose, J (or Enter) to select, K (or Esc)
 ## to go back (or whatever keys the player has set). The mouse works too.
 
-enum Page { MAIN, ROUNDS, CONTROLS, KEYS, STYLE, OPTIONS, NEW_GAME }
+enum Page { MAIN, ROUNDS, CONTROLS, KEYS, STYLE, OPTIONS, NEW_GAME, CHAPTERS }
 
 var backdrop: TitleBackdrop
 
@@ -33,6 +33,8 @@ const RESET_ROW := "Reset all keys to default"
 const BACK_ROW := "Back"
 ## New Game's page: what the Prologue is, and where to go to test fights.
 const START_PROLOGUE := "Start the Prologue"
+## (Testing: Thiago, 23 Nov) any part of the Prologue, straight away.
+const CHAPTERS_ROW := "Jump to a chapter (testing)"
 const NEW_GAME_LINES := [
 	"New Game starts the Prologue: a short story set piece.",
 	"To test the combat system, Boss Rush and Round Select are the places to go.",
@@ -130,7 +132,9 @@ func _items() -> Array:
 		Page.CONTROLS:
 			return []
 		Page.NEW_GAME:
-			return [START_PROLOGUE, BACK_ROW]
+			return [START_PROLOGUE, CHAPTERS_ROW, BACK_ROW]
+		Page.CHAPTERS:
+			return PrologueChapters.names() + [BACK_ROW]
 		Page.OPTIONS:
 			var rows: Array = Settings.option_rows()
 			rows.append(BACK_ROW)
@@ -222,6 +226,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_select()
 		return
+	elif back and page == Page.CHAPTERS:
+		page = Page.NEW_GAME
+		index = 1
+		_scroll = 0
 	elif back and page != Page.MAIN:
 		var opener: String = {Page.ROUNDS: "Round Select", Page.CONTROLS: "Controls", Page.KEYS: "Change Keys", Page.OPTIONS: "Options", Page.NEW_GAME: "New Game"}[page]
 		index = _main_items().find(opener)  # back onto the item that opened this page
@@ -279,9 +287,20 @@ func _select() -> void:
 					get_tree().quit()
 		Page.ROUNDS:
 			BattleArena.start(get_tree(), index, false)
+		Page.CHAPTERS:
+			if _items()[index] == BACK_ROW:
+				page = Page.NEW_GAME
+				index = 1
+				_scroll = 0
+			else:
+				PrologueChapters.start(get_tree(), index)
 		Page.NEW_GAME:
 			if _items()[index] == START_PROLOGUE:
 				IntroCutscene.start(get_tree())  # the opening, then the field
+			elif _items()[index] == CHAPTERS_ROW:
+				page = Page.CHAPTERS
+				index = 0
+				_scroll = 0
 			else:
 				page = Page.MAIN
 				index = _main_items().find("New Game")

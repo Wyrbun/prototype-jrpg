@@ -112,7 +112,7 @@ func _process(d) -> bool:
 			if f.in_scene or t < 0.3: return false
 			check(said("someone under the rocks") and said("can't tell much from a hand"), "someone under the rubble; they can't tell who from a hand")
 			check(FieldState.flag("marble_bag") and said("still full"), "the Bottomless Marble Bag")
-			check(FieldState.tools == ["marble_bag"] and f.tools.held() == "marble_bag", "it's a tool, in hand")
+			check(FieldState.tools.is_empty(), "not of use yet (it comes up in the puzzle room)")
 			check(talkable(decor()._the_body) == null, "and nothing more to look at there")
 			f.go_to(R + "mine2_hall.tscn", "from_south")
 			step = 3
@@ -168,7 +168,6 @@ func _process(d) -> bool:
 			var dec := decor()
 			check(dec.plates.size() == 3 and not dec.plates.any(func(p): return p[2]), "three plates, none pressed")
 			check(f.room.battle_area.size.y > 26.0, "the puzzle room is twice the drawn size (%.0f m deep)" % f.room.battle_area.size.y)
-			check(f.tools._panel.visible and f.tools._panel.text.contains("Marble Bag") and f.tools._panel.text.begins_with(Keybinds.fill("{tool}")), "the tool panel shows the bag and its button (%s)" % f.tools._panel.text)
 			check(f._room_confirm_verb() == "" and not f._talk_hint.visible, "Confirm stays the sword here")
 			# People can't get through the bars.
 			var area: Rect2 = f.room.battle_area.grow(2.0)
@@ -186,6 +185,10 @@ func _process(d) -> bool:
 			if not remarked("A marble might"):
 				if t < 8.0: return false
 			check(remarked("A marble might"), "the party sees the plates are out of reach (but not for a marble)")
+			if not FieldState.tools.has("marble_bag") or f.tools._panel.text == "":
+				if t < 25.0: return false
+			check(FieldState.tools == ["marble_bag"] and f.tools.held() == "marble_bag" and remarked("never runs out"), "then the bag comes up: now it's a tool, in hand")
+			check(f.tools._panel.visible and f.tools._panel.text.contains("Marble Bag") and f.tools._panel.text.begins_with(Keybinds.fill("{tool}")), "the tool panel shows the bag and its button (%s)" % f.tools._panel.text)
 			# Use Tool (the button itself), held: the aim line.
 			var ev := InputEventAction.new()
 			ev.action = "use_tool"

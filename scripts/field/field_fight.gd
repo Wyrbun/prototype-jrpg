@@ -30,6 +30,16 @@ var can_escape := true
 var lock_steering := true
 ## A boss fight (its own music).
 var boss := false
+## Aurora is on Wyr's shield (the Prologue): before that, no areas on the
+## ground and a plain Command Bar showing only your own turn.
+var aurora := true
+## A set fight with its own rules ("hunters": the treasure hunters).
+var kind := ""
+## Albert and Merlowe hold back (they don't attack).
+var allies_hold := false
+## Enemies may also carry: "display" (their name), "always_miss" (every
+## attack misses), "keep_away" (metres they keep from the party),
+## "cannot_fall" (never below 1 HP), "one_skill" (only their first skill).
 ## The field camera's angle when it started (the fight starts from it).
 var camera_yaw := 0.0
 var camera_pitch := 40.0
@@ -50,3 +60,16 @@ var leader_facing := 0.0
 ## Victory: experience and items found.
 var experience := 0
 var drops: Array = []
+## The treasure hunters' fight: how it ended ("none": nobody hit them,
+## "small": one small hit, "big": too much).
+var hunters_result := ""
+## What losing does (bosses: losing isn't always the end; Thiago, 23 Nov).
+## "": the usual (the defeat panel, back to the last save point).
+## "retry": the screen goes black, `defeat_lines` are said (in
+## `defeat_voice`, no name shown), and the same fight starts over (the
+## pouch as it was). More kinds to come: going on with a different result,
+## or a new, near-hopeless scenario (which can still end in a real Game
+## Over).
+var defeat := ""
+var defeat_lines: Array = []
+var defeat_voice := "default"

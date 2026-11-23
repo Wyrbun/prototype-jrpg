@@ -278,7 +278,12 @@ func _draw() -> void:
 	if not options.is_empty():
 		var cs := int(clampf(size.y * 0.026, 15.0, 26.0))
 		var row := cs * 1.6
-		var box := Rect2(size.x * 0.5 - 150.0, size.y - bar_h - row * options.size() - 24.0, 300.0, row * options.size() + 14.0)
+		# As wide as the longest answer needs (at least 300).
+		var widest := 0.0
+		for o in options:
+			widest = maxf(widest, font.get_string_size("> " + o, HORIZONTAL_ALIGNMENT_LEFT, -1, cs).x)
+		var box_w := maxf(300.0, widest + 52.0)
+		var box := Rect2(size.x * 0.5 - box_w / 2.0, size.y - bar_h - row * options.size() - 24.0, box_w, row * options.size() + 14.0)
 		draw_rect(box, Color(0.05, 0.05, 0.07, 0.88))
 		draw_rect(box, Color(0.55, 0.5, 0.4, 0.8), false, 1.5)
 		for i in options.size():

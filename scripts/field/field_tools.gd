@@ -31,7 +31,7 @@ const MAX_MARBLES := 10
 const SNAP_ANGLE := 25.0
 const SNAP_REACH := 11.0
 ## The aim line: how far it looks ahead, and the gap between dots.
-const AIM_LENGTH := 14.0
+const AIM_LENGTH := 24.0
 const AIM_GAP := 0.35
 
 var field: FieldScene
@@ -205,10 +205,20 @@ func _physics_process(delta: float) -> void:
 					carried = true
 					break
 				vel = _chute(node, vel)
+				# An enemy in the way: knocked back and stunned; the marble
+				# bounces off it.
+				var hit_enemy := _hittable_at(from, vel)
+				if hit_enemy:
+					hit_enemy.marble_hit(vel)
+					var away: Vector3 = from - hit_enemy.global_position
+					away.y = 0.0
+					vel = away.normalized() * vel.length() * 0.35
+					_beep(1400.0, 0.03, -22.0)
 				var stepped := _step(space, from, vel, delta / steps, party_rids)
 				node.global_position = stepped[0]
 				if stepped[2]:
 					_beep(2200.0, 0.015, -30.0)
+					_noise(node.global_position)
 				vel = stepped[1]
 				if _onto_plate(node):
 					taken = true
@@ -247,6 +257,28 @@ func _step(space: PhysicsDirectSpaceState3D, from: Vector3, vel: Vector3, dt: fl
 	return [from, vel, false]
 
 
+## A marble clacks against something: enemies in earshot look that way.
+func _noise(at: Vector3) -> void:
+	for e in get_tree().get_nodes_in_group("marble_hittable"):
+		if e.has_method("hear"):
+			e.hear(at)
+
+
+## Something a marble knocks (an enemy, "marble_hittable") it's running
+## into: within its body, the marble heading toward it.
+func _hittable_at(at: Vector3, vel: Vector3) -> Node3D:
+	for e in get_tree().get_nodes_in_group("marble_hittable"):
+		var n := e as Node3D
+		if not n.is_visible_in_tree() or ("gone" in n and n.gone):
+			continue
+		var d: Vector3 = n.global_position - at
+		d.y = 0.0
+		var r: float = float(n.get("body_radius")) if "body_radius" in n else 0.45
+		if d.length() < r + MARBLE_R and vel.dot(d) > 0.0:
+			return n
+	return null
+
+
 ## A groove whose funnel the point is in (null for none).
 func _groove_at(at: Vector3) -> Node3D:
 	for g in get_tree().get_nodes_in_group("marble_groove"):
@@ -275,7 +307,7 @@ func _chute(marble: Node3D, vel: Vector3) -> Vector3:
 
 
 ## The aim line: dots along the path a marble would take now (bounces and
-## all), up to a groove's funnel or a plate, or AIM_LENGTH.
+## all), up to a groove's funnel, a plate, an enemy it'd hit, or AIM_LENGTH.
 func aim_path() -> Array:
 	var points: Array = []
 	if field == null or field.leader == null or field.room == null:
@@ -296,6 +328,9 @@ func aim_path() -> Array:
 	while travelled < AIM_LENGTH:
 		if _groove_at(pos):
 			points.append(pos)
+			break
+		if _hittable_at(pos, vel):
+			points.append(pos)  # (it'd hit someone here)
 			break
 		ghost.global_position = pos
 		vel = _chute(ghost, vel)

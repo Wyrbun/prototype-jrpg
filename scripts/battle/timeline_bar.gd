@@ -25,6 +25,9 @@ const BLUE := Color(0.2, 0.45, 0.95)
 const CAST_FROM := Color(0.95, 0.45, 0.12)
 const CAST_TO := Color(0.85, 0.12, 0.1)
 const CAP := Color(1.0, 0.9, 0.5)
+## The plain bar before Aurora.
+const SIMPLE_FILL := Color(0.16, 0.25, 0.45)
+const SIMPLE_EDGE := Color(0.75, 0.8, 0.9, 0.8)
 
 var combatants: Array[Combatant] = []
 var length: float = 100.0
@@ -38,6 +41,10 @@ var target: Combatant = null
 ## Others the move being previewed would hit.
 var also_hit: Array[Combatant] = []
 var _time := 0.0
+## Before Aurora (the Prologue): a plain bar with only your own turn on it
+## (`only`): no enemies, no casting zone.
+var simple := false
+var only: Combatant = null
 var _label_font: FontVariation = null
 
 
@@ -58,8 +65,15 @@ func _draw() -> void:
 	var mid_y := size.y / 2.0
 	var bar := Rect2(0, mid_y - BAR_HEIGHT / 2.0, size.x, BAR_HEIGHT)
 	var cast_x := size.x * cast_zone_start / length
-	_draw_bar_body(bar, cast_x)
-	if party_command_at >= 0.0:
+	if simple:
+		# Before Aurora (Thiago): the same bar, plainer: one flat colour and
+		# a thin edge; no notches, gloss, cap or words.
+		draw_rect(bar.grow(3.0), Color(0.0, 0.02, 0.1, 0.35))
+		draw_rect(bar, SIMPLE_FILL)
+		draw_rect(bar, SIMPLE_EDGE, false, 1.5)
+	else:
+		_draw_bar_body(bar, cast_x)  # (the Boss Rush's bar: it went missing with the plain bar)
+	if not simple and party_command_at >= 0.0:
 		# The party's command point: a gold notch on the party's side.
 		var cmd_x := size.x * party_command_at / length
 		var committed := false
@@ -70,15 +84,18 @@ func _draw() -> void:
 			draw_rect(Rect2(cmd_x, bar.position.y, size.x - cmd_x, 4.0), Color(1.0, 0.85, 0.3, 0.8))
 		_draw_divider(cmd_x, bar, Color(1.0, 0.85, 0.3))
 		_draw_zone_label("COM", Vector2(cmd_x - 6.0, mid_y), Color(1.0, 0.9, 0.45), true)
-	_draw_divider(cast_x, bar, Color(1.0, 0.75, 0.45))
-	_draw_zone_label("WAIT", Vector2(8.0, mid_y), Color(0.85, 0.93, 1.0), false)
-	_draw_zone_label("CAST", Vector2(cast_x + 8.0, mid_y), Color(1.0, 0.82, 0.6), false)
-	_draw_zone_label("ACT", Vector2(size.x - 14.0, mid_y), Color(1.0, 0.95, 0.7), true)
+	if not simple:
+		_draw_divider(cast_x, bar, Color(1.0, 0.75, 0.45))
+		_draw_zone_label("WAIT", Vector2(8.0, mid_y), Color(0.85, 0.93, 1.0), false)
+		_draw_zone_label("CAST", Vector2(cast_x + 8.0, mid_y), Color(1.0, 0.82, 0.6), false)
+		_draw_zone_label("ACT", Vector2(size.x - 14.0, mid_y), Color(1.0, 0.95, 0.7), true)
 
 	var font := ThemeDB.fallback_font
 	for c in combatants:
 		if c.is_down or c.has_meta("no_timeline"):
 			continue  # knocked-out fighters (and Shadow Sprites) take no turns
+		if simple and c != only:
+			continue  # before Aurora: only your own turn
 		var x := clampf(c.timeline_pos / length, 0.0, 1.0) * size.x
 		var direction := -1.0 if c.team == Combatant.Team.PARTY else 1.0
 		var icon := Vector2(x - PIN_SLANT, mid_y + direction * (BAR_HEIGHT / 2.0 + ICON_RADIUS + 10.0))

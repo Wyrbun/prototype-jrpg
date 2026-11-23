@@ -9,8 +9,9 @@ but here's where each came from. Licenses were checked on download (Nov 2026).
 - **rubberduck** (OpenGameArt): 80 CC0 RPG SFX. CC0.
 - **artisticdude** (OpenGameArt): RPG Sound Pack. CC0.
 - **Juhani Junkala** (OpenGameArt): JRPG Music Pack #1 (Exploration), #4 (Calm), #5 (Action); Epic Boss Battle. CC0.
-- **cynicmusic** (OpenGameArt): Battle Theme A, Town Theme. CC0.
-- **Wolfgang_** (OpenGameArt): Battle. CC0.
+- **cynicmusic** (OpenGameArt): Battle Theme A, Town Theme, Sirens in Darkness, Another August. CC0 (the author asks for credit: "The Cynic Project / pixelsphere.org / cynicmusic.com").
+- **Wolfgang_** (Ted Kerr, OpenGameArt): Battle, Chase!. CC0.
+- **Centurion_of_war** (OpenGameArt): Morning Sky. CC0.
 
 ## Music (audio/music)
 
@@ -26,6 +27,10 @@ but here's where each came from. Licenses were checked on download (Nov 2026).
 | mines.ogg | The Prologue's coal mine (both floors) | Juhani Junkala: Exploration3 - Tha'el Mines |
 | tutorial.ogg | The tutorial | Juhani Junkala: Action3 - Preparing For Battle |
 | victory.ogg | The results screen after a win | Juhani Junkala: Town3 - Sunshine Coast |
+| panic.ogg | The Compound: the Haywire Automaton breaks in, the chase (to the fall) | Wolfgang_ (Ted Kerr): Chase! |
+| aurora.ogg | Aurora's space, mid-fight | cynicmusic (The Cynic Project): Sirens in Darkness (trimmed, converted from .mp3) |
+| relief.ogg | After the Haywire Automaton, up the service way | cynicmusic (The Cynic Project): Another August (converted from .mp3) |
+| reunion.ogg | Albert and Merlowe find Wyr in the cave | Centurion_of_war: Morning Sky |
 
 Made in code (no files): the voice blips, the save terminal's hum, the
 transport's engine and road (`scripts/ambience.gd`) and the footsteps

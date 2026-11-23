@@ -38,6 +38,16 @@ const CAUGHT_ENEMY_START := Vector2(55.0, 70.0)
 const MUSIC := "battle"
 const BOSS_MUSIC := "living_armor"
 const FADE_IN := 0.45
+## The treasure hunters' fight (Thiago, 22-23 Nov): any damage and they
+## give up (HUNTERS_GRACE later, so a combo counts as one); about
+## HUNTERS_WAIT seconds of the timeline running without a hit, and they
+## realise the party isn't what attacked them. "Too much": a hit of
+## HUNTERS_BIG of their HP or more, or one after HUNTERS_LATE seconds (they
+## were about to stop).
+const HUNTERS_WAIT := 12.0
+const HUNTERS_GRACE := 0.7
+const HUNTERS_BIG := 0.3
+const HUNTERS_LATE := 9.0
 
 var battle: BattleArena
 var fight: FieldFight
@@ -55,6 +65,11 @@ var _fade: ColorRect
 var _panel: FieldResultPanel = null
 var _finished := false
 var _rng := RandomNumberGenerator.new()
+## The hunters' fight: seconds of the timeline running, when the first hit
+## landed (-1: none yet), and each one's HP at the start.
+var hunters_time := 0.0
+var _first_hit_at := -1.0
+var _start_hp: Array = []
 
 
 ## Called by the battle instead of loading a Boss Rush round.
@@ -126,8 +141,23 @@ func build(b: BattleArena, f: FieldFight) -> void:
 			if label:
 				label.text = who
 	for i in battle.enemies.size():
-		_place(battle.enemies[i], f.enemies[i], center)
-		battle.enemies[i].set_meta("field_name", f.enemies[i]["name"])
+		var e: Combatant = battle.enemies[i]
+		var data: Dictionary = f.enemies[i]
+		_place(e, data, center)
+		e.set_meta("field_name", data["name"])
+		if data.has("display"):
+			e.display_name = String(data["display"])
+			var label := e.get_node_or_null("NameLabel") as Label3D
+			if label:
+				label.text = e.display_name
+		if data.get("always_miss", false):
+			e.set_meta("always_miss", true)
+		if data.has("keep_away"):
+			e.set_meta("keep_away", float(data["keep_away"]))
+		if data.get("cannot_fall", false):
+			e.cannot_fall = true
+		if data.get("one_skill", false) and e.skills.size() > 1:
+			e.skills = e.skills.slice(0, 1)
 	battle.add_child(self)
 	_build_zones(center)
 	Sfx.duck(false)
@@ -174,6 +204,14 @@ func after_ready() -> void:
 	if fight.can_escape and not fight.exits.is_empty():
 		battle._intro_message += ("\n" if battle._intro_message != "" else "") + "To escape, walk out through a door (its marked area)."
 	battle._intro_left = 4.0 if battle._intro_message != "" else 0.0
+	if not fight.aurora:
+		# Before Aurora: a plain Command Bar with only Wyr's turn on it.
+		battle.timeline_bar.simple = true
+		battle.timeline_bar.only = battle.party[0]
+	for e in battle.enemies:
+		_start_hp.append(e.hp)
+	if fight.kind == "haywire":
+		_haywire_setup()
 	if battle.playtest:
 		battle.playtest.mode = "Prologue (%s)" % fight.how
 	_build_ui()
@@ -218,6 +256,12 @@ func _build_ui() -> void:
 func _process(delta: float) -> void:
 	if room and battle.camera:
 		room.cut_away(battle.camera.global_position)
+	if not fight.aurora:
+		_hide_areas()
+	if fight.kind == "hunters":
+		_tick_hunters(delta)
+	if fight.kind == "haywire":
+		_tick_haywire(delta)
 	if _first_frame:
 		_first_frame = false
 		if fight.how == FieldFight.CAUGHT:
@@ -247,6 +291,113 @@ var _heading := false
 
 func _is_heading_out() -> bool:
 	return _heading
+
+
+## Before Aurora nobody sees the enemies' areas on the ground: every area
+## and marker an enemy puts down stays hidden.
+func _hide_areas() -> void:
+	for e in battle.enemies:
+		if e.attack_range:
+			e.attack_range.visible = false
+		for a in e.extra_areas:
+			if is_instance_valid(a):
+				a.visible = false
+		for t in e.get_meta("telegraphs", []):
+			if is_instance_valid(t):
+				t.visible = false
+
+
+## With Aurora: the enemies' areas on the ground again (hidden before her).
+func _show_areas() -> void:
+	for e in battle.enemies:
+		if e.attack_range and not e.is_down:
+			e.attack_range.visible = true
+		for a in e.extra_areas:
+			if is_instance_valid(a):
+				a.visible = true
+		for t in e.get_meta("telegraphs", []):
+			if is_instance_valid(t):
+				t.visible = true
+
+
+## Albert and Merlowe told to hold back (they only wait).
+func allies_hold() -> bool:
+	return fight.allies_hold
+
+
+## The treasure hunters' fight: ends on the first hit (after a moment), or
+## after HUNTERS_WAIT seconds of the timeline running without one. No
+## Victory screen: straight back to the field, where they talk.
+func _tick_hunters(delta: float) -> void:
+	if _finished or fight.hunters_result != "" or _start_hp.is_empty():
+		return
+	var running := battle.active == null or battle.active.team == Combatant.Team.ENEMY
+	if running:
+		hunters_time += delta
+	var lost := 0
+	var most := 0.0
+	for i in battle.enemies.size():
+		var e: Combatant = battle.enemies[i]
+		var l: int = int(_start_hp[i]) - e.hp
+		lost += l
+		most = maxf(most, float(l) / maxf(float(e.max_hp), 1.0))
+	if lost > 0 and _first_hit_at < 0.0:
+		_first_hit_at = hunters_time
+		_hunters_grace = 0.0
+	if _first_hit_at >= 0.0:
+		_hunters_grace += delta
+		if _hunters_grace >= HUNTERS_GRACE:
+			_end_hunters("big" if most >= HUNTERS_BIG or _first_hit_at >= HUNTERS_LATE else "small")
+	elif hunters_time >= HUNTERS_WAIT:
+		_end_hunters("none")
+
+
+var _hunters_grace := 0.0
+
+
+## They realise mid-fight that the party isn't "it" (Thiago, 23 Nov): the
+## fight stops, they say so (as dialogue, in the fight), then back to the
+## field.
+const HUNTERS_LINES := {
+	"none": [["Vessa", "...Hold on. You're not it.", "vessa"], ["Gritt", "Not it? No, it'd never wait this long. It'd have had us by now.", "gritt"]],
+	"small": [["Gritt", "Ow! Alright, alright, we give up!", "gritt"], ["Vessa", "Gritt. Look at them. That thing never held back like that.", "vessa"]],
+	"big": [["Gritt", "Hey! We were giving up! Was that really necessary?", "gritt"], ["Vessa", "...They're not it, Gritt. Just jumpy, like us.", "vessa"]],
+}
+## (Tests) The lines said in the fight.
+var hunters_said: Array = []
+var hunters_ui: CutsceneUI = null
+
+
+func _end_hunters(result: String) -> void:
+	fight.hunters_result = result
+	fight.outcome = "victory"
+	_finished = true
+	battle.tutorial_pause = true  # everything stops where it is
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	hunters_ui = CutsceneUI.new()
+	hunters_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(hunters_ui)
+	hunters_ui.fade = 0.0
+	hunters_ui.skippable = false
+	var who := {}
+	for e in battle.enemies:
+		who[e.display_name] = e
+	await get_tree().create_timer(0.6).timeout
+	for line in HUNTERS_LINES.get(result, HUNTERS_LINES["none"]):
+		hunters_said.append(line[1])
+		var c: Combatant = who.get(line[0])
+		if c:
+			hunters_ui.camera = battle.camera
+			hunters_ui.anchor = c
+		await hunters_ui.say(line[1], line[2], line[0])
+	hunters_ui.clear()
+	var tween := create_tween()
+	tween.tween_property(_fade, "color:a", 1.0, 0.5)
+	await tween.finished
+	_finished = false
+	_finish_and_return()
 
 
 ## The party may not switch to the soldiers yet.
@@ -350,6 +501,9 @@ func show_result() -> void:
 	if _finished or _panel != null:
 		return
 	var won := battle._won()
+	if not won and fight.defeat == "retry" and (fight.kind != "haywire" or haywire_part == 2):
+		_lost_retry()
+		return
 	fight.outcome = "victory" if won else "defeat"
 	if won:
 		_rng.randomize()
@@ -401,3 +555,338 @@ func _finish_and_return() -> void:
 	BattleArena.field_fight = null
 	battle.get_tree().paused = false
 	battle.get_tree().change_scene_to_file.call_deferred(FieldScene.SCENE)
+
+
+# --- The Haywire Automaton (the Prologue's last fight) -----------------------
+## First part (before Aurora): Wyr's mind shaken by the fall. The HUD
+## glitches, the Command Bar is gone, Wyr gets no turns (can't attack), can't
+## guard (no shield), moves very slowly and loses HP every second; the
+## machine only uses Crush. At a tenth of Wyr's HP: it throws Wyr near the
+## wall, Wyr's hand lands on an old panel, and Aurora speaks to them
+## (AuroraVision). Second part: everything back, Aurora on Wyr's arm, a
+## short, fair fight. (Thiago, 23 Nov.)
+
+const HAYWIRE_SLOW := 0.3
+const HAYWIRE_DRAIN := 0.015  # of max HP per second
+const HAYWIRE_FLOOR := 0.1
+const CRUSH := "Crush"
+
+var haywire_part := 0  # 1: before Aurora, 2: with her
+var haywire_turning := false
+var _drain := 0.0
+var _speed := 0.0
+var _skills: Array = []
+var _glitch: CanvasLayer = null
+var _glitch_t := 0.0
+var vision: AuroraVision = null
+
+
+func _haywire_setup() -> void:
+	var wyr: Combatant = battle.party[0]
+	FieldScene.wyr_gear.call_deferred(wyr)  # (the broken gear, the helmet off)
+	var boss: Combatant = battle.enemies[0]
+	_skills = boss.skills.duplicate()
+	_speed = wyr.move_speed
+	if fight.aurora:
+		_part_two(false)
+		return
+	haywire_part = 1
+	battle.timeline_bar.visible = false
+	wyr.move_speed = _speed * HAYWIRE_SLOW
+	wyr.hp_floor = maxi(int(ceil(wyr.max_hp * HAYWIRE_FLOOR)), 1)
+	boss.skills = _skills.filter(func(k): return k.skill_name == CRUSH)
+	boss.cannot_fall = true
+	Sfx.stop_music()  # (silence; the boss music comes in with Aurora)
+	_glitch_on()
+
+
+## No shield (before Aurora): no Parry, no Defend.
+func no_guard() -> bool:
+	return haywire_part == 1
+
+
+## Aurora's plates fan out as Wyr guards, folding back after.
+func guard_flash() -> void:
+	if haywire_part != 2 or battle.party.is_empty():
+		return
+	var wyr: Combatant = battle.party[0]
+	WyrGear.fan(wyr, true)
+	get_tree().create_timer(0.6).timeout.connect(func():
+		if is_instance_valid(wyr):
+			WyrGear.fan(wyr, false))
+
+
+func _tick_haywire(delta: float) -> void:
+	if haywire_part != 1 or haywire_turning or battle.party.is_empty():
+		_tick_glitch(delta)
+		return
+	_tick_glitch(delta)
+	var wyr: Combatant = battle.party[0]
+	wyr.timeline_pos = 0.0  # no turns: Wyr can't attack
+	_tick_hurt(wyr, delta)
+	if battle.tutorial_pause or battle._game_over:
+		return
+	if battle.active == null and battle._strike == null:
+		_drain += wyr.max_hp * HAYWIRE_DRAIN * delta
+		if _drain >= 1.0:
+			var lose := int(_drain)
+			_drain -= lose
+			wyr.hp = maxi(wyr.hp - lose, wyr.hp_floor)
+	if wyr.hp <= wyr.hp_floor and battle.active == null and battle._strike == null:
+		_the_turn()
+
+
+## Thrown near the wall; a hand on an old panel; Aurora.
+func _the_turn() -> void:
+	haywire_turning = true
+	battle.tutorial_pause = true
+	var wyr: Combatant = battle.party[0]
+	var boss: Combatant = battle.enemies[0]
+	# Thrown sideways against the nearer side wall (east or west: the
+	# camera looks north, so the south wall is cut away).
+	var half: Vector2 = fight.area.size / 2.0
+	var side := 1.0 if wyr.global_position.x >= 0.0 else -1.0
+	var away := Vector3(side, 0, 0)
+	var to := Vector3(side * (half.x - 0.9), 0.0, clampf(wyr.global_position.z, -half.y + 2.0, half.y - 2.0))
+	Sfx.play("hit_heavy")
+	var t := create_tween()
+	t.tween_property(wyr, "global_position:x", to.x, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(wyr, "global_position:z", to.z, 0.55)
+	t.parallel().tween_property(wyr, "global_position:y", 1.2, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(wyr, "global_position:y", 0.0, 0.3).set_delay(0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await t.finished
+	Sfx.play("land_thrown")
+	battle._knock_down(wyr, null)
+	# The old panel on the wall by Wyr's hand wakes: a soft blue light.
+	var panel := Props.box(battle, Vector3(0.06, 0.55, 0.7), Vector3(side * (half.x - 0.12), 0.55, to.z), Color(0.2, 0.22, 0.24))
+	var screen := Props.box(panel, Vector3(0.02, 0.3, 0.45), Vector3(-side * 0.03, 0.05, 0), Color(0.08, 0.1, 0.12))
+	var light := OmniLight3D.new()
+	light.light_color = AuroraVision.LIGHT
+	light.light_energy = 0.0
+	light.omni_range = 3.0
+	panel.add_child(light)
+	light.position = Vector3(-side * 0.4, 0, 0)
+	await get_tree().create_timer(1.2).timeout
+	var glow := create_tween()
+	glow.tween_property(light, "light_energy", 2.0, 0.8)
+	var lit := StandardMaterial3D.new()
+	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lit.albedo_color = AuroraVision.LIGHT.darkened(0.2)
+	screen.material_override = lit
+	await glow.finished
+	var white := create_tween()
+	_fade.color = Color(0.75, 0.9, 1.0, 0.0)
+	white.tween_property(_fade, "color:a", 1.0, 0.6)
+	await white.finished
+	# Aurora's space.
+	_glitch_off()
+	var hidden := []
+	for n in battle.get_children():
+		if n is CanvasLayer and n.name != "RetroScreen" and n.visible:
+			hidden.append(n)
+			n.visible = false
+	Sfx.music("aurora")  # (ethereal; Thiago, 23 Nov)
+	vision = AuroraVision.new()
+	battle.add_child(vision)
+	_fade.color = Color(0, 0, 0, 1)
+	var out := create_tween()
+	out.tween_property(_fade, "color:a", 0.0, 0.8)
+	await vision.play()
+	var back := create_tween()
+	_fade.color = Color(0.75, 0.9, 1.0, 0.0)
+	back.tween_property(_fade, "color:a", 1.0, 0.5)
+	await back.finished
+	vision.queue_free()
+	vision = null
+	for n in hidden:
+		n.visible = true
+	battle.camera.make_current()
+	panel.queue_free()
+	_part_two(true)
+	var clear := create_tween()
+	clear.tween_property(_fade, "color:a", 0.0, 0.9)
+	await clear.finished
+	_fade.color = Color(0, 0, 0, 0)
+	haywire_turning = false
+	battle.tutorial_pause = false
+
+
+## With Aurora: everything back (the full Command Bar, the areas on the
+## ground, Wyr's turns, guarding), Wyr's HP full and their eyes blue; the
+## machine's own moves (no more Crush).
+func _part_two(from_turn: bool) -> void:
+	haywire_part = 2
+	FieldState.set_flag("aurora")
+	fight.aurora = true
+	_show_areas()  # (hidden before Aurora: back for good)
+	var wyr: Combatant = battle.party[0]
+	wyr.hp_floor = 0
+	wyr.move_speed = _speed
+	_struggle = 0.0
+	if wyr.anim:
+		for key in HURT_KEYS:
+			wyr.anim.extra.erase(key)
+	wyr.hp = wyr.max_hp
+	if wyr.has_meta("knocked"):
+		wyr.remove_meta("knocked")
+	WyrGear.aurora_arm.call_deferred(wyr)
+	battle.timeline_bar.visible = true
+	battle.timeline_bar.simple = false
+	battle.timeline_bar.only = null
+	var boss: Combatant = battle.enemies[0]
+	var moves := _skills.filter(func(k): return k.skill_name != CRUSH)
+	if not moves.is_empty():
+		boss.skills = moves
+	boss.cannot_fall = false
+	boss.hp = boss.max_hp
+	if from_turn:
+		Sfx.music(BOSS_MUSIC)
+	if from_turn:
+		wyr.timeline_pos = 40.0  # Wyr's turn comes first
+		boss.timeline_pos = 0.0
+		battle._intro_message = "Aurora is with you."
+		battle._intro_left = 3.0
+
+
+## Wyr's shaken mind: the HUD jitters and flickers, faint scan lines.
+func _glitch_on() -> void:
+	_glitch = CanvasLayer.new()
+	_glitch.layer = 15
+	add_child(_glitch)
+	var lines := ColorRect.new()
+	lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = """shader_type canvas_item;
+uniform float t;
+void fragment() {
+	float band = step(0.5, fract(SCREEN_UV.y * 140.0));
+	float roll = smoothstep(0.0, 0.04, abs(fract(SCREEN_UV.y - t * 0.15) - 0.5) - 0.46);
+	COLOR = vec4(0.05, 0.08, 0.1, band * 0.07 + (1.0 - roll) * 0.05);
+}"""
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	lines.material = mat
+	_glitch.add_child(lines)
+
+
+func _glitch_off() -> void:
+	if _glitch:
+		_glitch.queue_free()
+		_glitch = null
+	var ui := battle.get_node_or_null("UI") as CanvasLayer
+	if ui:
+		ui.offset = Vector2.ZERO
+		ui.visible = true
+
+
+func _tick_glitch(delta: float) -> void:
+	if _glitch == null:
+		return
+	_glitch_t += delta
+	var lines := _glitch.get_child(0) as ColorRect
+	(lines.material as ShaderMaterial).set_shader_parameter("t", _glitch_t)
+	var ui := battle.get_node_or_null("UI") as CanvasLayer
+	if ui == null:
+		return
+	# Now and then a jolt sideways, a frame or two blanked out.
+	var r := _rng.randf()
+	if r < 0.04:
+		ui.offset = Vector2(_rng.randf_range(-14, 14), _rng.randf_range(-3, 3))
+	elif r < 0.10:
+		ui.offset = Vector2.ZERO
+	ui.visible = r > 0.015 or haywire_turning
+
+
+## A lost fight that isn't the end ("retry"): the screen goes black, the
+## fight's defeat lines are said, and the same fight starts over (no defeat
+## panel, no trip back to the field; the pouch as it was). The Haywire
+## Automaton (with Aurora): "..." / "No." / "This is a mistake." / "Try
+## again.", and it starts again from the end of the cutscene.
+## (Tests) The lines said.
+var lost_lines: Array = []
+var lost_ui: CutsceneUI = null
+
+
+func _lost_retry() -> void:
+	_finished = true
+	Sfx.stop_music()
+	_fade.color = Color(0, 0, 0, 0)
+	var dark := create_tween()
+	dark.tween_property(_fade, "color:a", 1.0, 1.2)
+	await dark.finished
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	lost_ui = CutsceneUI.new()
+	lost_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(lost_ui)
+	lost_ui.fade = 0.0
+	lost_ui.bars = 1.0
+	lost_ui.skippable = false
+	await get_tree().create_timer(1.0).timeout
+	for line in fight.defeat_lines:
+		lost_lines.append(line)
+		await lost_ui.say(String(line), fight.defeat_voice, "")
+		await get_tree().create_timer(0.4).timeout
+	lost_ui.clear()
+	await get_tree().create_timer(0.6).timeout
+	fight.outcome = ""
+	BattleArena.field_fight = fight
+	get_tree().change_scene_to_file("res://scenes/battle/battle_arena.tscn")
+
+
+# --- Wyr, hurt (the first part; Thiago, 23 Nov) ---
+## A limp: the right leg stiff and dragged, the body dipping each time it
+## takes the weight, Wyr slowing on it; the broken left arm hanging. Knocked
+## down, Wyr struggles back up: on one knee, swaying, a push up that sags,
+## then up; no moving meanwhile.
+const HURT_KEYS := ["step", "LegR", "LegL", "ArmL", "ArmR"]
+const STRUGGLE := 2.4
+var _struggle := 0.0
+var _was_knocked := false
+
+
+func _tick_hurt(wyr: Combatant, delta: float) -> void:
+	if wyr.anim == null or wyr.is_down:
+		return
+	var ex: Dictionary = wyr.anim.extra
+	var knocked := wyr.has_meta("knocked")
+	if _was_knocked and not knocked:
+		_struggle = STRUGGLE
+	_was_knocked = knocked
+	if knocked:
+		for key in HURT_KEYS:
+			ex.erase(key)
+		return
+	if _struggle > 0.0:
+		_struggle -= delta
+		var done := 1.0 - _struggle / STRUGGLE  # 0..1
+		wyr.move_speed = 0.0
+		var sway := sin(done * 18.0) * 0.03
+		# On one knee, then a push up that sags back, then up.
+		var low := 1.0
+		if done > 0.45:
+			low = 1.0 - smoothstep(0.45, 0.62, done) * 0.6
+		if done > 0.62:
+			low = 0.4 + smoothstep(0.62, 0.72, done) * 0.35  # it sags
+		if done > 0.75:
+			low = 0.75 * (1.0 - smoothstep(0.75, 1.0, done))
+		ex["step"] = Vector3(sway, -0.26 * low, 0)
+		ex["LegL"] = Vector3(-42, 0, -4) * low
+		ex["LegR"] = Vector3(58, 0, 4) * low
+		ex["ArmL"] = Vector3(10, 0, 10)
+		ex["ArmR"] = Vector3(-30, 0, -10) * low + Vector3(0, 0, -18) * (1.0 - low)
+		if _struggle <= 0.0:
+			for key in HURT_KEYS:
+				ex.erase(key)
+		return
+	# The limp.
+	var phase: float = wyr.anim._walk_phase
+	var walking: float = wyr.anim._walk
+	var load := maxf(sin(phase), 0.0)  # the bad leg taking the weight
+	wyr.move_speed = _speed * HAYWIRE_SLOW * (0.35 + 0.65 * (1.0 - load))
+	ex["step"] = Vector3(0.02 * load, -0.07 * load, 0) * walking
+	ex["LegR"] = Vector3(-10, 0, 6) * walking
+	ex["ArmL"] = Vector3(10, 0, 10)  # the broken arm hanging
+	ex["ArmR"] = Vector3(-14, 0, -12) * walking

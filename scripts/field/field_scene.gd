@@ -40,6 +40,16 @@ const PROLOGUE_LOOKS := [{}, Cast.ALBERT, Cast.MERLOWE]
 const PROLOGUE_NAMES := ["Wyr", "Albert", "Merlowe"]
 ## Where New Game starts (after the opening): the camp outside the mine.
 const OUTSKIRTS := "res://scenes/field/rooms/outskirts.tscn"
+## A story stretch's own music, carried across rooms in place of each
+## room's ("none": silence; "": the rooms' own). The Compound's ending:
+## "panic" from the machine breaking in to the fall, silence in the lower
+## chamber until the fight, "relief" after it, "reunion" in the cave, and
+## silence at the camp at night (just the fire and the wind).
+## (Music files: res://audio/music/<name>.ogg / .mp3; a missing one is
+## silence.)
+static var music_hold := ""
+## How fast Wyr turns while aiming (degrees a second).
+const AIM_TURN := 110.0
 const OUTSKIRTS_ENTRY := "from_transport"
 ## Seconds to fade out (and in) between rooms.
 const FADE := 0.3
@@ -74,6 +84,9 @@ static var fights_on := true
 static var start_room := PROLOGUE_ROOM
 static var start_entry := PROLOGUE_ENTRY
 static var start_party: Array = PROLOGUE_PARTY
+## (Debug chapters) Something to run once the first room's in: "landing"
+## (the boss's landing scene), "boss_aurora" (the boss fight, Aurora's part).
+static var start_hook := ""
 
 var room: FieldRoom = null
 var room_path := ""
@@ -175,6 +188,8 @@ func _ready() -> void:
 			Npc.restyle(walker.figure, FieldState.look(i))
 		# A face for scenes on the field (no idle fidgets: you're steering).
 		Face.attach(walker.figure, walker.figure.class_id == "knight", false)
+		if i == 0:
+			wyr_gear(walker.figure)
 		party.append(walker)
 	leader = party[0]
 	for i in range(1, party.size()):
@@ -189,6 +204,22 @@ func _ready() -> void:
 		_load_room(start_room, start_entry)
 	_fade.color.a = 1.0
 	_fade_to(0.0)
+	if start_hook != "":
+		var hook := start_hook
+		start_hook = ""
+		_run_start_hook.call_deferred(hook)
+
+
+func _run_start_hook(hook: String) -> void:
+	await get_tree().create_timer(0.3).timeout
+	var decor := room.get_node_or_null("Decor")
+	match hook:
+		"landing":
+			if decor is CompoundDecor:
+				decor.landing(self)
+		"boss_aurora":
+			if decor is CompoundDecor:
+				start_set_fight(decor.haywire_fight(), CompoundDecor.HAYWIRE_OPTS)
 
 
 func _build_ui() -> void:
@@ -308,6 +339,13 @@ func _physics_process(_delta: float) -> void:
 		if InputMap.has_action("sneak") and Input.is_action_pressed("sneak"):
 			input *= SNEAK_SHARE
 	leader.steer = camera.relative(input)
+	if tools and tools.aiming:
+		# Aiming the marble bag: Wyr stands still (Thiago, 23 Nov); the
+		# stick / keys only turn them, steadily, for a smoother aim.
+		var turn := leader.steer
+		leader.steer = Vector3.ZERO
+		if turn.length() > 0.1:
+			leader.facing = rotate_toward(leader.facing, atan2(-turn.x, -turn.z), deg_to_rad(AIM_TURN) * get_process_delta_time())
 	var running := leader.pace > RUN_SHARE
 	for enemy in enemies:
 		enemy.leader = leader
@@ -392,6 +430,9 @@ func _swing_lands() -> void:
 	if best == null:
 		return
 	Sfx.play("hit_blade")
+	if best.alarm_only:
+		best.marble_hit(best.global_position - leader.global_position)  # (no fight: knocked back)
+		return
 	var how := AMBUSH if not best.is_aware() and best.is_behind(leader.global_position) else NORMAL
 	engage(best, how)
 
@@ -399,7 +440,7 @@ func _swing_lands() -> void:
 ## A fight starts with this enemy (and every other one in the room). With
 ## fights_on false (tests): a message, and the enemy leaves the room.
 func engage(enemy: FieldEnemy, how: String) -> void:
-	if enemy.gone or changing:
+	if enemy.gone or changing or enemy.alarm_only:
 		return
 	last_engagement = [enemy, how]
 	engaged.emit(enemy, how)
@@ -446,7 +487,7 @@ func _load_room(path: String, entry_name: String) -> void:
 	if tools:
 		tools.clear()
 	# The room's music (the same track carries on through doors) and ground.
-	Sfx.music(room.music)
+	Sfx.music(room.music if music_hold == "" else ("" if music_hold == "none" else music_hold))
 	Footsteps.ground = room.ground
 	_env.background_color = room.background
 	_env.ambient_light_color = room.ambient
@@ -491,6 +532,15 @@ func _load_room(path: String, entry_name: String) -> void:
 
 ## The leader here, the followers lined up behind. (A follower that lands
 ## behind a wall or off the floor is moved to the leader: _settle_followers.)
+## Some of the party leave (the walkers after the first `keep` go, and the
+## state forgets them): Albert and Merlowe, sent back to the camp.
+func part_ways(keep: int) -> void:
+	while party.size() > keep:
+		var w: FieldWalker = party.pop_back()
+		w.queue_free()
+	FieldState.keep_party(keep)
+
+
 func place_party(at: Vector3, face: float) -> void:
 	leader.place(at, face)
 	leader.lay_trail_behind(SPACING * party.size() + 1.0)
@@ -533,8 +583,21 @@ func _settle_followers() -> void:
 			settled.append(i)
 
 
+func _leader_in(door: FieldDoor) -> bool:
+	for shape in door.get_children():
+		if shape is CollisionShape3D and (shape as CollisionShape3D).shape is BoxShape3D:
+			var half: Vector3 = ((shape as CollisionShape3D).shape as BoxShape3D).size / 2.0 + Vector3(0.6, 2.0, 0.6)
+			var p: Vector3 = (shape as Node3D).global_transform.affine_inverse() * leader.global_position
+			return absf(p.x) <= half.x and absf(p.z) <= half.z
+	return true
+
+
 func _on_door(door: FieldDoor) -> void:
 	if changing or not _doors_armed or door.to_room == "":
+		return
+	# (Only if the leader's really in it now: a body placed at a room's
+	# entry can register a stale overlap from where it was a frame before.)
+	if not _leader_in(door):
 		return
 	go_to(door.to_room, door.to_entry)
 
@@ -868,6 +931,7 @@ func party_points() -> Array:
 
 ## The scene's over: the bars go, the camera follows the party again.
 func scene_end() -> void:
+	gaze_hold = null
 	talk_ui.clear()
 	talk_ui.anchor = null
 	if talk_ui.bars > 0.0:
@@ -895,15 +959,41 @@ func _look_ahead_all() -> void:
 
 ## A line on the field: `who` (a figure, if on screen) shows the expression
 ## and gestures; everyone near turns to look at them.
+## While set (a point), everyone in a scene keeps looking there, the one
+## talking too (something they can't take their eyes off: the Mysterious
+## Door opening). Cleared at the scene's end.
+var gaze_hold: Variant = null
+
+
+## Everyone near (the party, people about) looks at a point and keeps
+## looking (gaze_hold), turning to face it.
+func hold_gaze(at: Vector3) -> void:
+	gaze_hold = at
+	var watchers: Array = []
+	for walker in party:
+		watchers.append(walker.figure)
+	for n in get_tree().get_nodes_in_group("talkable") + get_tree().get_nodes_in_group("hunter"):
+		watchers.append(n)
+	for c in watchers:
+		if is_instance_valid(c) and c is Combatant and (c as Node3D).global_position.distance_to(at) < 25.0:
+			face_toward(c, at)
+			if Face.of(c):
+				Face.of(c).look_at_point(at)
+
+
 func say(speaker: String, line: String, voice := "default", who: Combatant = null, expression := "neutral") -> void:
 	if who:
 		var face := Face.of(who)
 		if face:
 			face.show_expression(expression)
-			face.look_ahead()
+			if gaze_hold != null:
+				face.look_at_point(gaze_hold)
+			else:
+				face.look_ahead()
 		if who.class_id != "knight":
 			Actor.gesture(who, Actor.TALK)
-		look_at_speaker(who)
+		if gaze_hold == null:
+			look_at_speaker(who)
 	# A balloon over their head (off screen, or nobody: the bottom bar).
 	talk_ui.anchor = null
 	if who:
@@ -1008,6 +1098,34 @@ func _fade_to(alpha: float) -> void:
 
 ## Everything the battle needs, a short transition, then the battle scene.
 func _start_fight(enemy: FieldEnemy, how: String) -> void:
+	var f := _new_fight(how)
+	for e in enemies:
+		if e.gone or e.fighter_scene == null:
+			continue
+		if e == enemy and how == CAUGHT:
+			f.catcher = f.enemies.size()
+		f.enemies.append({"scene": e.fighter_scene.resource_path, "pos": e.global_position, "facing": e.facing, "name": String(e.name)})
+	await _to_battle(f)
+
+
+## A set fight a scene starts (no field enemy touched): `list` is the
+## enemies ([{scene, pos, facing, name, ...}], see FieldFight), `opts` the
+## fight's settings: kind, allies_hold, can_escape (default false).
+func start_set_fight(list: Array, opts := {}) -> void:
+	var f := _new_fight(String(opts.get("how", NORMAL)))
+	for e in list:
+		f.enemies.append(e)
+	f.can_escape = bool(opts.get("can_escape", false))
+	f.kind = String(opts.get("kind", ""))
+	f.allies_hold = bool(opts.get("allies_hold", false))
+	f.boss = bool(opts.get("boss", false))
+	f.defeat = String(opts.get("defeat", ""))
+	f.defeat_lines = Array(opts.get("defeat_lines", []))
+	f.defeat_voice = String(opts.get("defeat_voice", "default"))
+	await _to_battle(f)
+
+
+func _new_fight(how: String) -> FieldFight:
 	_set_frozen(true)
 	for e in enemies:
 		e.process_mode = Node.PROCESS_MODE_DISABLED
@@ -1020,17 +1138,16 @@ func _start_fight(enemy: FieldEnemy, how: String) -> void:
 		f.party.append({"scene": FieldState.party[i], "pos": party[i].global_position, "facing": party[i].facing,
 				"hp": int(FieldState.hp[i]) if i < FieldState.hp.size() else -1,
 				"look": FieldState.look(i), "name": FieldState.member_name(i)})
-	for e in enemies:
-		if e.gone or e.fighter_scene == null:
-			continue
-		if e == enemy and how == CAUGHT:
-			f.catcher = f.enemies.size()
-		f.enemies.append({"scene": e.fighter_scene.resource_path, "pos": e.global_position, "facing": e.facing, "name": String(e.name)})
 	f.pouch = FieldState.pouch.duplicate()
 	f.exits = room.exits()
 	f.lock_steering = not FieldState.steer_unlocked
+	f.aurora = FieldState.flag("aurora")
 	f.camera_yaw = camera.yaw
 	f.camera_pitch = camera.pitch
+	return f
+
+
+func _to_battle(f: FieldFight) -> void:
 	Sfx.stop_music()
 	Sfx.play("draw_blade")
 	var transition := FieldTransition.new()
@@ -1043,6 +1160,17 @@ func _start_fight(enemy: FieldEnemy, how: String) -> void:
 	get_tree().change_scene_to_file("res://scenes/battle/battle_arena.tscn")
 
 
+## Wyr's gear as the story stands: the helmet and shield broken by the fall
+## (the Compound), then Aurora on their arm.
+static func wyr_gear(fig: Combatant) -> void:
+	if FieldState.flag("compound_fell"):
+		WyrGear.break_gear(fig)
+	if FieldState.flag("helmet_off"):
+		WyrGear.remove_helmet(fig)
+	if FieldState.flag("aurora"):
+		WyrGear.aurora_arm(fig)
+
+
 ## Back from a fight: the party's HP and pouch, the beaten enemies, and
 ## where the party stands now.
 func _resume(f: FieldFight) -> void:
@@ -1050,6 +1178,12 @@ func _resume(f: FieldFight) -> void:
 		FieldState.beaten[FieldState.enemy_id(f.room_path, n)] = true
 	FieldState.pouch = f.pouch.duplicate()
 	FieldState.experience += f.experience
+	if f.kind != "" and f.outcome == "victory":
+		FieldState.set_flag("won_" + f.kind)  # (set fights: the room knows it's done)
+	if f.kind == "hunters" and f.hunters_result != "":
+		# (The room's decor plays what comes after.)
+		FieldState.set_flag("hunters_fought")
+		FieldState.set_flag("hunters_" + f.hunters_result)
 	for i in mini(f.party_hp.size(), FieldState.hp.size()):
 		var hp := int(f.party_hp[i])
 		FieldState.hp[i] = maxi(hp, 1)  # a downed member comes round after the fight

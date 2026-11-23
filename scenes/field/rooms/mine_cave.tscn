@@ -22,6 +22,9 @@ size = Vector3(5.548, 3, 0.8)
 [sub_resource type="BoxShape3D" id="Shape_Door_cp_left"]
 size = Vector3(6.171, 3, 0.8)
 
+[sub_resource type="BoxShape3D" id="Shape_Door_secret"]
+size = Vector3(2.6, 3, 0.8)
+
 [node name="MineCave" type="Node3D"]
 script = ExtResource("1_room")
 room_name = "Geldast's Coal Mines"
@@ -417,3 +420,23 @@ rotation = Vector3(0.000, 0.000, 0.000)
 [node name="seam" type="Marker3D" parent="Spots"]
 position = Vector3(8.992, 0.000, -0.946)
 rotation = Vector3(0.000, 0.000, 0.000)
+
+[node name="Door_secret" type="Area3D" parent="Doors"]
+position = Vector3(-11.6, 1.5, -0.86)
+rotation = Vector3(0, -1.4289, 0)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/compound_shaft.tscn"
+to_entry = "from_cave"
+label = "down the hidden way"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_secret"]
+shape = SubResource("Shape_Door_secret")
+
+[node name="from_secret" type="Marker3D" parent="Entries"]
+position = Vector3(-8.83, 0.000, -1.26)
+rotation = Vector3(0.000, -1.429, 0.000)
+
+[node name="secret" type="Marker3D" parent="Spots"]
+position = Vector3(-9.72, 0.000, -1.13)
+rotation = Vector3(0.000, -1.429, 0.000)
+metadata/width = 2.6

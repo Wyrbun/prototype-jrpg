@@ -867,6 +867,7 @@ func _ready() -> void:
 ## Builds the current round: its arena, then the party and the enemies
 ## at their starting spots.
 func _load_round() -> void:
+	ArtsBook.book = "prologue." if field_fight != null else ""  # (the Prologue's Arts are found again)
 	if field_fight != null:
 		field_director = FieldFightDirector.new()
 		field_director.build(self, field_fight)
@@ -1409,6 +1410,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_edge_save_press()
 		return
 	if _strike != null:
+		if field_director != null and field_director.no_guard():
+			return  # (no shield: no Parry or Defend)
 		if event.is_action_pressed("parry"):
 			get_viewport().set_input_as_handled()
 			_try_parry()
@@ -1734,6 +1737,9 @@ func _ai_turn(fighter: Combatant) -> void:
 	_turn_upkeep(fighter)
 	_party_turn_gains(fighter)
 	if _game_over:
+		return
+	if field_director != null and field_director.allies_hold():
+		_ai_end(fighter, false)  # told to hold back: a Wait
 		return
 	_ai_ability(fighter)
 	var target := _ai_pick_target(fighter)
@@ -2361,6 +2367,23 @@ func _enemy_step(enemy: Combatant, delta: float) -> void:
 	to_target.y = 0.0
 	if enemy.is_down:
 		return
+	if enemy.has_meta("keep_away"):
+		# Keeps its distance (the treasure hunters): faces the party, backs
+		# off from anyone nearer than that.
+		enemy.face_toward(to_target, delta, enemy.turn_speed_degrees)
+		var nearest := INF
+		var away := Vector3.ZERO
+		for m in _standing(party):
+			var d := enemy.global_position - m.global_position
+			d.y = 0.0
+			if d.length() < nearest:
+				nearest = d.length()
+				away = d
+		if nearest < float(enemy.get_meta("keep_away")) and not enemy.statuses.has("pinned"):
+			var back := arena.steer(enemy.global_position, away, enemy.body_radius)
+			enemy.global_position += back.normalized() * enemy.move_speed * 0.8 * delta
+			_keep_in_arena(enemy)
+		return
 	if enemy.loaded_skill != Skills.NONE or enemy.stance != Skills.NONE:
 		# Preparing a skill: stand still and track the party member it locked
 		# onto at full speed, slowing down only near the end of the cast.
@@ -2496,6 +2519,18 @@ func _decay_threat(enemy: Combatant) -> void:
 ##      contained), otherwise the nearest enemy.
 func _ally_step(ally: Combatant, delta: float) -> void:
 	var dangers := _ally_dangers(ally)
+	if field_director != null and field_director.allies_hold():
+		# Told to hold back (the treasure hunters): stay put, only stepping
+		# out of anything about to hit, watching the nearest enemy.
+		if _escape_step(ally, dangers, delta):
+			return
+		var near: Combatant = null
+		for e in enemies:
+			if not e.is_down and (near == null or e.global_position.distance_to(ally.global_position) < near.global_position.distance_to(ally.global_position)):
+				near = e
+		if near:
+			ally.face_toward(near.global_position - ally.global_position, delta)
+		return
 	# Doom Gaze first: hiding beats everything, a Windup approach included
 	# (its turn waits in cover, then it walks in once the gaze is over).
 	var hide_at: Variant = _hide_point(ally)
@@ -5212,6 +5247,8 @@ func _update_strike(delta: float) -> void:
 
 ## E: a Parry. Only one try per strike.
 func _try_parry() -> void:
+	if field_director != null:
+		field_director.guard_flash()  # (Aurora's plates fan out)
 	if _strike.reaction != Reaction.NONE or _strike.def.is_mechanic():
 		return  # unavoidable hits don't ask for a reaction
 	var can_parry := _strike.def.parryable() and _strike_targets_can("parry")
@@ -5255,6 +5292,8 @@ func _parry_key_defends() -> bool:
 
 ## Q: Defend. Costs AP, can't be combined with a parry attempt.
 func _try_defend() -> void:
+	if field_director != null:
+		field_director.guard_flash()  # (Aurora's plates fan out)
 	# A push or a pull can always be braced against (shorter move), even when
 	# its damage can't be blocked.
 	var moves := _strike.def.launch > 0.0 or _strike.def.pull > 0.0
@@ -5301,6 +5340,11 @@ func _resolve_strike() -> void:
 	# One Parry/Defend input covers everyone hit, but only those whose class
 	# can parry/block get the benefit; the rest take the full hit.
 	for target in s.targets:
+		if s.enemy.get_meta("always_miss", false):
+			# (The treasure hunters: never meaning to land it.)
+			_popup(target, "MISS", Color(0.75, 0.78, 0.82))
+			lines.append("%s's %s misses %s" % [s.enemy.display_name, skill_name, target.display_name])
+			continue
 		var mod: Dictionary = s.mods.get(target, {})
 		var damage := ceili(base_damage * float(mod.get("mult", 1.0)))
 		if s.def.lethal:

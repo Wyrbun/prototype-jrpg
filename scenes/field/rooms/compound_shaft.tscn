@@ -1,0 +1,253 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/field/field_door.gd" id="2_door"]
+[ext_resource type="Script" path="res://scripts/field/compound_decor.gd" id="4_decor"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_rock"]
+albedo_color = Color(0.36, 0.33, 0.3, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_metal"]
+albedo_color = Color(0.29, 0.3, 0.32, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_step"]
+albedo_color = Color(0.33, 0.33, 0.33, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_dark"]
+albedo_color = Color(0.03, 0.03, 0.04, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_ramp"]
+albedo_color = Color(1, 0, 1, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_door"]
+size = Vector3(0.8, 3, 3.2)
+
+[node name="CompoundShaft" type="Node3D"]
+script = ExtResource("1_room")
+room_name = "Abandoned Subterranean Compound"
+battle_area = Rect2(-19, -1.2, 19, 2.4)
+camera_yaw = 0
+camera_pitch = 45
+camera_distance = 10.0
+background = Color(0.02, 0.02, 0.025, 1)
+ambient = Color(0.45, 0.5, 0.6, 1)
+ambient_energy = 0.35
+dungeon = true
+cutaway_facing = 0.0
+music = "mines"
+ground = "metal"
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Spots" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("4_decor")
+kind = "shaft"
+
+[node name="FloorBottom" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-1.500, -0.250, 0.000)
+use_collision = true
+size = Vector3(3.600, 0.500, 3.400)
+material = SubResource("Mat_metal")
+
+[node name="FloorTop" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-17.500, 3.750, 0.000)
+use_collision = true
+size = Vector3(5.000, 0.500, 3.400)
+material = SubResource("Mat_rock")
+
+[node name="Step0" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-3.375, -0.125, 0.000)
+use_collision = false
+size = Vector3(0.750, 0.750, 2.400)
+material = SubResource("Mat_step")
+
+[node name="Step1" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-4.125, 0.000, 0.000)
+use_collision = false
+size = Vector3(0.750, 1.000, 2.400)
+material = SubResource("Mat_step")
+
+[node name="Step2" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-4.875, 0.125, 0.000)
+use_collision = false
+size = Vector3(0.750, 1.250, 2.400)
+material = SubResource("Mat_step")
+
+[node name="Step3" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-5.625, 0.250, 0.000)
+use_collision = false
+size = Vector3(0.750, 1.500, 2.400)
+material = SubResource("Mat_step")
+
+[node name="Step4" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-6.375, 0.375, 0.000)
+use_collision = false
+size = Vector3(0.750, 1.750, 2.400)
+material = SubResource("Mat_step")
+
+[node name="Step5" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-7.125, 0.500, 0.000)
+use_collision = false
+size = Vector3(0.750, 2.000, 2.400)
+material = SubResource("Mat_step")
+
+[node name="Step6" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-7.875, 0.625, 0.000)
+use_collision = false
+size = Vector3(0.750, 2.250, 2.400)
+material = SubResource("Mat_step")
+
+[node name="Step7" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-8.625, 0.750, 0.000)
+use_collision = false
+size = Vector3(0.750, 2.500, 2.400)
+material = SubResource("Mat_step")
+
+[node name="Step8" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-9.375, 0.875, 0.000)
+use_collision = false
+size = Vector3(0.750, 2.750, 2.400)
+material = SubResource("Mat_step")
+
+[node name="Step9" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-10.125, 1.000, 0.000)
+use_collision = false
+size = Vector3(0.750, 3.000, 2.400)
+material = SubResource("Mat_rock")
+
+[node name="Step10" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-10.875, 1.125, 0.000)
+use_collision = false
+size = Vector3(0.750, 3.250, 2.400)
+material = SubResource("Mat_rock")
+
+[node name="Step11" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-11.625, 1.250, 0.000)
+use_collision = false
+size = Vector3(0.750, 3.500, 2.400)
+material = SubResource("Mat_rock")
+
+[node name="Step12" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-12.375, 1.375, 0.000)
+use_collision = false
+size = Vector3(0.750, 3.750, 2.400)
+material = SubResource("Mat_rock")
+
+[node name="Step13" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-13.125, 1.500, 0.000)
+use_collision = false
+size = Vector3(0.750, 4.000, 2.400)
+material = SubResource("Mat_rock")
+
+[node name="Step14" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-13.875, 1.625, 0.000)
+use_collision = false
+size = Vector3(0.750, 4.250, 2.400)
+material = SubResource("Mat_rock")
+
+[node name="Step15" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-14.625, 1.750, 0.000)
+use_collision = false
+size = Vector3(0.750, 4.500, 2.400)
+material = SubResource("Mat_rock")
+
+[node name="StairRamp" type="CSGBox3D" parent="Geometry" groups=["ramp"]]
+position = Vector3(-9.000, 1.895, 0.000)
+rotation = Vector3(0.00000, 0.00000, -0.32175)
+use_collision = true
+size = Vector3(12.649, 0.200, 2.400)
+material = SubResource("Mat_ramp")
+
+[node name="Wall_N_low" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-7.000, 2.500, -1.450)
+use_collision = true
+size = Vector3(16.000, 7.000, 0.500)
+material = SubResource("Mat_metal")
+metadata/out = Vector3(0.000, 0, -1.000)
+
+[node name="Wall_N_high" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-18.000, 6.500, -1.450)
+use_collision = true
+size = Vector3(10.000, 7.000, 0.500)
+material = SubResource("Mat_rock")
+metadata/out = Vector3(0.000, 0, -1.000)
+
+[node name="Wall_S_low" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-7.000, 2.500, 1.450)
+use_collision = true
+size = Vector3(16.000, 7.000, 0.500)
+material = SubResource("Mat_metal")
+metadata/out = Vector3(0.000, 0, 1.000)
+
+[node name="Wall_S_high" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-18.000, 6.500, 1.450)
+use_collision = true
+size = Vector3(10.000, 7.000, 0.500)
+material = SubResource("Mat_rock")
+metadata/out = Vector3(0.000, 0, 1.000)
+
+[node name="Dark_E" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(1.100, 1.500, 0.000)
+use_collision = true
+size = Vector3(0.200, 3.000, 2.800)
+material = SubResource("Mat_dark")
+metadata/out = Vector3(1.000, 0, 0.000)
+
+[node name="Dark_W" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-20.100, 5.500, 0.000)
+use_collision = true
+size = Vector3(0.200, 3.000, 2.800)
+material = SubResource("Mat_dark")
+metadata/out = Vector3(-1.000, 0, 0.000)
+
+[node name="from_lower" type="Marker3D" parent="Entries"]
+position = Vector3(-1.200, 0.000, 0.000)
+rotation = Vector3(0, 1.57080, 0)
+
+[node name="from_cave" type="Marker3D" parent="Entries"]
+position = Vector3(-17.600, 4.000, 0.000)
+rotation = Vector3(0, -1.57080, 0)
+
+[node name="bottom" type="Marker3D" parent="Spots"]
+position = Vector3(0.400, 0.000, 0.000)
+rotation = Vector3(0, -1.57080, 0)
+metadata/width = 2.4
+
+[node name="top" type="Marker3D" parent="Spots"]
+position = Vector3(-19.400, 4.000, 0.000)
+rotation = Vector3(0, 1.57080, 0)
+metadata/width = 2.4
+
+[node name="halfway" type="Marker3D" parent="Spots"]
+position = Vector3(-9.000, 2.000, 0.000)
+rotation = Vector3(0, 0.00000, 0)
+
+[node name="Door_down" type="Area3D" parent="Doors"]
+position = Vector3(0.600, 1.200, 0.000)
+rotation = Vector3(0, 0.00000, 0)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/compound_lower.tscn"
+to_entry = "from_shaft"
+label = "back down to the chamber"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_down"]
+shape = SubResource("Shape_door")
+
+[node name="Door_up" type="Area3D" parent="Doors"]
+position = Vector3(-19.600, 5.200, 0.000)
+rotation = Vector3(0, 0.00000, 0)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/mine_cave.tscn"
+to_entry = "from_secret"
+label = "up into the mine"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_up"]
+shape = SubResource("Shape_door")

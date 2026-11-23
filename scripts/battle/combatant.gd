@@ -261,6 +261,9 @@ var _token_label: Label3D = null
 var _reach_ring: MeshInstance3D = null
 ## Party only: hides the reach ring (while a strike's rings close in).
 var hide_reach := false
+## HP never drops below this (0: no floor). The Prologue's last fight:
+## Wyr's first part ends at a tenth of their HP.
+var hp_floor := 0
 var _reach_material: StandardMaterial3D = null
 var _body_rest_position := Vector3.ZERO
 ## Party: the figure's animator (FigureAnim), or null.
@@ -391,6 +394,8 @@ func take_damage(amount: int, recoverable_hit: bool) -> int:
 	var lost := mini(amount, hp)
 	if cannot_fall or unkillable:
 		lost = mini(lost, hp - 1)
+	if hp_floor > 0:
+		lost = mini(lost, maxi(hp - hp_floor, 0))
 	hp -= lost
 	if team == Team.ENEMY and loaded_def != null:
 		cast_damage_taken += lost

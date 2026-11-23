@@ -82,6 +82,9 @@ const CUTAWAY_FACING := 0.3
 
 
 ## Hides the walls on the camera's side (see "Walls" above).
+const CUT_GIVE := 0.14
+
+
 func cut_away(camera_position: Vector3) -> void:
 	for node in get_tree().get_nodes_in_group("wall"):
 		if not is_ancestor_of(node):
@@ -95,7 +98,15 @@ func cut_away(camera_position: Vector3) -> void:
 		to_camera.y = 0.0
 		if out.length() < 0.01 or to_camera.length() < 0.01:
 			continue
-		wall.visible = out.normalized().dot(to_camera.normalized()) < cutaway_facing
+		# With some give either side of the line (Thiago, 23 Nov: walls popped
+		# in and out too often as the camera swung near the edge): a wall
+		# that's hidden waits until it's clearly back in front to show, and
+		# the other way round.
+		var facing := out.normalized().dot(to_camera.normalized())
+		if wall.visible:
+			wall.visible = facing < cutaway_facing + CUT_GIVE
+		else:
+			wall.visible = facing < cutaway_facing - CUT_GIVE
 
 
 ## The entry marker with this name (or the first one, or null).

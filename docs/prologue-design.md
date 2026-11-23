@@ -368,6 +368,15 @@ characters say so).**
     realise on their own), one small hit ("Alright, alright, we give
     up!"), too much (a big hit, or one just before they'd have given up:
     an indignant line).
+  - **How it goes** (Thiago, 23 Nov): a short scene as the party comes
+    in (Gritt panics, "it's back!", Vessa draws), then the fight, with no
+    escaping. Albert and Merlowe hold back (Merlowe: they're scared, not
+    dangerous), so hitting or waiting is Wyr's choice. **No Victory
+    screen**: it goes straight back to the scene. Afterwards they tell
+    the party about the Mysterious Door: they found it but couldn't open
+    it, and that's when "something" came at them. They stay **vague**
+    about it (dark, fast, only a glimpse; it left Tamsin like this), so
+    what it was can be decided later.
 - Past the Mysterious Door: the second part of the dungeon (not designed
   yet).
 
@@ -377,7 +386,123 @@ your own turn**. Once Wyr puts Aurora on their shield, Wyr's eyes glow
 blue: from then on the enemy areas show on the ground and the full
 Command Bar (as in the Boss Rush) is shown.
 
-## The dungeon, room by room (first draft, Thiago 18 Nov; the mine part is replaced by the drawn floors above)
+## The Abandoned Subterranean Compound (Thiago, 23 Nov)
+
+Its official name, the one the player sees (room names, menus). The
+characters still call it **the Ancient Ruins**: the player sometimes
+knows more than they do. It has been under the Coal Mines all along. It's
+still mostly intact, but time shows: a lot of it has rusted, and the
+automatons inside have gone defective. Layout suggested by Claude (room
+names are working names), accepted as the plan.
+
+**Through the Mysterious Door.** Wyr, Albert and Merlowe look it over and
+it suddenly opens for them. A faded speaker says "Access granted", so old
+and broken it can barely be understood: a hint that someone (or
+something) is letting them in on purpose.
+
+**The treasure hunters' choice** (Thiago, 23 Nov): right after the door
+opens, Merlowe asks Wyr what to do with them: "Send them to the camp"
+(Gritt fears being arrested; Albert says to tell the guards Albert sent
+them: witnesses, not thieves; the camp's medic sees to Tamsin) or "Let
+them go" (Albert's surprised, they were sent down here for people like
+them; Merlowe: they've been through enough; they know a way out, the old
+air shaft). Either way they leave then, carrying Tamsin, and the room is
+empty afterwards. Later only a few lines differ (sent to camp: they're
+there at the end, Tamsin maybe awake; let go: a mention that they slipped
+away). Flags `hunters_to_camp` / `hunters_let_go`, `hunters_left`.
+
+1. **Stairs down.** Rough rock turns to concrete, then rusted metal
+   plates. The party remarks this has been under the mine all this time.
+   A dead light flickers on as they pass.
+2. **Intake hall** (about 16 x 12 m). Round automatons roll a steady
+   circuit on a floor track round a central pillar. One leaves the loop
+   and heads for the party; Wyr instinctively throws a marble at it,
+   pushing and stunning it for a moment (tools affect enemies on the
+   field; puzzles use this later). It spots the group, beeps, a wall
+   panel on the side slides open and a **Defective Sentry** attacks (a
+   set fight): it goes down fast, doesn't do much damage, and has no
+   defensive abilities.
+   - **Round automatons only call sentries** (Thiago): they never fight
+     themselves. Being seen by one brings a sentry out of a wall alcove.
+   - Built (23 Nov): two round automatons on the track; each alcove holds
+     one sentry, so once it's beaten a later alarm has nothing left to
+     answer. A marble knocks a field enemy back and stuns it for 2.5 s
+     (its sight goes out); a sword swing knocks a round automaton back.
+3. **Junction** (about 8 x 8 m): one way open (west, to the puzzle), one
+   shut (east): a rusted shutter with a status light (three small lamps,
+   one per plate, red to green), wires running from it to the open room.
+   A worn floor-plan sign, a dead wall panel to examine; a short exchange
+   nudging toward the open room. No enemies.
+4. **Sorting floor** (the puzzle). The party stands on a raised walkway
+   behind a railing, over straight floor tracks. Each round automaton
+   rolls back and forth along one; off each track a short spur ends in a
+   plate. A marble hitting it as it passes its spur knocks it down the
+   spur onto the plate, where it stays. Three, building up: a slow one
+   below the walkway; a faster one (timing); one reached only by banking
+   off a wall (the aim line makes it fair). These are set to "sorting"
+   and don't raise the alarm. Solved: the junction's shutter opens.
+   Built (23 Nov): the walkway is level with the floor, behind a railing
+   marbles roll under; the spurs leave the tracks northward; the third
+   track is behind a low wall, reached by banking off the east wall.
+5. **Storage hall** (the sentries): long, shelving and crates, wide gaps.
+   One Defective Sentry stands and slowly turns, two walk short loops;
+   their sight cones show on the ground, and it's easy to sneak round
+   them, or fight them. A marble stuns one for a few seconds and its cone
+   goes out meanwhile (blocking its vision); a marble landing near one
+   makes it turn toward the sound.
+   Built (23 Nov): two shelf rows make three aisles; the guard stands
+   before the way west, the walkers pace the side aisles; a clack within
+   4.5 m turns an unaware enemy toward it for 3 s.
+6. **Terminal room**: small and quiet, the save point a terminal on the
+   wall. A cracked window onto the dark assembly hall; distant thuds in
+   the walls.
+7. **Assembly hall**: big, empty, tall, gantries overhead. Something
+   stirs in the walls (dust falling here and there, thuds moving along
+   the walls). **All a cutscene from here** (Thiago): a big machine (the
+   **Haywire Automaton**) breaks through the wall and chases the party.
+   It goes after Albert and Merlowe; Wyr draws its attention and tells
+   them to run back to the camp. They hesitate; Wyr insists they'll be
+   fine and that their safety comes first. They go back the way they
+   came; Wyr runs the other way.
+   Built (23 Nov): the Haywire Automaton is a hunched giant (about 4.7 m:
+   rusted plates, faded warning stripes, one cracked amber lens, a claw
+   and a hammer fist, exhaust stacks); Wyr speaks a few short lines here
+   (Wyr rarely talks, so it stands out); Wyr draws it off with a marble.
+8. **Service corridor** (still the cutscene): Wyr runs, the machine
+   smashing through behind; Wyr is cornered at a dead end and the floor
+   gives way. Both fall.
+   Built: the camera runs alongside Wyr (a side view); pipes come down as
+   the machine passes.
+9. **Lower chamber: the boss.** The fall breaks Wyr's helmet and arm;
+   the automaton is still active. Wyr, visibly nervous, tells it to come
+   at them, and the fight starts.
+   - **First part:** Wyr's mind is shaken by the fall: the HUD looks a
+     bit glitched and the **Command Bar is invisible**. **Wyr can't
+     attack at all**; the automaton nearly beats them to death.
+   - **Mid-fight cutscene:** the automaton throws Wyr near a wall; trying
+     to get up, Wyr activates something, and **Aurora** speaks to them
+     directly, in their mind, in another space. She asks if they can
+     still fight. Wyr takes her for a Goddess; she goes along with it,
+     heals Wyr's arm and restores the whole HUD.
+   - **Second part:** back to the fight, with **Aurora on Wyr's arm**
+     (from here: Wyr's eyes glow blue, enemy areas on the ground, the
+     full Command Bar).
+   - **Aurora replaces Wyr's shield** (Thiago, 23 Nov): an old segmented
+     bracer on the forearm, Aurora's round blue core on top (muted steel,
+     a soft blue core). When Wyr Defends or Parries the plates fan out
+     into a shield, folding back afterwards.
+   - **Answers** (Thiago, 23 Nov): in the first part Wyr can only move,
+     very slowly, and loses HP every second; the turn comes at low HP
+     (a tenth); Aurora's space is a dark void with soft light; the second
+     part is a short, fair fight.
+   Built: see the CHANGELOG (stage 7). Losing in the second part (Thiago,
+   23 Nov): black screen, "..." / "No." / "This is a mistake." / "Try
+   again.", and the fight restarts from the end of the cutscene.
+   Before the fight Wyr takes the cracked helmet off (a slow close-up; off
+   for the rest of the Prologue). In the first part Wyr limps and
+   struggles to get up after being knocked down.
+
+## The dungeon, room by room (first draft, Thiago 18 Nov; the mine part is replaced by the drawn floors above, the Ruins part by the Compound above)
 
 Coal mine:
 
@@ -547,6 +672,25 @@ Ancient Ruins:
   battle theme plays until it's picked).
 - Experience: what it does (levels?), and the real numbers per enemy and
   drop chances (placeholders in `field_rewards.gd`).
-- The Haywire Automaton's mechanics and mid-fight cutscene.
+- The Haywire Automaton's mechanics (the fight's shape and the mid-fight
+  cutscene are decided: see the Compound).
 - The Defective Sentry's and Heavy Sentry's mechanics.
 - The field menu's look (Thiago will send a reference).
+
+## Losing to bosses (a theme; Thiago, 23 Nov)
+
+Losing doesn't always mean an instant Game Over. Sometimes you're allowed
+to go on, with different results. Sometimes you're put in a new, often
+hopeless scenario, with a slight chance of escaping it, or of dying
+completely, and then the game ends. Built so far: `FieldFight.defeat`
+("retry": black, lines, the same fight again; the Haywire Automaton with
+Aurora). Each boss's loss gets its own design question before it's built.
+
+## The ending (Thiago, 23 Nov)
+
+After the boss, Aurora points out an old service door; a short walk up a
+service way (no enemies) to a slab in Floor 1's cave wall, by the pushable
+cart. Albert and Merlowe are there with two soldiers (lanterns); Wyr tells
+them about Aurora (they don't quite believe it). Then the camp at night:
+the Captain's word with Wyr, the treasure hunters there if Wyr sent them;
+"End of the Prologue" and back to the title. Built: see the CHANGELOG.

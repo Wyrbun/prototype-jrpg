@@ -32,6 +32,8 @@ const SUBTLE_AMOUNT := 0.35
 var fighter: Combatant
 var subtle := false
 var idle := true
+## Never turns the head (someone lying down, out cold: Tamsin).
+var still_head := false
 var expression := "neutral"
 var head: Node3D
 var eyes: Array[MeshInstance3D] = []
@@ -93,7 +95,7 @@ func show_expression(name_: String) -> void:
 
 ## Turns the head towards a point in the world (as far as a neck turns).
 func look_at_point(p: Vector3) -> void:
-	if not is_instance_valid(fighter) or not fighter.is_inside_tree():
+	if not is_instance_valid(fighter) or not fighter.is_inside_tree() or still_head:
 		return
 	var local := fighter.global_transform.affine_inverse() * p
 	var eye_h := 1.5 * fighter.scale.y

@@ -1,0 +1,212 @@
+extends SceneTree
+# The Compound, stage 7: the Haywire Automaton. Wyr comes to in the lower
+# chamber (helmet cracked, plume gone, the shield in pieces on the floor),
+# the machine climbs out of the heap, Wyr dares it. First part: no Command
+# Bar, a glitching HUD, no turns, no guarding, very slow, HP draining, the
+# machine only Crushes; HP can't go under a tenth. Then: thrown near the
+# wall, Aurora's space (a choice), everything back, Aurora on Wyr's arm (a
+# bracer, blue eyes), the machine's own four moves. Win: back in the
+# chamber, the machine down, Aurora speaks. A loss with Aurora: black, four
+# lines, the second part again.
+var t := 0.0
+var step := 0
+var fails := 0
+var f: FieldScene
+var b: BattleArena
+var dir: FieldFightDirector
+var lines_seen: Array = []
+var vision_lines: Array = []
+var saw_vision := false
+var lowest := 9999
+var floor_hp := 0
+var _seen := {}
+var lost: Array = []
+const R := "res://scenes/field/rooms/"
+func check(c, l):
+	print(("OK   " if c else "FAIL ") + l)
+	if not c: fails += 1
+func _initialize():
+	FieldScene.fights_on = false
+	FieldState.new_game(FieldScene.PROLOGUE_PARTY, FieldScene.OUTSKIRTS, FieldScene.OUTSKIRTS_ENTRY)
+	FieldState.keep_party(1)
+	for n in ["marble_bag", "compound_broke_in", "compound_fell"]:
+		FieldState.set_flag(n)
+	FieldScene.start_room = R + "compound_lower.tscn"
+	FieldScene.start_entry = "from_fall"
+	FieldScene.start_party = FieldScene.PROLOGUE_PARTY
+	change_scene_to_file(FieldScene.SCENE)
+func find(type) -> Node:
+	for c in root.get_children():
+		if is_instance_of(c, type): return c
+	return null
+func next():
+	step += 1
+	t = 0.0
+func said(part: String) -> bool:
+	return lines_seen.any(func(l): return String(l[1]).contains(part))
+func hidden_box(fig: Node, size: Vector3) -> bool:
+	for mi in fig.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh is BoxMesh and mi.mesh.size.is_equal_approx(size) and mi.is_visible_in_tree():
+			return false
+	return true
+func _process(d) -> bool:
+	t += d
+	if f and is_instance_valid(f) and f.talk_ui.waiting:
+		lines_seen.append([f.talk_ui.speaker, f.talk_ui.text])
+		f.talk_ui.advance()
+	if dir and is_instance_valid(dir) and dir.vision and is_instance_valid(dir.vision):
+		saw_vision = true
+		var ui: CutsceneUI = dir.vision.ui
+		if not ui.options.is_empty():
+			ui.pick(1)
+		elif ui.waiting:
+			vision_lines.append([ui.speaker, ui.text])
+			ui.advance()
+	if t > 90.0:
+		check(false, "step %d timed out" % step)
+		print("FAILS: ", fails)
+		quit()
+		return true
+	match step:
+		0:
+			f = find(FieldScene)
+			if f == null or t < 0.5 or f.changing: return false
+			check(f.party.size() == 1, "Wyr, alone")
+			f.room.get_node("Decor").landing(f)
+			next()
+		1:
+			if t < 1.0: return false
+			var wyr := f.leader.figure
+			check(hidden_box(wyr, Vector3(0.07, 0.14, 0.18)) and hidden_box(wyr, Vector3(0.07, 0.62, 0.44)), "the fall: the plume and the shield gone")
+			check(FieldState.respawn_room.ends_with("compound_lower.tscn"), "the respawn point moves here")
+			next()
+		2:
+			b = find(BattleArena)
+			if b == null: return false
+			check(said("My arm") and said("shield's in pieces") and said("you too?") and said("Come at me"), "Wyr comes to, hurt; the machine climbs out; Wyr dares it")
+			check(FieldState.flag("helmet_off"), "the helmet comes off before the fight")
+			next()
+		3:
+			if t < 1.0: return false
+			dir = b.field_director
+			var wyr: Combatant = b.party[0]
+			var boss: Combatant = b.enemies[0]
+			check(boss.display_name == "Haywire Automaton" and boss.boss, "the fight: the Haywire Automaton (a boss)")
+			check(dir.haywire_part == 1 and not b.timeline_bar.visible, "first part: no Command Bar")
+			check(dir._glitch != null, "the HUD glitches")
+			check(dir.no_guard(), "no Parry or Defend (no shield)")
+			check(wyr.move_speed < 2.0, "Wyr moves very slowly (%.1f)" % wyr.move_speed)
+			check(boss.skills.size() == 1 and boss.skills[0].skill_name == "Crush", "the machine only Crushes")
+			check(not dir.fight.can_escape, "no escaping")
+			floor_hp = wyr.hp_floor
+			check(floor_hp == int(ceil(wyr.max_hp * 0.1)), "HP floor at a tenth (%d)" % floor_hp)
+			wyr.take_damage(wyr.max_hp * 5, false)
+			check(wyr.hp == floor_hp and not wyr.is_down, "a huge hit leaves Wyr at the floor, standing")
+			check(hidden_box(wyr, Vector3(0.07, 0.14, 0.18)) and WyrGear._helm(wyr).size() >= 2 and WyrGear._helm(wyr).all(func(mi): return not mi.visible), "in the fight: no helmet (dome, rim)")
+			check(wyr.find_child("WyrHairTop", true, false) != null, "Wyr's hair, bare-headed")
+			wyr.hp = floor_hp + 6
+			wyr.set_meta("knocked", 0.05)  # (knocked down: struggling up after)
+			next()
+		4:
+			var wyr: Combatant = b.party[0]
+			lowest = mini(lowest, wyr.hp)
+			if t < 0.05:
+				check(wyr.timeline_pos == 0.0, "no turns for Wyr")
+			if t > 0.4 and not _seen.has("struggle"):
+				_seen["struggle"] = true
+				check(dir._struggle > 0.0 and wyr.move_speed == 0.0 and wyr.anim.extra.has("LegR"), "knocked down: Wyr struggles up, unable to move")
+			if not saw_vision: return false
+			check(lowest >= floor_hp, "the drain stops at the floor")
+			# The limp (walking): the bad leg taking the weight slows and dips Wyr.
+			var w2: Combatant = b.party[0]
+			var keep := [dir._struggle, dir.haywire_part]
+			dir._struggle = 0.0
+			dir.haywire_part = 1
+			w2.anim._walk = 1.0
+			w2.anim._walk_phase = PI / 2.0
+			dir._tick_hurt(w2, 0.0)
+			var on_bad := [w2.move_speed, Vector3(w2.anim.extra.get("step", Vector3.ZERO)).y]
+			w2.anim._walk_phase = PI * 1.5
+			dir._tick_hurt(w2, 0.0)
+			check(on_bad[0] < w2.move_speed * 0.5 and on_bad[1] < -0.05 and w2.anim.extra.has("ArmL"), "the limp: slower and dipping on the bad leg, the arm hanging")
+			dir._struggle = keep[0]
+			check(dir.haywire_turning, "thrown near the wall: the turn")
+			next()
+		5:
+			if dir.haywire_turning: return false
+			check(vision_lines.any(func(l): return String(l[1]).contains("still fight")), "Aurora asks if Wyr can still fight")
+			check(vision_lines.any(func(l): return String(l[1]).contains("They're counting on me")), "Wyr's answer (the choice)")
+			check(vision_lines.any(func(l): return String(l[1]).contains("goddess")), "Wyr takes her for a goddess")
+			check(vision_lines.any(func(l): return String(l[0]) == "Aurora"), "she names herself")
+			var wyr: Combatant = b.party[0]
+			var boss: Combatant = b.enemies[0]
+			check(dir.haywire_part == 2 and FieldState.flag("aurora") and dir.fight.aurora, "second part: Aurora's with Wyr")
+			check(b.timeline_bar.visible and not b.timeline_bar.simple, "the full Command Bar")
+			check(boss.attack_range == null or boss.attack_range.visible, "the enemy's areas on the ground again")
+			check(wyr.hp == wyr.max_hp and wyr.hp_floor == 0 and wyr.move_speed > 3.0, "HP full, normal speed")
+			check(not dir.no_guard(), "guarding again")
+			check(wyr.find_child("AuroraBracer", true, false) != null, "the bracer on Wyr's arm")
+			check(hidden_box(wyr, Vector3(0.07, 0.62, 0.44)), "no shield")
+			var glow := false
+			for mi in wyr.find_children("*", "MeshInstance3D", true, false):
+				if mi.mesh is BoxMesh and mi.mesh.size.is_equal_approx(Vector3(0.05, 0.055, 0.02)) and mi.material_override == Figure.material(WyrGear.EYES_GLOW):
+					glow = true
+			check(glow, "Wyr's eyes glow blue")
+			check(boss.skills.size() == 4 and not boss.skills.any(func(k): return k.skill_name == "Crush"), "the machine's four moves")
+			check(dir._glitch == null and b.get_node("UI").offset == Vector2.ZERO, "the HUD's steady")
+			dir.guard_flash()
+			next()
+		6:
+			if t < 0.3: return false
+			var wyr: Combatant = b.party[0]
+			check(wyr.find_child("AuroraBracer", true, false).get_child(0).scale.y > 2.0, "the plates fan out on Defend")
+			# Losing with Aurora.
+			wyr.take_damage(wyr.max_hp * 5, false)
+			b._check_party()
+			next()
+		7:
+			if is_instance_valid(dir):
+				lost = dir.lost_lines.duplicate()
+				if dir.lost_ui and is_instance_valid(dir.lost_ui) and dir.lost_ui.waiting:
+					dir.lost_ui.advance()
+				if t > 0.5 and not _seen.has("nopanel"):
+					_seen["nopanel"] = true
+					check(dir._panel == null, "a loss: no defeat panel")
+			var again := find(BattleArena) as BattleArena
+			if again == null or again == b or t < 1.0: return false
+			check(lost == ["...", "No.", "This is a mistake.", "Try again."], "the black screen and the voice's four lines")
+			b = again
+			next()
+		8:
+			if t < 1.0: return false
+			dir = b.field_director
+			var wyr: Combatant = b.party[0]
+			check(dir.haywire_part == 2 and b.timeline_bar.visible and wyr.hp == wyr.max_hp, "the fight starts again: the second part, HP full")
+			check(wyr.find_child("AuroraBracer", true, false) != null, "Aurora still on Wyr's arm")
+			for x in b.enemies:
+				x.take_damage(x.max_hp * 3, false)
+			b._check_party()
+			b._check_enemies()
+			next()
+		9:
+			if dir._panel == null and t < 15.0: return false
+			check(dir._panel != null and dir._panel.won, "Victory")
+			if dir._panel:
+				dir._panel.close()
+			next()
+		10:
+			f = find(FieldScene)
+			if f == null or f.changing or t < 1.0: return false
+			check(FieldState.flag("won_haywire"), "beaten")
+			var wyr := f.leader.figure
+			check(wyr.find_child("AuroraBracer", true, false) != null and hidden_box(wyr, Vector3(0.07, 0.14, 0.18)), "on the field: the bracer, no plume")
+			next()
+		11:
+			if not FieldState.flag("haywire_beaten") or f.in_scene:
+				if t < 20.0: return false
+			check(said("Is it... done") and said("Goddess") and said("way back up"), "Aurora speaks after (the way up)")
+			check(not f.in_scene, "the scene ends")
+			print("FAILS: ", fails)
+			quit()
+			return true
+	return false

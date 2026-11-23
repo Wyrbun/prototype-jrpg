@@ -4,6 +4,465 @@ How the battle system evolved, including ideas that were tried and changed.
 Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
+## Play-test fixes (Thiago, 23 Nov): the whole Prologue
+
+- **The transport:** the standing soldiers hold hand straps hanging from a
+  bar under the roof (their raised hands were holding nothing).
+- **The camp:** the two soldiers chatting by the plane turn back to each
+  other after saluting the Captain. **The mine's guards** stand in front of
+  the mouth from the start and stay put through the briefing (no stepping
+  out and back in); they step aside once it's over.
+- **The cart (Floor 1)** is stuck from both sides now: no extra way between
+  the cave and the passage ("Not even a wobble. We'll go round.").
+- **Walls cut away with some give:** a hidden wall waits until it's clearly
+  in front again before it shows (and the other way), so they pop in and
+  out much less as the camera swings (`FieldRoom.CUT_GIVE`).
+- **Save terminals:** the hum is louder, and the terminal chirps softly on
+  the beat of the music playing (the mines' track: 96 beats a minute;
+  `MineDecor.MUSIC_BEATS`, `Sfx.music_position()`). Anyone standing
+  between the camera and the screen fades out of the way while it's used,
+  and back after.
+- **The Marble Bag** isn't of use straight away: it's brought up in the
+  puzzle room ("And we've got a bag of them that never runs out. Go on,
+  Wyr."), and only then does Use Tool throw. **Aiming** (holding Use Tool)
+  keeps Wyr standing still; the stick / keys just turn them, steadily.
+- **The treasure hunters' fight:** no double models (the field's Gritt and
+  Vessa aren't built inside the fight); Albert and Merlowe really hold back
+  (they stay put, only stepping out of danger); their "You're not it" lines
+  are said **in the fight**, as dialogue, which then ends and goes back to
+  the field.
+- **Tamsin:** her head stays still (no glancing about, no turning to
+  whoever talks), and she's solid (nobody walks over her). When the door's
+  open, **Gritt and Vessa carry her out** between them, slowly, out the way
+  the party came in (no fading); follow them, and the party stops you:
+  "Wyr, wait. That door's open now." / "Whatever's down there could come up
+  this way and catch the whole camp asleep. We look inside first."
+- **The Mysterious Door:** everyone turns to watch it open and keeps
+  watching (`FieldScene.hold_gaze`); the whole door **slides aside** into
+  the wall, and you just walk through (no "Go in").
+- **The stairs down:** you can walk back up them (the top floor no longer
+  overlaps the ramp's end: a lip you couldn't climb); nobody's left
+  standing in the doorway at the top (the floor runs under it, and the
+  party arrives a step further in). The same lip fixed on the service way
+  up, and the gap in its walls partway up closed (you could fall out).
+- **Doors:** a stale overlap from where the leader was a frame before no
+  longer counts as walking into a door (arriving at the stairs' top could
+  send you straight back up).
+- **The intake hall:** its scene starts as you come in (you can't walk
+  off), everything holds still for it, the automaton that rolls at the
+  party rolls back onto its track before calling the alarm, and its lines
+  can't be skipped.
+- **The sorting floor's third plate:** the low wall in front of the far
+  track is shorter, so a straight shot past its end reaches the spur (the
+  bank shot still works).
+- **The Prologue has its own Arts book** (`ArtsBook.book`): Arts found in
+  the Boss Rush stay hidden in the Prologue and are found again there; a
+  new Prologue game starts its book empty; the Boss Rush's is kept.
+- **The boss:** in Aurora's space Wyr stands holding the broken arm with
+  the other (`Actor.hold_arm`); the second part's Command Bar is the Boss
+  Rush's again (its body had gone missing with the plain bar, for every
+  fight) and the enemy's areas show on the ground again; the beaten
+  machine lies slumped face down, still, its lens dark. **Things to look
+  at** in the lower chamber after the fight: the broken shield, the
+  helmet, the machine (lines by Claude). Wyr's bare head: a shorter,
+  flatter top.
+- **Debug: jump to a chapter** (New Game page, "Jump to a chapter
+  (testing)"): 20 points through the Prologue, each with the story so far,
+  the right party and the bag where it's had (`PrologueChapters`); the boss
+  ones start the landing or Aurora's part.
+- Tests: `_artsbooks.gd`, `_chapters.gd` (new); `_hunters`, `_compound`,
+  `_minefloor1`, `_minefloor2`, `_intake`, `_sorting`, `_newgame`,
+  `_haywire` updated.
+
+## Music for the Compound's story scenes (slots ready)
+
+- Thiago, 23 Nov: the Compound's last stretch gets its own music, carried
+  across rooms (`FieldScene.music_hold`) instead of each room's:
+  - **"panic"**: from the moment the Haywire Automaton breaks into the
+    assembly hall, through the chase; it **cuts out at the fall**, and the
+    lower chamber stays silent until the fight.
+  - **"aurora"**: Aurora's space, mid-fight (ethereal, mysterious).
+  - **"relief"**: after the boss (calm), on up the service way.
+  - **"reunion"**: when Albert and Merlowe find Wyr in the cave (happy).
+  - **The camp at night: no music**, just the fire and the wind
+    (`Ambience.campfire_loop()`, made in code: a soft roar, crackles and
+    pops, a wind that rises and falls).
+- The tracks (Thiago's picks, all CC0, in `audio/music`, credited in
+  `audio/CREDITS.md`): `panic.ogg` (Wolfgang_, Chase!); `aurora.ogg` (cynicmusic, Sirens in
+  Darkness: the silence at both ends trimmed); `relief.ogg` (cynicmusic,
+  Another August); `reunion.ogg` (Centurion_of_war, Morning Sky). Converted to .ogg, the quiet ones raised
+  a little to sit near the other tracks' loudness.
+- Tests: `_assembly.gd` (panic from the break-in, silence at the fall),
+  `_ending.gd` (relief, reunion, the camp's fire and wind, no music).
+
+## The Prologue's ending: the way out, the reunion, the camp at night
+
+- **The way up** (Thiago, 23 Nov): after the Haywire Automaton, Aurora
+  points out **an old service door** in the lower chamber's west wall
+  ("There. In the west wall: an old service door. Let me wake it."); its
+  lamp turns blue and the plate grinds up into the wall ("...You can open
+  doors, too?" / "Old ones. It climbs a long way. Come."). Flag
+  `secret_path_open`. Before that the door's sealed (solid).
+- **The service way** (`compound_shaft.tscn`, from `make_compound.py`): a
+  short walk, no enemies: a narrow way climbing west, metal turning to the
+  mine's rock, a few dim lamps, pipes. Aurora and Wyr on the way up, once
+  ("Up, then. Take it slowly." / "...The walls turn to rock up there. And
+  I can smell coal." / "Then your mine is just above us.").
+- **Out into the mine** (Floor 1's cave, a little north of the cart): a
+  slab in the west wall grinds aside and Wyr steps out ("...The mine. I'm
+  back in the mine." / Aurora: "Just as I thought. Those old service ways
+  go everywhere."). From then on the opening stays, the slab leaning
+  beside it, and the way goes back down.
+- **The reunion:** Albert, Merlowe and two soldiers with lanterns come in
+  from the tunnel. "Wyr! You're alive!" / "We brought help, like we
+  said... wait, where did you come from? That wall was solid rock!"; Wyr
+  tells them about the fall, the fight and **Aurora** (Thiago: Wyr tells
+  them): "Her. She's called Aurora. She spoke to me... inside my head.
+  She healed my arm." / "...Right. Inside your head." / "That bracer's
+  glowing, though..." / Aurora: "They don't believe you. That's all
+  right. Neither would I."; "Then the camp."
+- **The camp at night** (Outskirts; flag `prologue_night`): a dark sky,
+  the fire, Albert and Merlowe sitting by it. **The treasure hunters**
+  are there if Wyr sent them (under a guard's eye; Tamsin awake and
+  bandaged: "You're the one who sent us here? ...Thank you."). **The
+  Captain** comes out of the plane: "Those two told me what you did down
+  there..." / "They also told me about a voice in your head." / "...It's
+  the truth, sir." / "I didn't say it wasn't. Whatever's under that mine
+  isn't finished with us..." / "Rest. Tomorrow you'll tell me everything
+  again, from the start. Slowly." Aurora, last: "Rest, Wyr. I'll be here."
+- **"End of the Prologue"** ("Thank you for playing."), then the title
+  screen (flag `prologue_over`). Lines by Claude (Thiago to review).
+- Fixed: the camp's walkers (patrols) no longer error when the camp is
+  left mid-walk (to the title screen, say). `MineDecor._sound` shared by
+  the mine's and the Compound's decor. New voice: `tamsin`.
+- Tests: `_ending.gd` (the sealed door; Aurora opens it; the way up and
+  its lines; the slab's opening in the cave; the reunion and Aurora told;
+  the camp at night; the hunters; the Captain; the end; the title).
+  Pictures: `_shotending.gd`.
+
+## The Compound, stage 7: the Haywire Automaton
+
+- **The landing** (the lower chamber, `compound_lower.tscn`; lines by
+  Claude): a heap of the corridor's floor in the middle, light from the
+  hole far above, **Wyr's shield in pieces** on the floor. Wyr comes to,
+  kneeling ("...Ow." / "My arm... I can't lift it." / "And the shield's in
+  pieces. Great."); the machine climbs out of the heap and roars; Wyr,
+  nervous: "No, no, no... you too?" / "...Okay. Okay." / "C-come on, then!
+  Come at me!". The fight starts (a set fight, no escaping). **The respawn
+  point moves here.**
+- **The helmet comes off** (Thiago, 23 Nov), after "...Okay. Okay.": a
+  slow close-up on Wyr's face; the sword goes away, the good right hand
+  (the left arm's broken) comes up and lifts the cracked helmet off, the
+  ears flopping free; a breath; it's let drop to Wyr's right and hits the
+  floor with a clank, rolling onto its side; the sword out again, the
+  camera pulls back to the machine, and "C-come on, then! Come at me!".
+  **Off for the rest of the Prologue** (flag `helmet_off`: the field, the
+  fights, Aurora's space); the helmet stays lying in the chamber.
+  **Wyr's hair** shows (following the reference sheet: the same
+  grey-brown as the fringe, side locks and ponytail): a flat, blocky
+  crown (not a round dome), a few loose locks over the forehead, one sticking up, mussed from
+  the fall.
+- **Wyr's gear** (`WyrGear`): after the fall the helmet's **plume is gone**
+  and the dome is cracked, the **shield is gone** (in the field and in
+  fights); with Aurora, an **old segmented bracer** on the left forearm,
+  her **round blue core** on top, and **Wyr's eyes glow blue**. When Wyr
+  Defends or Parries the **plates fan out** into a shield, folding back.
+- **First part** (Thiago, 23 Nov): Wyr's mind is shaken. **No Command Bar**,
+  the HUD **glitches** (it jolts and blinks, faint rolling scan lines),
+  **no turns** (Wyr can't attack), **no Parry or Defend** (no shield),
+  Wyr **moves very slowly** (0.3x) and **loses HP every second** (1.5% of
+  max); the machine only uses **Crush** and its areas stay hidden (before
+  Aurora). No music. HP can't go below **a tenth** (`Combatant.hp_floor`).
+  **Wyr is hurt:** a **limp** (each time the bad right leg takes the
+  weight Wyr dips and slows, the leg dragged stiff, the broken left arm
+  hanging), and after a knockdown Wyr **struggles back up** (about 2.4 s:
+  on one knee, swaying, a push up that sags, then up; no moving meanwhile).
+- **The turn:** at a tenth, the machine **throws Wyr against a side wall**;
+  Wyr's hand lands on an old panel, which lights up blue; a white flash.
+- **Aurora's space** (`AuroraVision`): a dark void, a faint blue grid far
+  below, Wyr kneeling, Aurora as a calm shape of soft pale-blue light (no
+  face). "...Can you hear me?" / "Who's there? Where... is this?" /
+  "Somewhere quiet. Only for a moment. You are badly hurt... your arm is
+  broken." / "Tell me. Can you still fight?" (a choice: **"I can."** or
+  **"I have to."**, "...They're counting on me.") / "Are you... a
+  goddess?" / "...If that is what you need me to be." / "Then lean on me.
+  Take my light." (the light flares) / "My name is Aurora. Now, stand up."
+- **Second part:** everything back (the full Command Bar, the areas on the
+  ground, turns, guarding), Wyr's HP full and normal speed; the flag
+  `aurora` is set (every later fight has the full bar). The boss music
+  starts. A short, fair fight: **640 HP**, four readable moves: **Claw
+  Sweep** (a wide cone in front), **Hammer Slam** (a circle on where you
+  stand), **Steam Burst** (a ring all round it), **Steam Jet** (a long line).
+- **Win:** back in the chamber, the machine slumped; "Is it... done?" /
+  "It is. Whatever was driving it has gone quiet." / "Thank you, Goddess.
+  I wouldn't have stood up without you." / "You stood up on your own. I
+  only lent you a little light." / "Now, let's find you a way back up to
+  your friends." (the ending comes next).
+- **Losing isn't always the end** (Thiago, 23 Nov: a theme for bosses):
+  set fights take `defeat` (`FieldFight.defeat`): "" the usual, "retry"
+  (black, `defeat_lines` in `defeat_voice`, the same fight again). More
+  kinds later (going on with a different result; a new, near-hopeless
+  scenario that can still end in a real Game Over).
+- **Losing with Aurora** (Thiago, 23 Nov): no defeat panel. The screen
+  goes black and a voice (Aurora's, no name shown) says "..." / "No." /
+  "This is a mistake." / "Try again.", and the fight starts over from the
+  end of the cutscene: the second part, Aurora on Wyr's arm, HP full, the
+  pouch as it was before the fight. (The first part can't be lost.)
+- `Actor.kneel` (one knee down); `start_set_fight` takes `boss` (the boss
+  music); the field puts Wyr's gear on by the story's flags.
+- Tests: `_haywire.gd` (the landing; the broken gear; the helmet off;
+  the limp and struggling up; the respawn point;
+  every first-part rule; the HP floor; the throw and the vision's lines and
+  choice; every second-part rule; the bracer, the eyes, the plates fanning;
+  a loss: the black screen, the four lines, the second part again; the win
+  and the lines after). Pictures:
+  `_shothaywire.gd` (with `PART2=1` for the second part).
+
+## The Compound, stage 6: the assembly hall, the chase, the fall
+
+- **The assembly hall** (`compound_assembly.tscn`): big and tall (6 m
+  walls), plated, gantries across the top with a hanging hook, the
+  half-built frame of something in one corner, crates. **Something stirs
+  in the walls** while you cross it: thuds and dust, closer each time.
+- **The cutscene** (Thiago, 23 Nov; lines by Claude): a few steps in, the
+  **Haywire Automaton** breaks through the north wall (rubble flying), roars
+  and goes for Albert and Merlowe. Wyr pings a marble off its plates and it
+  turns. **Wyr speaks** ("Over here!" / "Albert, Merlowe, go! Back to the
+  camp!"); they hesitate ("And leave you with that thing? No!" / "We can
+  fight it together, Wyr!"); Wyr insists ("I'll be fine. Getting you two
+  out safe comes first. Go!"); "...You'd better come back to us, Wyr." /
+  "We'll bring help. Hold on!". They run east and **leave the party**; Wyr
+  runs west, the machine after Wyr.
+- **The chase** (`compound_corridor.tscn`, still the cutscene): a long
+  service corridor, the camera **alongside** Wyr; the machine comes after,
+  the pipes on the wall coming down as it passes. The dead end: cornered,
+  it raises its claw; the cracked floor gives way and both fall. Wyr lands
+  in **the lower chamber** (`compound_lower.tscn`, bare until stage 7: the
+  boss, Wyr's broken helmet and arm, Aurora).
+- **The Haywire Automaton's look** (`haywire_automaton.tscn`; its fight is
+  stage 7): a huge hunched two-legged construct (about 4.7 m), rusted
+  plates over a heavy frame, faded warning stripes, one big cracked amber
+  lens, a crushing claw for a left hand, a hammer fist for a right,
+  exhaust stacks on its back.
+- Constructs' figures now apply their scale (the Defective Sentry's 0.9
+  had been ignored: its feet sat a little below the floor). No Boss Rush
+  figure changes.
+- `FieldWalker.run_to` (scripted runs in scenes), `FieldScene.part_ways` /
+  `FieldState.keep_party` (members leaving the party).
+- Tests: `_assembly.gd` (the stirring; the break-in; Wyr's lines and theirs;
+  Albert and Merlowe leave the party; the side camera, the machine behind,
+  the pipes; the fall; Wyr alone in the lower chamber). Pictures:
+  `_shotassembly.gd`.
+
+## The Compound, stage 5: the terminal room
+
+- **The terminal room** (`compound_terminal.tscn`), past the storage
+  hall: a quiet little room with the second **save terminal**, set into
+  a metal panel on the north wall (green screen, blinking cursor, a hum
+  you can follow, a keypad on a shelf). Same as the mine's: the camera
+  turns to its screen, it types STORE SESSION, HP is restored (not the
+  pouch), and a lost fight comes back here. The party's own lines ("Another
+  one of those humming machines." / "Down here it doesn't look out of place
+  at all." / "Rested again. I won't pretend I understand it.").
+- A **cracked window** in the west wall onto the dark assembly hall (a
+  gantry's outline beyond; Look: "Cranes, up in the rafters? Whatever they
+  built here, they built it big.").
+- Every 8 to 14 s a heavy **thud** somewhere in the walls (a low boom,
+  dust drifting down); the first time, the party hears it ("Did you hear
+  that? Inside the walls." / "Something big. And it's moving.").
+- **The assembly hall's shell** (`compound_assembly.tscn`), west: bare
+  until stage 6. The Compound keeps the mines' music for now (Thiago).
+- `MineDecor`: the terminal's first and after lines and its return entry
+  can be set per room (`_terminal_first_words`, `_terminal_after_words`,
+  `terminal_entry`).
+- Tests: `_terminalroom.gd`. Pictures: `_shotterminalroom.gd`.
+
+## The Compound, stage 4: the storage hall
+
+- **The storage hall** (`compound_storage.tscn`), past the junction's
+  shutter: two long rows of shelving (boxes and old canisters on them)
+  make three aisles, with a gap in each row's middle to cross between
+  them; crates about. **Three Defective Sentries** as field enemies: a
+  **guard** before the way west, slowly looking down the middle aisle,
+  then north, then south; and two **walkers** pacing short stretches of
+  the side aisles. Their **sight cones** show on the floor (this room
+  shows them off), the shelves block their view, and it's easy to slip
+  round them or fight them (being seen starts an ordinary fight).
+- **Marbles and sentries:** a marble stuns one (2.5 s, its cone goes out,
+  it can't see you: slip past); a marble **clacking** off a wall or a crate
+  within 4.5 m of an unaware enemy makes it **turn to look there** for 3 s
+  (`FieldEnemy.hear`). Round automatons hear it too (the blind sorting ones
+  don't).
+- The party's lines coming in ("These ones are awake... watch where
+  they're looking." / "...a marble should blind it for a moment.").
+- **The terminal room's shell** (`compound_terminal.tscn`): the way west,
+  bare until stage 5.
+- Tests: `_storage.gd` (the sentries and their sight; the lines; shelves
+  blocking sight; a marble's stun; a clack turning the guard; caught: a
+  fight; on to the terminal room). Picture: `_shotstorage.gd`.
+
+## The Compound, stage 3: the junction and the sorting floor
+
+- **The junction** (`compound_junction.tscn`), west of the intake hall
+  (whose west doorway now leads there): an open way north to the sorting
+  floor, and a rusted **shutter** west with **three lamps** over it, one
+  per plate (red, green when its plate's down), wires running from it
+  round to the open way. A worn floor plan on the wall ("...INTAKE...
+  ...SORTING... ...STORAGE... ...ASSEMBLY..."; Albert: "Assembly... of
+  what, I wonder."). The party notices the lamps and wires.
+- **The sorting floor** (`compound_sorting.tscn`, the puzzle): you stand
+  on a walkway behind a railing (people stop at it; marbles roll under).
+  Three tracks cross the room; on each a round automaton rolls back and
+  forth (slow, fast, medium), **blind** to the party (set to their work:
+  no sight, no alarm). A short spur leaves each track to a plate. A marble
+  that knocks an automaton **as it passes its spur** sends it rolling down
+  onto the plate, where it stays (a chime); knocked anywhere else it's
+  only stunned. The third track is behind a low wall: **bank a marble off
+  the east wall** to reach its spur. All three: the shutter opens ("That's
+  all three." / "Something opened, back in the junction.").
+- **The storage hall's shell** (`compound_storage.tscn`): past the
+  shutter, bare until stage 4.
+- The aim line now looks further (24 m) and stops where the marble would
+  hit someone. `FieldEnemy.blind`.
+- Tests: `_sorting.gd` (the junction; the sorting floor's automatons, the
+  railing; a knock off the spur only stuns; each track onto its plate; the
+  bank, aimed and real; solved; the shutter open, green lamps; on to the
+  storage hall). Pictures: `_shotsorting.gd`.
+
+## The Compound, stage 2: the intake hall
+
+- **The intake hall** (`compound_intake.tscn`): a sunk track loops round a
+  central pillar (an old, dead console on top); riveted wall plates with
+  rust running down; an alcove in the north wall behind a panel; the way
+  west shut by a rusted shutter for now (the junction is stage 3).
+- **Round automatons** (`RoundAutomaton`, a new field enemy): a rolling
+  sphere of grey plates with one red eye, plates missing round it and
+  wires showing; they roll their circuit **at their own pace** (not the
+  party's), with a short sight cone, and they **never fight**: seeing (or
+  bumping into) the party, they beep and **sound the alarm** instead.
+- **Tools on enemies:** a marble that runs into a field enemy **knocks it
+  back** (about a metre) and **stuns** it for 2.5 s: it stops, sees
+  nothing, its sight cone goes out (a round automaton's eye flickers),
+  then it carries on unaware. A sword swing at a round automaton knocks
+  it back too (no fight). `FieldEnemy.marble_hit`, `alarm_only`,
+  `own_pace`; the "marble_hittable" group.
+- **The first time in** (a scene; lines by Claude): Merlowe and Albert see
+  the automatons still on duty; one rolls at the party; Wyr throws a
+  marble without thinking and knocks it back ("Those marbles are good for
+  more than plates, then."); it comes round, beeps, the alcove's panel
+  sinks into the floor and a **Defective Sentry** steps out: a set fight,
+  no escaping (before Aurora: the plain bar, no areas).
+- **The Defective Sentry** (`defective_sentry.tscn`, its own look): a
+  boxy guard construct of grey-blue plates streaked with rust, a small
+  head with one red visor slit and a bent antenna, a blunt club for a
+  right arm. It goes down fast (110 HP), hits softly (one slow Swipe, 9),
+  and has no Defend or Parry.
+- After the fight: the alcove stands open and empty, the party says a few
+  words ("Then we'd better stay out of their sight."); a later alarm has
+  nothing left to answer it (Albert says so, once). Set fights won set
+  `won_<kind>` (`won_intake_sentry`).
+- Tests: `_intake.gd` (the circuit; the scene, the marble, the stun, the
+  alarm, the sentry; the fight's rules; Victory; afterwards; a marble on a
+  round automaton later; a later alarm). Pictures: `_shotintake.gd`.
+
+## Wyr decides what happens to the treasure hunters
+
+- Right after the Mysterious Door opens, Merlowe asks Wyr what to do with
+  Gritt, Vessa and Tamsin (Thiago, 23 Nov): **"Send them to the camp"**
+  (Gritt fears they'll be locked up; Albert: tell the guards Albert sent
+  you, you're witnesses, not thieves; Vessa agrees, for Tamsin) or **"Let
+  them go"** (Albert's surprised, they were sent for people like them;
+  Merlowe: they've been through enough; they know a way out by the old air
+  shaft). Gritt thanks them either way, and they leave carrying Tamsin
+  (a dithered fade); the room is empty afterwards. Flags
+  `hunters_to_camp` / `hunters_let_go`, `hunters_left`. Only a few lines
+  will differ later.
+- The choice box sizes itself to the longest answer (it was a fixed 300 px
+  and "Send them to the camp" touched its edge).
+- Tests: `_compound.gd` (both answers, their lines, the hunters gone).
+  Picture: `_shothunterchoice.gd`.
+
+## The Compound, stage 1: through the Mysterious Door
+
+- **The Mysterious Door opens for the party** (Thiago, 23 Nov): Albert
+  and Merlowe look it over ("No handle. No hinges."), the seal's core
+  lights up pale blue, an old speaker crackles out a garbled "Access
+  granted", the seal sinks and the two halves slide apart. Gritt and
+  Vessa can't believe it ("A week we tried that door"); Merlowe and
+  Albert: someone's letting them in. "Or something." From then on the
+  door is open (also on coming back) and reads "Go in".
+- **The stairs down** (`compound_stairs.tscn`), the first room of the
+  **Abandoned Subterranean Compound** (its name on screen; the characters
+  call it the Ancient Ruins): rock at the top, poured concrete steps, a
+  landing of riveted metal plates with rust running down them and a pipe
+  along the walls; dark doorways in frames at each end. A dead light
+  halfway down flickers on as the party passes (a buzz, a few stutters),
+  and the party remarks on it ("This has been under the mine all this
+  time?" / "Longer than the mine, I'd say.").
+- **The intake hall's shell** (`compound_intake.tscn`): the room the
+  stairs lead to (16 x 12 m, metal underfoot), bare until stage 2.
+- Both rooms are written by `make_compound.py` (kept outside the repo,
+  like `make_mine.py`); `scripts/field/compound_decor.gd` dresses them.
+  The Compound plays the mines' music for now.
+- Design notes: Aurora replaces Wyr's shield: an old segmented bracer
+  with her core on top, whose plates fan out into a shield when Wyr
+  Defends or Parries.
+- Tests: `_compound.gd` (the door, its lines and the way in; walking
+  down the stairs; the light; the remark; on to the intake hall and back;
+  the door still open on return). Pictures: `_shotcompound.gd`.
+
+## Design: the Abandoned Subterranean Compound
+
+- `prologue-design.md`: the floor under the Coal Mines, room by room (the
+  Mysterious Door's "Access granted", the stairs, the intake hall and its
+  first sentry, the junction, the sorting-floor puzzle, the storage hall's
+  sentries, the terminal, the assembly hall and the chase, the fall, and
+  the Haywire Automaton fight with Aurora's mid-fight scene). Characters
+  call it the Ancient Ruins; the player sees its official name. No code
+  changes.
+
+## The treasure hunters' fight; fights before Aurora
+
+- **The treasure hunters** (Floor 2, their room by the Mysterious Door):
+  Gritt (a Ratkin) and Vessa (a Kobold) watch over Tamsin (a mole, out
+  cold on a bedroll, goggles up), with their packs and a lamp. Coming in:
+  a short scene (Gritt: "It's back!", Vessa draws, Albert tries to
+  explain, Merlowe tells him to stay back), then a **set fight** (no
+  escaping):
+  - Albert and Merlowe **hold back** (their turns are Waits), so hitting
+    or waiting is Wyr's choice.
+  - Gritt and Vessa have **one attack each**, which **always misses**
+    ("MISS"); they **keep their distance** (4.5 and 6 m), backing off;
+    they **never fall**.
+  - **Any damage** and they give up (a combo counts as one: 0.7 s);
+    about **12 s** of the timeline running without a hit and they
+    realise the party isn't what attacked them. "Too much": a hit of 30%
+    of their HP or more, or one after 9 s.
+  - **No Victory screen**: straight back to the field, where they say
+    their piece (nobody hit them: "You're not it"; a small hit: "Alright,
+    alright, we give up!"; too much: "Was that really necessary?"), then
+    the "something" (dark, fast, a glimpse; it left Tamsin like this, by
+    that door) and the door (no handle, no lock, nothing of theirs opens
+    it). Afterwards both can be talked to, and Tamsin looked at.
+  - Lines by Claude (Thiago to review). Gritt "he", Vessa and Tamsin
+    "she" (Claude's choice, to confirm).
+- **Before Aurora** (every Prologue fight until Wyr has her): **no enemy
+  areas or markers on the ground**, and a **plain Command Bar** (no
+  casting zone, no enemies) with only Wyr's turn on it. Made plainer
+  still (Thiago): one flat colour and a thin edge, no notches, gloss,
+  end cap or words; just Wyr's icon sliding along. The party's own reach
+  rings still show. `FieldFight.aurora`
+  (`FieldState.flag("aurora")`), `TimelineBar.simple` / `only`.
+- `FieldScene.start_set_fight(enemies, opts)` for fights a scene starts;
+  `FieldFight` enemies can carry `display`, `always_miss`, `keep_away`,
+  `cannot_fall`, `one_skill`; `allies_hold`, `kind`. Voices for Gritt
+  and Vessa.
+- Tests: `_hunters.gd` (their camp; the scene; the fight's rules; no
+  areas, the plain bar; they attack and every attack misses; the
+  soldiers hold back; waiting about 12 s, a small hit, a big hit, each
+  with its lines; no Victory screen; talking after). Picture:
+  `_shothunters.gd`.
+
 ## The marble puzzle, easier to aim; the terminal's camera
 
 - **The puzzle reworked** (Thiago: a nice idea, but hard to aim). Three

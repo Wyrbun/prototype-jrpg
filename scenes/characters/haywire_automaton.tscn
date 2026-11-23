@@ -1,0 +1,94 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/characters/enemy.tscn" id="1_base"]
+[ext_resource type="Script" path="res://scripts/battle/enemy_skill.gd" id="2_skill"]
+
+[sub_resource type="Resource" id="Skill_1"]
+script = ExtResource("2_skill")
+skill_name = "Crush"
+tip = "Its claw comes down where you are. You can only try to get away."
+kind = 0
+weight = 1
+shape = 0
+radius = 4.0
+angle = 100.0
+damage = 34
+windup = 1.6
+
+[sub_resource type="Resource" id="Skill_2"]
+script = ExtResource("2_skill")
+skill_name = "Claw Sweep"
+tip = "A wide sweep in front: get behind it or out to the side, or Defend."
+kind = 0
+weight = 3
+shape = 0
+radius = 4.6
+angle = 120.0
+damage = 20
+windup = 1.1
+
+[sub_resource type="Resource" id="Skill_3"]
+script = ExtResource("2_skill")
+skill_name = "Hammer Slam"
+tip = "It marks where you stand and brings the hammer down: move out of the circle."
+kind = 1
+weight = 2
+shape = 1
+radius = 2.4
+damage = 30
+windup = 1.6
+special = 5
+
+[sub_resource type="Resource" id="Skill_4"]
+script = ExtResource("2_skill")
+skill_name = "Steam Burst"
+tip = "Steam vents all round it: back off out of the ring."
+kind = 0
+weight = 2
+shape = 1
+radius = 3.6
+damage = 16
+windup = 1.2
+
+[sub_resource type="Resource" id="Skill_5"]
+script = ExtResource("2_skill")
+skill_name = "Steam Jet"
+tip = "A long jet straight ahead: step out of its line."
+kind = 1
+weight = 2
+shape = 2
+radius = 9.0
+width = 2.2
+damage = 24
+windup = 1.4
+
+[sub_resource type="BoxMesh" id="Mesh_body"]
+size = Vector3(2.2, 3.4, 1.8)
+
+[sub_resource type="StandardMaterial3D" id="Mat_body"]
+albedo_color = Color(0.45, 0.4, 0.34, 1)
+
+[node name="HaywireAutomaton" instance=ExtResource("1_base")]
+boss = true
+display_name = "Haywire Automaton"
+max_hp = 640
+speed = 9.0
+move_speed = 2.6
+no_positionals = true
+turn_speed_degrees = 80.0
+body_radius = 1.8
+skills = Array[ExtResource("2_skill")]([SubResource("Skill_1"), SubResource("Skill_2"), SubResource("Skill_3"), SubResource("Skill_4"), SubResource("Skill_5")])
+
+[node name="Body" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0)
+mesh = SubResource("Mesh_body")
+surface_material_override/0 = SubResource("Mat_body")
+
+[node name="Nose" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -1.0)
+
+[node name="NameLabel" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.0, 0)
+
+[node name="AttackRange" parent="."]
+radius = 4.0

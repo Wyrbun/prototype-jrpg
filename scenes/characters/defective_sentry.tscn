@@ -1,0 +1,46 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/characters/enemy.tscn" id="1_base"]
+[ext_resource type="Script" path="res://scripts/battle/enemy_skill.gd" id="2_skill"]
+
+[sub_resource type="Resource" id="Skill_1"]
+script = ExtResource("2_skill")
+skill_name = "Swipe"
+tip = "A slow swing of its club arm: step out of the way or Parry it."
+kind = 0
+weight = 1
+shape = 0
+radius = 2.4
+angle = 90.0
+damage = 9
+windup = 1.4
+
+[sub_resource type="BoxMesh" id="Mesh_body"]
+size = Vector3(0.9, 1.6, 0.8)
+
+[sub_resource type="StandardMaterial3D" id="Mat_body"]
+albedo_color = Color(0.42, 0.44, 0.46, 1)
+
+[node name="DefectiveSentry" instance=ExtResource("1_base")]
+display_name = "Defective Sentry"
+max_hp = 110
+speed = 8.0
+move_speed = 2.6
+no_positionals = true
+turn_speed_degrees = 110.0
+body_radius = 0.6
+skills = Array[ExtResource("2_skill")]([SubResource("Skill_1")])
+
+[node name="Body" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+mesh = SubResource("Mesh_body")
+surface_material_override/0 = SubResource("Mat_body")
+
+[node name="Nose" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, -0.5)
+
+[node name="NameLabel" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+
+[node name="AttackRange" parent="."]
+radius = 2.4

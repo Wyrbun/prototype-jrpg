@@ -80,6 +80,13 @@ static func stop_music() -> void:
 	music("")
 
 
+## Where the music is now (seconds into the track; -1: none playing).
+static func music_position() -> float:
+	if not is_instance_valid(_node) or not _node._music.playing:
+		return -1.0
+	return _node._music.get_playback_position() + AudioServer.get_time_since_last_mix()
+
+
 ## The track playing (or about to): "" for none.
 static func current_music() -> String:
 	return _node._music_name if is_instance_valid(_node) else ""

@@ -31,10 +31,10 @@ func _process(d) -> bool:
 			m.index = items.find("New Game")
 			m._select()
 			check(m.page == m.Page.NEW_GAME, "choosing it opens its page first")
-			check(m._items() == [m.START_PROLOGUE, m.BACK_ROW], "the page offers %s" % [m._items()])
+			check(m._items() == [m.START_PROLOGUE, m.CHAPTERS_ROW, m.BACK_ROW], "the page offers %s" % [m._items()])
 			var lines := " ".join(m.NEW_GAME_LINES)
 			check("story" in lines and "Boss Rush" in lines and "Round Select" in lines, "it warns it's a story, and points at Boss Rush / Round Select")
-			m.index = 1
+			m.index = 2
 			m._select()
 			check(m.page == m.Page.MAIN and m._main_items()[m.index] == "New Game", "Back returns to the list, on New Game")
 			m._select()

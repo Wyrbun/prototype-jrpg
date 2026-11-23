@@ -35,6 +35,7 @@ const ROAD_OUT := Vector3(8.6, 0, 26.0)
 ## Where the party is stopped on its way to the mine (the guards), and
 ## where the quartermaster calls them (heading north past him).
 const GUARD_LINE := -8.3
+const GUARDS_BLOCKING := [Vector3(-0.75, 0, -12.4), Vector3(0.75, 0, -12.4)]
 const POUCH_LINE := 0.8
 
 var soldiers := {}
@@ -387,6 +388,11 @@ func _people() -> void:
 	# On guard duty: spears in hand. Everyone else's sword is sheathed.
 	_soldier("guard_w", 11, {"hat": "helmet", "tool": "spear"})
 	_soldier("guard_e", 12, {"hat": "helmet", "tool": "spear"})
+	# Until the briefing they stand in front of the mine's mouth; after it,
+	# to either side of it.
+	if not FieldState.flag("mine_briefing"):
+		soldiers["guard_w"].position = GUARDS_BLOCKING[0]
+		soldiers["guard_e"].position = GUARDS_BLOCKING[1]
 	_soldier("fire_1", 13)
 	_soldier("fire_2", 14)
 	_soldier("fire_3", 15, {"hat": "none"})
@@ -469,6 +475,10 @@ func field_enter(f: FieldScene) -> void:
 		if not key.begins_with("patrol"):
 			c.add_to_group("talkable")
 	_set_lines()
+	if FieldState.flag("prologue_night") and not FieldState.flag("prologue_over"):
+		_settled()
+		_night_ending.call_deferred()
+		return
 	if not FieldState.flag("camp_arrival"):
 		FieldState.set_flag("camp_arrival")
 		_arrival()
@@ -556,6 +566,14 @@ func _salutes(done: Dictionary) -> void:
 		Actor.gesture(c, Actor.SALUTE)
 		if Face.of(c):
 			Face.of(c).look_at_point(captain.global_position + Vector3(0, 1.8, 0))
+		# Then back to how they stood (the two chatting face each other again).
+		var back: float = (SOLDIER_SPOTS.get(key, [Vector3.ZERO, c.rotation.y]) as Array)[1]
+		get_tree().create_timer(2.2).timeout.connect(func():
+			if is_instance_valid(c) and not c.has_meta("gone"):
+				var t := c.create_tween()
+				t.tween_property(c, "rotation:y", c.rotation.y + wrapf(back - c.rotation.y, -PI, PI), 0.5)
+				if Face.of(c):
+					Face.of(c).look_ahead())
 
 
 ## The transport turns round in the open ground and leaves down the road,
@@ -624,8 +642,8 @@ func _briefing_scene() -> void:
 	var gw: Combatant = soldiers["guard_w"]
 	var ge: Combatant = soldiers["guard_e"]
 	await field.scene_begin()
-	# They step in front of the mouth (both, then turn to the party).
-	await _walk_together([[gw, Vector3(-0.75, 0, -12.4)], [ge, Vector3(0.75, 0, -12.4)]], 2.2)
+	# They're already in front of the mouth: they just turn to the party
+	# (Thiago, 23 Nov: no stepping out and back in).
 	_guards_face_party(gw, ge)
 	var mid := Vector3(0, 0, -12.4)
 	var group := [gw.global_position, ge.global_position] + field.party_points()
@@ -981,11 +999,13 @@ func _walk_path(c: Combatant, points: Array, speed: float, each_frame := Callabl
 			legs.append(target)
 		from = target
 	for p in legs:
-		if not is_instance_valid(c):
+		if not is_instance_valid(c) or not is_inside_tree():
 			return
 		var to: Vector3 = p
 		var t := Actor.walk(c, to, maxf(c.position.distance_to(to) / speed, 0.05))
 		while t.is_valid() and t.is_running():
+			if not is_inside_tree():
+				return  # (the camp's gone: the title screen, another room)
 			if each_frame.is_valid():
 				each_frame.call()
 			await get_tree().process_frame
@@ -1013,3 +1033,145 @@ func _two_shot(a: Vector3, b: Vector3) -> Vector3:
 	if side.z < 0.0:
 		side = -side  # from the camp's side (the south), like the field camera
 	return mid + side * maxf(across.length() * 1.1, 4.5) + Vector3(0, 2.6, 0)
+
+
+# --- The Prologue's end (Thiago, 23 Nov) ----------------------------------------
+## Back at the camp, at night: the fire, Albert and Merlowe sitting by it, the
+## treasure hunters too if Wyr sent them here (under a guard's eye; Tamsin
+## awake, bandaged). The Captain comes out of the plane and has a word with
+## Wyr. Aurora, quietly. Then "End of the Prologue" and back to the title.
+## Lines by Claude (Thiago to review).
+const NIGHT_SKY := Color(0.03, 0.04, 0.08)
+const WYR_AT := Vector3(-3.0, 0, -0.9)
+## (Tests) Skip the end card's wait.
+static var quick_end := false
+
+
+var fire_sound: AudioStreamPlayer = null
+
+
+func _night() -> void:
+	if field == null:
+		return
+	# No music: the fire and the wind (Thiago, 23 Nov).
+	FieldScene.music_hold = "none"
+	Sfx.stop_music()
+	fire_sound = AudioStreamPlayer.new()
+	fire_sound.stream = Ambience.campfire_loop()
+	var percent := Settings.sound_volume() * Settings.master_volume() / 100.0
+	fire_sound.volume_db = -10.0 + linear_to_db(maxf(percent, 0.01) / 100.0)
+	add_child(fire_sound)
+	fire_sound.play()
+	field._env.background_color = NIGHT_SKY
+	field._env.ambient_light_color = Color(0.35, 0.42, 0.6)
+	field._env.ambient_light_energy = 0.22
+	field._sun.light_energy = 0.12
+	field._sun.light_color = Color(0.6, 0.7, 1.0)
+	for key in ["idle_1", "quartermaster"]:
+		if soldiers.has(key):
+			(soldiers[key] as Node3D).visible = false
+	# A lantern by the plane's door.
+	Props.light(self, BARRACKS_DOOR + Vector3(-0.6, 1.8, 0), Color(1.0, 0.75, 0.45), 1.0, 5.0)
+
+
+func _night_ending() -> void:
+	var f := field
+	if f == null or not is_inside_tree():
+		return
+	_night()
+	var was_in := f.in_scene
+	if not was_in:
+		await f.scene_begin()
+	f.place_party(WYR_AT, deg_to_rad(-160))
+	var wyr := f.leader.figure
+	Actor.sheathe(wyr)
+	var albert := Npc.make(self, Cast.ALBERT, Vector3(-5.3, 0, 0.15), PI)
+	var merlowe := Npc.make(self, Cast.MERLOWE, Vector3(-4.1, 0, 0.05), PI)
+	Actor.sit(albert, true, 0.32)
+	Actor.sit(merlowe, true, 0.32)
+	var hunters := FieldState.flag("hunters_to_camp")
+	var gritt: Combatant = null
+	var vessa: Combatant = null
+	var tamsin: Combatant = null
+	if hunters:
+		gritt = Actor.make(self, Mine2Decor.GRITT_SCENE, Vector3(-2.3, 0, 0.7), PI / 2.0)
+		vessa = Actor.make(self, Mine2Decor.VESSA_SCENE, Vector3(-2.2, 0, 2.5), PI / 2.0)
+		tamsin = Npc.make(self, {"species": "mole", "outfit": "overalls", "hat": "goggles", "height": 0.85,
+				"build": "stout", "cloth": Color(0.42, 0.36, 0.28), "cloth2": Color(0.3, 0.32, 0.3)}, Vector3(-2.0, 0, 1.6), PI / 2.0)
+		Actor.sit(tamsin, true, 0.32)
+		Actor.sheathe(gritt)
+		Actor.sheathe(vessa)
+		Props.box(tamsin, Vector3(0.36, 0.06, 0.34), Vector3(0, 1.32, 0), Color(0.85, 0.83, 0.78))  # (a bandage)
+		var guard := Npc.make(self, Npc.soldier_look(33, {"hat": "helmet", "tool": "spear"}), Vector3(-0.9, 0, 1.6), PI / 2.0)
+		guard.name = "HuntersGuard"
+	f.camera.hold_shot(Vector3(-2.4, 3.2, -5.6), Vector3(-3.9, 0.8, 1.0), 0.0)
+	await f._fade_to(0.0)
+	await get_tree().create_timer(0.8).timeout
+	await f.say("Merlowe", "Sit down, Wyr. You're swaying.", "merlowe", merlowe)
+	if hunters:
+		await f.say("Gritt", "Well, look who crawled back out. Told you that place was trouble.", "gritt", gritt)
+		await f.say("Vessa", "Glad you made it.", "vessa", vessa)
+		await f.say("Tamsin", "You're the one who sent us here? ...Thank you. Their medic says I'll be fine.", "tamsin", tamsin)
+	# The Captain, from the plane.
+	var captain_npc := Npc.make(self, Cast.CAPTAIN, BARRACKS_DOOR, PI / 2.0)
+	f.face_toward(wyr, captain_npc.global_position)
+	await Actor.walk(captain_npc, WYR_AT + Vector3(1.6, 0, -0.6), 4.0).finished
+	f.face_toward(captain_npc, wyr.global_position)
+	f.face_toward(wyr, captain_npc.global_position)
+	f.frame([wyr.global_position, captain_npc.global_position], 0.8, Vector3(0.2, 0, 1))
+	await f.say("Captain", "Soldier.", "captain", captain_npc, "stern")
+	await f.say("Wyr", "Captain.", "wyr", wyr)
+	await f.say("Captain", "Those two told me what you did down there. You got them out, and you came back.", "captain", captain_npc)
+	await f.say("Captain", "They also told me about a voice in your head.", "captain", captain_npc, "stern")
+	await f.say("Wyr", "...It's the truth, sir.", "wyr", wyr)
+	await f.say("Captain", "I didn't say it wasn't. Whatever's under that mine isn't finished with us. And we aren't finished with it.", "captain", captain_npc)
+	await f.say("Captain", "Rest. Tomorrow you'll tell me everything again, from the start. Slowly.", "captain", captain_npc)
+	await Actor.walk(captain_npc, BARRACKS_DOOR, 4.0).finished
+	captain_npc.visible = false
+	f.camera.hold_shot(Vector3(-1.4, 2.0, 2.6), Vector3(-3.4, 1.1, -0.2), 1.5)
+	f.face_toward(wyr, Vector3(-4.6, 0, 1.6))
+	await get_tree().create_timer(1.6).timeout
+	await f.say("Aurora", "Rest, Wyr. I'll be here.", "aurora", null)
+	await f._fade_to(1.0)
+	f.talk_ui.clear()
+	FieldState.set_flag("prologue_over")
+	await end_card(f)
+
+
+## "End of the Prologue", then the title screen.
+static func end_card(f: FieldScene) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 40
+	f.add_child(layer)
+	var bg := ColorRect.new()
+	bg.color = Color.BLACK
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(bg)
+	var box := VBoxContainer.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	layer.add_child(box)
+	var title := Label.new()
+	title.name = "EndTitle"
+	title.text = "End of the Prologue"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_color_override("font_color", Color(0.9, 0.88, 0.82))
+	box.add_child(title)
+	var thanks := Label.new()
+	thanks.text = "Thank you for playing."
+	thanks.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	thanks.add_theme_font_size_override("font_size", 22)
+	thanks.add_theme_color_override("font_color", Color(0.6, 0.62, 0.66))
+	box.add_child(thanks)
+	box.modulate.a = 0.0
+	Sfx.stop_music()
+	FieldScene.music_hold = ""
+	var t := box.create_tween()
+	t.tween_property(box, "modulate:a", 1.0, 2.0)
+	await t.finished
+	await f.get_tree().create_timer(0.2 if quick_end else 4.0).timeout
+	var out := box.create_tween()
+	out.tween_property(box, "modulate:a", 0.0, 1.5)
+	await out.finished
+	f.get_tree().change_scene_to_file("res://scenes/ui/title_menu.tscn")

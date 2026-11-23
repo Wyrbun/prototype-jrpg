@@ -9,6 +9,7 @@ extends RefCounted
 const RATE := 22050
 
 static var _bus: AudioStreamWAV = null
+static var _fire: AudioStreamWAV = null
 
 
 static func bus_loop() -> AudioStreamWAV:
@@ -53,3 +54,57 @@ static func bus_loop() -> AudioStreamWAV:
 	_bus.loop_begin = 0
 	_bus.loop_end = n
 	return _bus
+
+
+static func campfire_loop() -> AudioStreamWAV:
+	if _fire:
+		return _fire
+	var seconds := 12.0
+	var n := int(RATE * seconds)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4407
+	var roar := 0.0
+	var wind := 0.0
+	var wind2 := 0.0
+	# Crackles: [start, length, brightness]; a few bigger pops.
+	var cracks: Array = []
+	for k in 70:
+		cracks.append([rng.randf_range(0.0, seconds - 0.1), rng.randf_range(0.004, 0.02), rng.randf_range(0.3, 0.9), 0.35])
+	for k in 6:
+		cracks.append([rng.randf_range(0.0, seconds - 0.2), rng.randf_range(0.03, 0.06), rng.randf_range(0.6, 1.0), 0.8])
+	cracks.sort_custom(func(a, b): return a[0] < b[0])
+	var ci := 0
+	var active: Array = []
+	for i in n:
+		var t := float(i) / RATE
+		var white := rng.randf() * 2.0 - 1.0
+		# The fire's low roar: dark noise, breathing (cycles fit the loop).
+		roar = lerpf(white, roar, 0.97)
+		var v := roar * 0.5 * (0.8 + 0.2 * sin(TAU * t / 3.0))
+		# The wind: very dark noise, swelling and easing over the loop.
+		wind = lerpf(white, wind, 0.995)
+		wind2 = lerpf(wind, wind2, 0.9)
+		var gust := 0.55 + 0.45 * sin(TAU * t / 12.0) * sin(TAU * t / 6.0 + 1.0)
+		v += wind2 * 2.6 * gust
+		while ci < cracks.size() and float(cracks[ci][0]) <= t:
+			active.append(cracks[ci])
+			ci += 1
+		for c in active:
+			var dt := t - float(c[0])
+			if dt < float(c[1]):
+				var env := 1.0 - dt / float(c[1])
+				v += white * float(c[3]) * env * env * float(c[2])
+		active = active.filter(func(c): return t - float(c[0]) < float(c[1]))
+		var edge := minf(minf(t, seconds - t) / 0.05, 1.0)
+		v *= edge * 0.9 + 0.1
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 26000.0))
+	_fire = AudioStreamWAV.new()
+	_fire.format = AudioStreamWAV.FORMAT_16_BITS
+	_fire.mix_rate = RATE
+	_fire.data = data
+	_fire.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_fire.loop_begin = 0
+	_fire.loop_end = n
+	return _fire

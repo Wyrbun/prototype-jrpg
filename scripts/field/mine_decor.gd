@@ -38,6 +38,9 @@ const SCREEN_W := 0.42
 const SCREEN_PIXEL := 0.002
 var hum: AudioStreamPlayer3D = null
 var _screen_busy := false
+## Where a lost fight brings the party back to (an entry of the terminal's
+## room).
+var terminal_entry := "from_below"
 var _blink := 0.0
 var _solids: Array[Node3D] = []  # what blocks the side doorway while the cart's there
 var _cart: Node3D = null
@@ -51,9 +54,20 @@ func _ready() -> void:
 			_tunnel()
 		"cave":
 			_cave()
+			_secret_way()
 		"passage":
 			_passage()
 	_wall_dressing()
+
+
+## On the field (not in a fight in the room, where the decor is built too).
+func _in_field() -> bool:
+	var p := get_parent()
+	while p:
+		if p is FieldScene:
+			return true
+		p = p.get_parent()
+	return false
 
 
 func spot(spot_name: String) -> Marker3D:
@@ -130,7 +144,7 @@ func _cave() -> void:
 	if side:
 		var w := float(side.get_meta("width", 3.0))
 		var inward := -side.basis.z  # into the room
-		if FieldState.flag("mine_cart_pushed"):
+		if false:  # (the cart can't be pushed any more: it always blocks the side way)
 			# It rolled through and came to rest against the wall.
 			_coal_cart(side.position + inward * 1.6 + side.basis.x * (w * 0.5 + 0.4), rad_to_deg(side.rotation.y) + 70.0, false)
 		else:
@@ -160,12 +174,12 @@ func _passage() -> void:
 		_examine(sign, "Read", _read_sign)
 	# The side way: the cart's back end, jammed in from the cave side.
 	var side := spot("at_cp_left")
-	if side and not FieldState.flag("mine_cart_pushed"):
+	if side:
 		var w := float(side.get_meta("width", 3.0))
 		var outward := side.basis.z  # towards the doorway (and the cave)
 		_cart = _coal_cart(side.position + outward * 0.9, rad_to_deg(side.rotation.y) + 90.0, false)
 		_solids.append(_solid(Vector3(w + 0.6, 2.0, 1.2), side.position + outward * 0.9 + Vector3(0, 1.0, 0), rad_to_deg(side.rotation.y)))
-		_examine(_cart, "Push", _push_cart)
+		_examine(_cart, "Look", _cart_stuck_back)  # (Thiago, 23 Nov: no extra way in; it stays stuck)
 	# An old air shaft coming down in the outer wall: daylight, and a rope
 	# someone cut.
 	if spot("shaft"):
@@ -189,6 +203,8 @@ func _passage() -> void:
 func field_enter(f: FieldScene) -> void:
 	field = f
 	set_process(true)
+	if kind == "cave" and FieldState.flag("secret_path_open") and not FieldState.flag("reunion"):
+		_reunion.call_deferred()
 
 
 func _process(delta: float) -> void:
@@ -197,7 +213,8 @@ func _process(delta: float) -> void:
 		screen.text = "> _" if fmod(_blink, 1.0) < 0.5 else ">"
 	if hum:
 		var percent := Settings.sound_volume() * Settings.master_volume() / 100.0
-		hum.volume_db = -14.0 + linear_to_db(maxf(percent, 0.01) / 100.0)
+		hum.volume_db = -8.0 + linear_to_db(maxf(percent, 0.01) / 100.0)
+		_beat_chirps()
 	if field == null or field.in_scene or field.changing or field.leader == null:
 		return
 	var at := field.leader.global_position
@@ -255,10 +272,11 @@ func _use_terminal(f: FieldScene) -> void:
 	# The camera glides round to face the screen (Thiago); the chat's end
 	# gives it back to the party.
 	f.camera.hold_shot(screen_view_from(), screen_middle(), 0.9)
+	# Anyone between the camera and the screen fades out of the way
+	# (Thiago, 23 Nov), and back after.
+	var hidden := _out_of_the_shot(f, screen_view_from(), screen_middle())
 	await get_tree().create_timer(0.9).timeout
-	if not FieldState.flag("mine_terminal_seen"):
-		await f.say("Albert", "What is this thing? It's... humming.", "albert", f.party[1].figure, "surprised")
-		await f.say("Merlowe", "It's older than the mine. The miners dug around it, not through it.", "merlowe", f.party[2].figure)
+	await _terminal_first_words(f)
 	_screen_busy = true
 	await _type_on_screen("> STORE SESSION")
 	await get_tree().create_timer(0.5).timeout
@@ -266,14 +284,44 @@ func _use_terminal(f: FieldScene) -> void:
 	await get_tree().create_timer(0.12).timeout
 	_beep(1760.0)
 	screen.text = "> STORE SESSION\nSESSION STORED."
-	FieldState.rest(f.room.scene_file_path, "from_below")
+	FieldState.rest(f.room.scene_file_path, terminal_entry)
 	f.show_message("Everyone's HP is restored.")
 	await get_tree().create_timer(1.2).timeout
+	await _terminal_after_words(f)
+	_screen_busy = false
+	for c in hidden:
+		if is_instance_valid(c):
+			Actor.fade(c, 1.0, 0.35)
+
+
+## The party members standing in the way of a shot from `from` to `to`:
+## faded out (returned, to fade back in).
+func _out_of_the_shot(f: FieldScene, from: Vector3, to: Vector3) -> Array:
+	var out := []
+	for w in f.party:
+		var c: Node3D = w.figure
+		var p: Vector3 = c.global_position + Vector3(0, 1.0, 0)
+		var seg := to - from
+		var k := clampf((p - from).dot(seg) / seg.length_squared(), 0.0, 1.0)
+		if p.distance_to(from + seg * k) < 1.1 or p.distance_to(from) < 1.4:
+			Actor.fade(c, 0.0, 0.3)
+			out.append(c)
+	return out
+
+
+## What the party says at the terminal, the first time (rooms with their own
+## terminal override these).
+func _terminal_first_words(f: FieldScene) -> void:
+	if not FieldState.flag("mine_terminal_seen"):
+		await f.say("Albert", "What is this thing? It's... humming.", "albert", f.party[1].figure, "surprised")
+		await f.say("Merlowe", "It's older than the mine. The miners dug around it, not through it.", "merlowe", f.party[2].figure)
+
+
+func _terminal_after_words(f: FieldScene) -> void:
 	if not FieldState.flag("mine_terminal_seen"):
 		FieldState.set_flag("mine_terminal_seen")
 		await f.say("Albert", "\"Session stored\"? Stored where?", "albert", f.party[1].figure, "worried")
 		await f.say("Merlowe", "Strange... I feel rested, just standing near it.", "merlowe", f.party[2].figure)
-	_screen_busy = false
 
 
 ## The middle of the terminal's glass, and where to look at it from (in
@@ -297,6 +345,33 @@ func _type_on_screen(line: String) -> void:
 
 
 ## A short square-wave beep from the terminal.
+## The terminal chirps along with the music, softly, on the beat (Thiago,
+## 23 Nov: so it blends in). Tempo per track: [beats a minute, first beat].
+const MUSIC_BEATS := {"mines": [96.0, 0.0]}
+const CHIRPS := [1320.0, 0.0, 1760.0, 0.0, 1480.0, 0.0, 1760.0, 1320.0]
+var _last_beat := -1
+
+
+func _beat_chirps() -> void:
+	var track := Sfx.current_music()
+	if not MUSIC_BEATS.has(track) or _screen_busy:
+		return
+	var pos := Sfx.music_position()
+	if pos < 0.0:
+		return
+	var tempo: Array = MUSIC_BEATS[track]
+	var beat := int(floor((pos - float(tempo[1])) * float(tempo[0]) / 60.0))
+	if beat == _last_beat:
+		return
+	if beat < _last_beat:
+		_last_beat = beat  # (the track looped)
+		return
+	_last_beat = beat
+	var freq: float = CHIRPS[posmod(beat, CHIRPS.size())]
+	if freq > 0.0:
+		_beep(freq, 0.05, -24.0)
+
+
 func _beep(freq: float, seconds := 0.07, db := -18.0) -> void:
 	if hum == null:
 		return
@@ -314,6 +389,14 @@ func _beep(freq: float, seconds := 0.07, db := -18.0) -> void:
 
 func _cart_stuck(f: FieldScene) -> void:
 	await f.say("Merlowe", "It's wedged in the doorway. Caught on something on the far side.", "merlowe", f.party[2].figure)
+
+
+## From the passage side: it won't move this way either.
+func _cart_stuck_back(f: FieldScene) -> void:
+	await f.say("Merlowe", "That's the cart from the cave, from the back. Wedged solid.", "merlowe", f.party[2].figure)
+	Actor.gesture(f.leader.figure, Actor.HAUL)
+	await get_tree().create_timer(0.6).timeout
+	await f.say("Albert", "Not even a wobble. We'll go round.", "albert", f.party[1].figure)
 
 
 func _push_cart(f: FieldScene) -> void:
@@ -399,7 +482,7 @@ func _terminal(near: Vector3) -> void:
 	# The hum.
 	hum = AudioStreamPlayer3D.new()
 	hum.stream = MineDecor.hum_loop()
-	hum.unit_size = 2.5
+	hum.unit_size = 3.5
 	hum.max_distance = 18.0
 	hum.position = Vector3(0, 1.1, 0.3)
 	t.add_child(hum)
@@ -710,6 +793,8 @@ func _wall_dressing() -> void:
 		if box.size.x < 2.6:
 			continue
 		n += 1
+		if not box.visible:
+			continue  # (opened up: the hidden way out of the Compound)
 		var out: Vector3 = box.get_meta("out", Vector3.ZERO)
 		var face := box.position - out * (box.size.z / 2.0)
 		if n % every == 0:
@@ -718,3 +803,155 @@ func _wall_dressing() -> void:
 		elif n % 2 == 0:
 			var s := _rng.randf_range(0.25, 0.5)
 			Props.box(self, Vector3(s, s * 0.7, s), face - out * 0.35 + Vector3(0, s * 0.3, 0), ROCK.darkened(0.12), Vector3(0, _rng.randf_range(0, 90), 0))
+
+
+# --- The way out (the Prologue's ending; Thiago, 23 Nov) -------------------
+## The hidden way up from the Compound comes out in the cave's west wall,
+## a little north of the cart: a slab of rock that slides aside. Shut (just
+## the wall) until Wyr comes up it ("secret_path_open"); then an opening
+## with a dark way behind, the slab leaning beside it.
+const CAVE_ROCK := Color(0.36, 0.32, 0.28)
+var _slab: Node3D = null
+
+
+func _secret_way() -> void:
+	var s := spot("secret")
+	if s == null or not FieldState.flag("secret_path_open"):
+		return
+	var wall := get_parent().get_node_or_null("Geometry/Wall_2") as CSGBox3D
+	if wall == null:
+		return
+	wall.use_collision = false
+	wall.visible = false
+	var frame := Node3D.new()
+	frame.name = "SecretWay"
+	add_child(frame)
+	frame.transform = wall.transform
+	frame.position.y = 0.0
+	for x in [-1.25, 1.25]:
+		var jamb := CSGBox3D.new()
+		jamb.size = Vector3(0.9, 2.6, 1.4)
+		jamb.position = Vector3(x, 1.3, 0)
+		jamb.use_collision = true
+		jamb.material = _plain(CAVE_ROCK)
+		jamb.add_to_group("wall")
+		jamb.set_meta("out", wall.get_meta("out", Vector3.ZERO))
+		frame.add_child(jamb)
+	var lintel := CSGBox3D.new()
+	lintel.size = Vector3(1.7, 0.6, 1.4)
+	lintel.position = Vector3(0, 2.3, 0)
+	lintel.material = _plain(CAVE_ROCK)
+	frame.add_child(lintel)
+	var way := CSGBox3D.new()  # (the floor through the opening)
+	way.size = Vector3(1.7, 0.5, 2.6)
+	way.position = Vector3(0, -0.25, 1.2)
+	way.use_collision = true
+	way.material = _plain(Color(0.17, 0.15, 0.13))
+	frame.add_child(way)
+	Props.box(frame, Vector3(1.9, 2.4, 0.2), Vector3(0, 1.2, 2.3), Color(0.03, 0.03, 0.035))
+	for side in [-1.0, 1.0]:
+		var sidewall := CSGBox3D.new()
+		sidewall.size = Vector3(0.3, 2.6, 2.4)
+		sidewall.position = Vector3(side * 0.95, 1.3, 1.3)
+		sidewall.use_collision = true
+		sidewall.material = _plain(CAVE_ROCK.darkened(0.3))
+		frame.add_child(sidewall)
+	# The slab: in the opening until it slides aside (the first time).
+	_slab = Props.node(frame, Vector3.ZERO, 0.0)
+	Props.box(_slab, Vector3(1.65, 2.2, 0.35), Vector3(0, 1.1, 0), CAVE_ROCK.darkened(0.05))
+	Props.box(_slab, Vector3(0.5, 0.4, 0.37), Vector3(-0.4, 1.6, 0), CAVE_ROCK.darkened(0.12), Vector3(0, 0, 20))
+	_slab.position = Vector3(0, 0, -0.35) if not FieldState.flag("reunion") else _slab_aside()
+	if FieldState.flag("reunion"):
+		_slab.rotation_degrees.y = 12.0
+
+
+func _slab_aside() -> Vector3:
+	return Vector3(1.95, 0, -0.95)
+
+
+## A sound made in code (MineDecor.tone etc.), at the sound volume.
+func _sound(stream: AudioStream, db: float) -> void:
+	var p := AudioStreamPlayer.new()
+	p.stream = stream
+	p.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+	var percent := Settings.sound_volume() * Settings.master_volume() / 100.0
+	p.volume_db = db + linear_to_db(maxf(percent, 0.01) / 100.0)
+	add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
+func _plain(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	return m
+
+
+## Wyr comes up into the cave; Albert and Merlowe are on their way down with
+## two soldiers and lanterns. Wyr tells them about Aurora (Thiago, 23 Nov:
+## Wyr tells them). Then the camp, at night. Lines by Claude (Thiago to
+## review).
+func _reunion() -> void:
+	var f := field
+	await get_tree().process_frame
+	if f == null or not is_inside_tree() or f.in_scene:
+		return
+	FieldState.set_flag("reunion")
+	await f.scene_begin()
+	var wyr := f.leader.figure
+	var frame := get_node_or_null("SecretWay") as Node3D
+	var inside := f.leader.global_position
+	if frame:
+		# Just behind the slab (in the opening, short of the way back down),
+		# then out as it grinds aside.
+		var face := f.leader.global_rotation.y
+		f.leader.place(frame.to_global(Vector3(0, 0, 0.3)), face)
+		f.camera.release_shot()  # (the room's own view, over Wyr's shoulder: the cave's walls crowd any closer shot)
+		await get_tree().create_timer(0.8).timeout
+		_sound(MineDecor.tone(60.0, 1.2), -12.0)
+		var slide := create_tween().set_parallel()
+		slide.tween_property(_slab, "position", _slab_aside(), 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		slide.tween_property(_slab, "rotation_degrees:y", 12.0, 1.6)
+		await slide.finished
+		f.leader.run_to(inside, 1.4)
+		await f.leader.arrived
+	await f.say("Wyr", "...The mine. I'm back in the mine.", "wyr", wyr, "surprised")
+	await f.say("Aurora", "Just as I thought. Those old service ways go everywhere.", "aurora", null)
+	# Voices from the tunnel; lanterns coming.
+	var from := _at("from_tunnel") + Vector3(0, 0, 2.0)
+	var albert := Npc.make(self, Cast.ALBERT, from, PI)
+	var merlowe := Npc.make(self, Cast.MERLOWE, from + Vector3(0.9, 0, 0.6), PI)
+	var s1 := Npc.make(self, Npc.soldier_look(31, {"hat": "helmet", "tool": "lantern"}), from + Vector3(-0.8, 0, 1.4), PI)
+	var s2 := Npc.make(self, Npc.soldier_look(32, {"hat": "helmet", "tool": "lantern"}), from + Vector3(0.6, 0, 2.0), PI)
+	for c in [s1, s2]:
+		Props.light(c, Vector3(0.3, 1.0, -0.3), Color(1.0, 0.75, 0.45), 1.2, 5.0)
+	var meet := to_local(f.leader.global_position)
+	# Happy music (Thiago, 23 Nov): they've found Wyr.
+	FieldScene.music_hold = "reunion"
+	Sfx.music("reunion")
+	await f.say("Merlowe", "...over here! I heard something over here!", "merlowe", merlowe)
+	f.face_toward(wyr, to_global(from))
+	f.frame([f.leader.global_position, to_global(from + Vector3(0, 0, -2.0))], 1.0, Vector3(1, 0, 0.6))
+	var walks := [Actor.walk(albert, meet + Vector3(1.4, 0, 1.6), 2.4), Actor.walk(merlowe, meet + Vector3(2.0, 0, 0.4), 2.2),
+		Actor.walk(s1, meet + Vector3(2.8, 0, 2.6), 2.8), Actor.walk(s2, meet + Vector3(3.4, 0, 1.2), 2.9)]
+	await walks[2].finished
+	for c in [albert, merlowe, s1, s2]:
+		f.face_toward(c, f.leader.global_position)
+	f.face_toward(wyr, albert.global_position)
+	await f.say("Merlowe", "Wyr! You're alive!", "merlowe", merlowe, "surprised")
+	await f.say("Albert", "We brought help, like we said... wait, where did you come from? That wall was solid rock!", "albert", albert, "surprised")
+	await f.say("Wyr", "There's a way through. It goes all the way down to the ruins.", "wyr", wyr)
+	await f.say("Merlowe", "Your helmet... your shield. Wyr, what happened down there?", "merlowe", merlowe, "worried")
+	await f.say("Wyr", "That machine cornered me, and the floor gave way. We both fell. I fought it.", "wyr", wyr)
+	await f.say("Wyr", "I wouldn't have made it alone. Someone helped me.", "wyr", wyr)
+	await f.say("Albert", "Someone? Down there?", "albert", albert)
+	await f.say("Wyr", "Her. She's called Aurora. She spoke to me... inside my head. She healed my arm.", "wyr", wyr)
+	await f.say("Albert", "...Right. Inside your head.", "albert", albert, "worried")
+	await f.say("Merlowe", "That bracer's glowing, though. That's not something you hit your head and imagine.", "merlowe", merlowe, "worried")
+	await f.say("Aurora", "They don't believe you. That's all right. Neither would I.", "aurora", null)
+	await f.say("Soldier", "Let's get them out of here. Can you walk?", "soldier", s1)
+	await f.say("Wyr", "I can walk.", "wyr", wyr)
+	await f.say("Merlowe", "Then the camp. The Captain will want to hear all of this.", "merlowe", merlowe)
+	FieldState.set_flag("prologue_night")
+	await f._fade_to(1.0)
+	f._load_room(FieldScene.OUTSKIRTS, "from_mine")  # (this decor goes with the room: nothing after)

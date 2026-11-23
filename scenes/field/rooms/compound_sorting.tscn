@@ -1,0 +1,180 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/field/field_door.gd" id="2_door"]
+[ext_resource type="Script" path="res://scripts/field/compound_decor.gd" id="4_decor"]
+[ext_resource type="Script" path="res://scripts/field/round_automaton.gd" id="5_round"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_color = Color(0.27, 0.28, 0.29, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_wall"]
+albedo_color = Color(0.35, 0.36, 0.37, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_dark"]
+albedo_color = Color(0.03, 0.03, 0.04, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_door"]
+size = Vector3(0.8, 3, 3.2)
+
+[sub_resource type="BoxShape3D" id="Shape_door_z"]
+size = Vector3(3.2, 3, 0.8)
+
+[node name="CompoundSorting" type="Node3D"]
+script = ExtResource("1_room")
+room_name = "Abandoned Subterranean Compound"
+battle_area = Rect2(-9.0, -7.5, 18.0, 15.0)
+background = Color(0.03, 0.03, 0.035, 1)
+ambient = Color(0.5, 0.55, 0.6, 1)
+ambient_energy = 0.5
+dungeon = true
+cutaway_facing = 0.0
+music = "mines"
+ground = "metal"
+camera_yaw = 0
+camera_pitch = 58
+camera_distance = 15.5
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Spots" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("4_decor")
+kind = "sorting"
+
+[node name="Floor" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0.000, -0.250, 0.000)
+use_collision = true
+size = Vector3(18.600, 0.500, 15.600)
+material = SubResource("Mat_floor")
+
+[node name="Wall_N0" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(0.000, 1.500, -7.750)
+use_collision = true
+size = Vector3(19.000, 3.000, 0.500)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.000, 0, -1.000)
+
+[node name="Wall_S0" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-5.550, 1.500, 7.750)
+use_collision = true
+size = Vector3(7.900, 3.000, 0.500)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.000, 0, 1.000)
+
+[node name="Wall_S1" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(5.550, 1.500, 7.750)
+use_collision = true
+size = Vector3(7.900, 3.000, 0.500)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.000, 0, 1.000)
+
+[node name="Way_S" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0.000, -0.250, 8.500)
+use_collision = true
+size = Vector3(3.200, 0.500, 1.500)
+material = SubResource("Mat_floor")
+
+[node name="Dark_S" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(0.000, 1.500, 9.100)
+use_collision = true
+size = Vector3(3.600, 3.000, 0.200)
+material = SubResource("Mat_dark")
+metadata/out = Vector3(0.000, 0, 1.000)
+
+[node name="Wall_E0" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(9.250, 1.500, 0.000)
+use_collision = true
+size = Vector3(0.500, 3.000, 16.000)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(1.000, 0, 0.000)
+
+[node name="Wall_W0" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-9.250, 1.500, 0.000)
+use_collision = true
+size = Vector3(0.500, 3.000, 16.000)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(-1.000, 0, 0.000)
+
+[node name="Railing" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0.000, 0.720, 2.500)
+use_collision = true
+size = Vector3(18.000, 0.700, 0.120)
+material = SubResource("Mat_wall")
+
+[node name="LowWall" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-6.000, 0.300, -4.600)
+use_collision = true
+size = Vector3(6.000, 0.600, 0.300)
+material = SubResource("Mat_wall")
+
+[node name="from_junction" type="Marker3D" parent="Entries"]
+position = Vector3(0.000, 0.000, 6.200)
+rotation = Vector3(0, 0.00000, 0)
+
+[node name="centre" type="Marker3D" parent="Spots"]
+position = Vector3(0.000, 0.000, 0.000)
+rotation = Vector3(0, 0.00000, 0)
+
+[node name="Door_south" type="Area3D" parent="Doors"]
+position = Vector3(0.000, 1.200, 8.500)
+rotation = Vector3(0, 0.00000, 0)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/compound_junction.tscn"
+to_entry = "from_sorting"
+label = "back to the junction"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_south"]
+shape = SubResource("Shape_door_z")
+
+[node name="Sorter1" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(-5.000, 0, 1.000)
+script = ExtResource("5_round")
+blind = true
+patrol_loop = false
+patrol_speed = 1.00
+
+[node name="Patrol" type="Node3D" parent="Enemies/Sorter1"]
+
+[node name="P0" type="Marker3D" parent="Enemies/Sorter1/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/Sorter1/Patrol"]
+position = Vector3(10.000, 0, 0)
+
+[node name="Sorter2" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(-6.000, 0, -2.500)
+script = ExtResource("5_round")
+blind = true
+patrol_loop = false
+patrol_speed = 2.20
+
+[node name="Patrol" type="Node3D" parent="Enemies/Sorter2"]
+
+[node name="P0" type="Marker3D" parent="Enemies/Sorter2/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/Sorter2/Patrol"]
+position = Vector3(12.000, 0, 0)
+
+[node name="Sorter3" type="CharacterBody3D" parent="Enemies"]
+position = Vector3(-7.000, 0, -6.000)
+script = ExtResource("5_round")
+blind = true
+patrol_loop = false
+patrol_speed = 1.40
+
+[node name="Patrol" type="Node3D" parent="Enemies/Sorter3"]
+
+[node name="P0" type="Marker3D" parent="Enemies/Sorter3/Patrol"]
+position = Vector3(0, 0, 0)
+
+[node name="P1" type="Marker3D" parent="Enemies/Sorter3/Patrol"]
+position = Vector3(11.000, 0, 0)

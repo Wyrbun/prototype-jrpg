@@ -119,10 +119,31 @@ func lay_trail_behind(length: float) -> void:
 	trail.append(global_position)
 
 
+## Scenes: run (or walk) to a point by script, even while frozen; `arrived`
+## when there.
+signal arrived
+var _scripted_to := Vector3.INF
+var _scripted_speed := 0.0
+
+
+func run_to(point: Vector3, speed := 4.5) -> void:
+	_scripted_to = point
+	_scripted_speed = speed
+	await arrived
+
+
 func _physics_process(delta: float) -> void:
 	var want := Vector3.ZERO
 	swing_left = maxf(swing_left - delta, 0.0)
-	if not frozen and swing_left <= 0.0:
+	if _scripted_to != Vector3.INF:
+		var to := _scripted_to - global_position
+		to.y = 0.0
+		if to.length() < 0.15:
+			_scripted_to = Vector3.INF
+			arrived.emit()
+		else:
+			want = to.normalized() * _scripted_speed
+	elif not frozen and swing_left <= 0.0:
 		want = _leader_want() if is_leader else _follower_want()
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	flat = flat.move_toward(want, acceleration * delta)
@@ -135,6 +156,10 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	var real := get_real_velocity()
 	figure.anim.speed_override = Vector2(real.x, real.z).length()
+	if _scripted_to != Vector3.INF:
+		flat = want  # (scripted: no easing in, it's a dash)
+		velocity.x = flat.x
+		velocity.z = flat.z
 	if flat.length() > 0.3:
 		facing = rotate_toward(facing, atan2(-flat.x, -flat.z), deg_to_rad(turn_speed) * delta)
 	figure.rotation.y = facing

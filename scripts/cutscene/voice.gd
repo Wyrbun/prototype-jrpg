@@ -26,6 +26,12 @@ const VOICES := {
 	"soldier2": [215.0, "triangle", 0.045, 0.08, -10.0],
 	"quartermaster": [150.0, "saw", 0.04, 0.1, -19.0],
 	"wounded": [195.0, "triangle", 0.06, 0.05, -12.0],
+	# The treasure hunters: Gritt (Ratkin) quick and jumpy, Vessa (Kobold)
+	# low and calm.
+	"gritt": [300.0, "saw", 0.03, 0.18, -19.0],
+	"vessa": [205.0, "sine", 0.05, 0.05, -8.0],
+	# Tamsin (mole), awake again by the end: soft and a little slow.
+	"tamsin": [265.0, "triangle", 0.055, 0.06, -10.0],
 	"default": [260.0, "triangle", 0.045, 0.1, -9.0],
 }
 const RATE := 22050

@@ -43,6 +43,9 @@ const START_POUCH := {"Potion": 3, "Ether": 2, "Revive": 1}
 
 
 static func new_game(members: Array, room: String, entry: String) -> void:
+	FieldScene.music_hold = ""
+	if members == FieldScene.PROLOGUE_PARTY:
+		ArtsBook.reset_prologue()
 	party = members.duplicate()
 	var prologue := members == FieldScene.PROLOGUE_PARTY
 	looks = FieldScene.PROLOGUE_LOOKS.duplicate() if prologue else []
@@ -76,6 +79,15 @@ static func enemy_id(room_path: String, enemy_name: String) -> String:
 
 static func is_beaten(room_path: String, enemy_name: String) -> bool:
 	return beaten.has(enemy_id(room_path, enemy_name))
+
+
+## Only the first `keep` members stay in the party (the others leave the
+## story for now: Albert and Merlowe, sent back to the camp).
+static func keep_party(keep: int) -> void:
+	party = party.slice(0, keep)
+	looks = looks.slice(0, keep)
+	names = names.slice(0, keep)
+	hp = hp.slice(0, keep)
 
 
 static func flag(name: String) -> bool:

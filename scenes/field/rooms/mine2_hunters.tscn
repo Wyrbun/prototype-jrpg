@@ -182,6 +182,10 @@ label = "back to the hall"
 [node name="Shape" type="CollisionShape3D" parent="Doors/Door_west"]
 shape = SubResource("Shape_Door_west")
 
+[node name="from_ruins" type="Marker3D" parent="Entries"]
+position = Vector3(-7.900, 0.000, 0.417)
+rotation = Vector3(0.000, -1.571, 0.000)
+
 [node name="from_hall" type="Marker3D" parent="Entries"]
 position = Vector3(13.242, 0.000, 0.105)
 rotation = Vector3(0.000, 1.047, 0.000)

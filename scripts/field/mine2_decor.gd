@@ -24,6 +24,13 @@ var _door: Node3D = null  # the hall's west door (shut until the puzzle's solved
 var plates: Array = []
 var bars_x := 0.0
 var _player: AudioStreamPlayer = null
+## The treasure hunters (their room): Gritt (Ratkin), Vessa (Kobold) and
+## Tamsin (a mole, out cold).
+var gritt: Combatant = null
+var vessa: Combatant = null
+var tamsin: Combatant = null
+const GRITT_SCENE := "res://scenes/characters/goblin_fighter.tscn"
+const VESSA_SCENE := "res://scenes/characters/kobold_archer.tscn"
 ## (The puzzle room, relative to its "centre" spot.) The bars across the
 ## room, the gap in their middle third, the plates behind them.
 const BARS_X := 3.0
@@ -45,6 +52,13 @@ const GROOVE_DARK := Color(0.11, 0.1, 0.09)
 const PLATE_R := 0.42
 
 var _door_solid: CSGBox3D = null
+## The Mysterious Door (the hunters' room): its halves, the seal, its core.
+var mystery_door: Node3D = null
+var _door_halves: Array = []
+var _seal: Node3D = null
+var _core: MeshInstance3D = null
+var _mystery_look: Node3D = null
+const STAIRS_ROOM := "res://scenes/field/rooms/compound_stairs.tscn"
 
 
 func _ready() -> void:
@@ -334,16 +348,315 @@ func _hunters() -> void:
 		var at := face + along * (s.position - face).dot(along)
 		at.y = 0.0
 		var d := Props.node(self, at, rad_to_deg(atan2(-out.x, -out.z)))
+		mystery_door = d
 		var metal := Color(0.36, 0.37, 0.39)
 		Props.box(d, Vector3(3.6, 3.4, 0.3), Vector3(0, 1.7, 0.05), STONE_DARK)
-		Props.box(d, Vector3(3.0, 3.0, 0.2), Vector3(0, 1.5, 0.2), metal)
-		Props.box(d, Vector3(0.06, 3.0, 0.22), Vector3(0, 1.5, 0.22), metal.darkened(0.35))  # the seam down the middle
-		Props.cyl(d, 0.75, 0.75, 0.1, Vector3(0, 1.6, 0.32), metal.lightened(0.08), Vector3(90, 0, 0), 12)
-		Props.cyl(d, 0.5, 0.5, 0.12, Vector3(0, 1.6, 0.34), metal.darkened(0.2), Vector3(90, 0, 0), 12)
-		Props.cyl(d, 0.12, 0.12, 0.14, Vector3(0, 1.6, 0.36), Color(0.45, 0.62, 0.72), Vector3(90, 0, 0), 8)
+		Props.box(d, Vector3(2.9, 2.95, 0.04), Vector3(0, 1.5, 0.12), Color(0.02, 0.02, 0.025))  # dark behind
+		# Two halves (they slide apart into the frame when it opens), the
+		# round seal over the seam.
+		_door_halves.clear()
+		for side in [-1.0, 1.0]:
+			var half := Props.node(d, Vector3(side * 0.75, 0, 0.2))
+			Props.box(half, Vector3(1.5, 3.0, 0.2), Vector3(0, 1.5, 0), metal)
+			Props.box(half, Vector3(0.03, 3.0, 0.22), Vector3(-side * 0.735, 1.5, 0.01), metal.darkened(0.35))  # the seam
+			for k in 2:
+				Props.box(half, Vector3(1.2, 0.03, 0.03), Vector3(0, 0.7 + k * 1.75, 0.11), metal.darkened(0.25))
+			_door_halves.append(half)
+		_seal = Props.node(d, Vector3(0, 1.6, 0.32))
+		Props.cyl(_seal, 0.75, 0.75, 0.1, Vector3.ZERO, metal.lightened(0.08), Vector3(90, 0, 0), 12)
+		Props.cyl(_seal, 0.5, 0.5, 0.12, Vector3(0, 0, 0.02), metal.darkened(0.2), Vector3(90, 0, 0), 12)
+		_core = Props.cyl(_seal, 0.12, 0.12, 0.14, Vector3(0, 0, 0.04), Color(0.45, 0.62, 0.72), Vector3(90, 0, 0), 8)
 		for k in 2:
-			Props.cyl(d, 1.05 + k * 0.25, 1.05 + k * 0.25, 0.02, Vector3(0, 1.6, 0.31), metal.darkened(0.25), Vector3(90, 0, 0), 16)
-		_solid(Vector3(3.6, 3.0, 0.6), at - out * 0.3 + Vector3(0, 1.5, 0), rad_to_deg(wall.rotation.y) if wall else 0.0)
+			Props.cyl(_seal, 1.05 + k * 0.25, 1.05 + k * 0.25, 0.02, Vector3(0, 0, -0.01), metal.darkened(0.25), Vector3(90, 0, 0), 16)
+		_door_out = out
+		_door_at = at
+		_door_slide = Props.node(d, Vector3.ZERO)
+		for n in _door_halves + [_seal]:
+			n.reparent(_door_slide, false)
+		var look := Props.node(self, at + _into_room(out) * 0.6)
+		_mystery_look = look
+		_mystery_solid = _solid(Vector3(3.6, 3.0, 0.6), at - out * 0.3 + Vector3(0, 1.5, 0), rad_to_deg(wall.rotation.y) if wall else 0.0)
+		if FieldState.flag("compound_door_open"):
+			_door_open_pose()
+		else:
+			_examine(look, "Look", _use_mystery_door)
+	_the_hunters()
+
+
+## Their little camp by Tamsin: she lies on a bedroll, out cold; Gritt and
+## Vessa watch over her (until the party comes in), then face the room.
+func _the_hunters() -> void:
+	if not spot("tamsin"):
+		return
+	var t := _at("tamsin")
+	Props.box(self, Vector3(0.8, 0.06, 1.8), t + Vector3(0, 0.03, 0.55), Color(0.3, 0.33, 0.26))
+	Props.box(self, Vector3(0.5, 0.4, 0.35), t + Vector3(-0.9, 0.2, -0.6), Color(0.36, 0.28, 0.2))  # packs
+	Props.box(self, Vector3(0.45, 0.35, 0.3), t + Vector3(-0.95, 0.18, 1.5), Color(0.3, 0.27, 0.22))
+	_post_lamp(t + Vector3(-1.4, 0, 0.4), true)
+	if FieldState.flag("hunters_left"):
+		return  # (gone: only their bedroll and a pack or two left behind)
+	tamsin = Npc.make(self, {"species": "mole", "outfit": "overalls", "hat": "goggles", "height": 0.85,
+			"build": "stout", "cloth": Color(0.42, 0.36, 0.28), "cloth2": Color(0.3, 0.32, 0.3)}, t, 0.0)
+	# On her back, head toward the wall.
+	tamsin.rotation = Vector3(PI / 2.0, 0.0, 0.0)
+	tamsin.position = t + Vector3(0, 0.16, -0.25)
+	_still(tamsin)
+	if _in_field():
+		_examine(tamsin, "Look", _look_at_tamsin)
+		# Something solid: nobody walks over her (Thiago, 23 Nov).
+		_tamsin_solid = _solid(Vector3(0.9, 1.0, 1.9), t + Vector3(0, 0.5, 0.5))
+	if not _in_field():
+		return  # (in the fight, Gritt and Vessa are the fighters themselves)
+	var met := FieldState.flag("hunters_met")
+	var east := -PI / 2.0  # facing the way in
+	gritt = Actor.make(self, GRITT_SCENE, _at("gritt"), east if met else PI)
+	vessa = Actor.make(self, VESSA_SCENE, _at("vessa"), east if met else 0.0)
+	for c in [gritt, vessa]:
+		c.add_to_group("hunter")
+	if FieldState.flag("hunters_talked"):
+		_hunters_chat()
+
+
+## Out cold: her head stays still (no glancing about, no turning to talk).
+func _still(c: Combatant) -> void:
+	var face := Face.of(c)
+	if face:
+		face.idle = false
+		face.still_head = true
+	else:
+		c.ready.connect(func(): _still(c), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+
+
+func _hunters_chat() -> void:
+	for c in [gritt, vessa]:
+		c.add_to_group("talkable")
+	gritt.set_meta("on_talk", func(f: FieldScene):
+		await f.say("Gritt", "If that thing comes back, I'm not sticking around to say hello.", "gritt", gritt, "worried"))
+	vessa.set_meta("on_talk", func(f: FieldScene):
+		await f.say("Vessa", "Her breathing's steady. She'll wake. She has to.", "vessa", vessa, "worried"))
+
+
+func _look_at_tamsin(f: FieldScene) -> void:
+	await f.say("Merlowe", "She's breathing, slow and even. No wound I can find... she just won't wake.", "merlowe", f.party[2].figure, "worried")
+	if FieldState.flag("hunters_talked"):
+		await f.say("Vessa", "Tamsin's our digger. Best nose for old stone there is.", "vessa", vessa, "sad")
+
+
+## The party comes in: Gritt and Vessa take them for whatever attacked them.
+## A short scene, then the fight (no escaping; Albert and Merlowe hold
+## back, so hitting them or waiting is up to Wyr).
+func _hunters_meet() -> void:
+	FieldState.set_flag("hunters_met")
+	var f := field
+	await f.scene_begin()
+	for c in [gritt, vessa]:
+		f.face_toward(c, f.leader.global_position)
+	f.frame([gritt.global_position, vessa.global_position, tamsin.global_position] + f.party_points())
+	await f.say("Gritt", "It's back! Vessa, it's back!", "gritt", gritt, "stressed")
+	await f.say("Vessa", "Behind me, Gritt. Keep it away from Tamsin.", "vessa", vessa, "stern")
+	await f.say("Albert", "Wait, wait! We're not...", "albert", f.party[1].figure, "surprised")
+	await f.say("Merlowe", "They're frightened, not dangerous. Albert, stay back.", "merlowe", f.party[2].figure, "stern")
+	await f.scene_end()
+	f.start_set_fight(hunters_fight(), {"kind": "hunters", "allies_hold": true, "can_escape": false})
+
+
+## Into the room from a wall whose outward direction is `out`.
+func _into_room(out: Vector3) -> Vector3:
+	out.y = 0.0
+	return -out.normalized()
+
+
+## The Mysterious Door: shut, it opens for the party (Thiago, 23 Nov: a
+## faded speaker says "Access granted", too broken to make out: someone,
+## or something, is letting them in). Open, the party goes in.
+func _use_mystery_door(f: FieldScene) -> void:
+	if FieldState.flag("compound_door_open"):
+		_go_in_after(f)  # (once this little scene's closed)
+		return
+	await f.say("Albert", "No handle. No hinges. Not even a keyhole.", "albert", f.party[1].figure, "worried")
+	await f.say("Merlowe", "The middle's glowing. Faintly... it wasn't, before.", "merlowe", f.party[2].figure, "surprised")
+	# The core brightens; a speaker somewhere crackles.
+	_core_glow()
+	_sound(_crackle(), -14.0)
+	await get_tree().create_timer(0.9).timeout
+	await f.say("", "\"Acc...ss... gr... nt...d.\"", "none")
+	_sound(MineDecor.tone(90.0, 0.6), -14.0)
+	# Everyone watches it (Thiago, 23 Nov), and keeps watching.
+	f.hold_gaze(to_global(_door_at + Vector3(0, 1.6, 0)))
+	# The whole door slides aside into the wall, grinding, and the way in
+	# stands open.
+	_sound(MineDecor.tone(48.0, 2.2), -10.0)
+	var tween := create_tween()
+	tween.tween_property(_door_slide, "position:x", SLIDE, 2.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tween.finished
+	FieldState.set_flag("compound_door_open")
+	_door_way_open()
+	if gritt and vessa:
+		await f.say("Gritt", "It... opened. Just like that. For you.", "gritt", gritt, "surprised")
+		await f.say("Vessa", "A week we tried that door. A week.", "vessa", vessa, "worried")
+	await f.say("Merlowe", "That voice... did it say 'access granted'?", "merlowe", f.party[2].figure, "worried")
+	await f.say("Albert", "Someone's letting us in.", "albert", f.party[1].figure, "worried")
+	await f.say("Merlowe", "Or something.", "merlowe", f.party[2].figure, "stern")
+	if gritt and vessa:
+		await _what_about_the_hunters(f)
+	_mystery_look.remove_from_group("talkable")
+
+
+## Wyr decides what happens to the treasure hunters (Thiago, 23 Nov):
+## sent up to the camp (Albert vouches for them: witnesses, not thieves;
+## the camp's medic sees to Tamsin), or let go (out by the old air shaft).
+## Either way they leave now. Flags "hunters_to_camp" / "hunters_let_go",
+## and "hunters_left". (Later, a few lines differ: nothing else.)
+func _what_about_the_hunters(f: FieldScene) -> void:
+	await f.say("Merlowe", "Wyr... what do we do with them?", "merlowe", f.party[2].figure)
+	var pick: int = await f.talk_ui.choose(PackedStringArray(["Send them to the camp", "Let them go"]))
+	if pick == 0:
+		FieldState.set_flag("hunters_to_camp")
+		await f.say("Merlowe", "Tamsin needs a medic. There's one at our camp, just outside the mine.", "merlowe", f.party[2].figure)
+		await f.say("Gritt", "The Empire's camp? They'll lock us up the moment we show our faces!", "gritt", gritt, "stressed")
+		await f.say("Albert", "Not if you tell the guards Albert sent you. You're witnesses, not thieves.", "albert", f.party[1].figure)
+		await f.say("Vessa", "...Witnesses. Fine. For Tamsin.", "vessa", vessa)
+	else:
+		FieldState.set_flag("hunters_let_go")
+		await f.say("Albert", "Just... let them go? We were sent down here for people like them.", "albert", f.party[1].figure, "surprised")
+		await f.say("Merlowe", "And they've been through enough. Get her somewhere safe.", "merlowe", f.party[2].figure)
+		await f.say("Vessa", "We know a way out. The old air shaft.", "vessa", vessa)
+	await f.say("Gritt", "Thanks. Really. And... watch yourselves down there.", "gritt", gritt, "worried")
+	FieldState.set_flag("hunters_left")
+	# Gritt and Vessa carry Tamsin out between them, slowly (Thiago, 23
+	# Nov); they're gone once out of sight.
+	_carry_out()
+
+
+## The seal's core lights up (pale blue, a little light round it).
+func _core_glow() -> void:
+	if _core == null:
+		return
+	_core.material_override = Figure.material(Color(0.62, 0.86, 1.0))
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(0.5, 0.78, 1.0)
+	glow.omni_range = 3.5
+	glow.light_energy = 0.8
+	glow.position = Vector3(0, 0, 0.4)
+	_seal.add_child(glow)
+
+
+## Through the open door, as soon as the chat that asked is over.
+func _go_in_after(f: FieldScene) -> void:
+	while is_instance_valid(f) and (f.in_scene or f.changing):
+		await get_tree().process_frame
+	if is_instance_valid(f) and is_inside_tree():
+		f.go_to(STAIRS_ROOM, "from_door")
+
+
+## Opened already (coming back to the room): slid aside, the way open.
+func _door_open_pose() -> void:
+	_core_glow()
+	_door_slide.position.x = SLIDE
+	_door_way_open()
+
+
+## How far the door slides aside (into the wall, to its left).
+const SLIDE := -3.3
+var _door_slide: Node3D = null
+var _door_out := Vector3(-1, 0, 0)
+var _door_at := Vector3.ZERO
+var _mystery_solid: CSGBox3D = null
+
+
+## The doorway open: nothing in the way, and walking into it goes on down
+## (no "Go in": you just walk through).
+func _door_way_open() -> void:
+	if _mystery_solid:
+		_mystery_solid.queue_free()
+		_mystery_solid = null
+	if not _in_field():
+		return
+	var door := FieldDoor.new()
+	door.name = "Door_mystery"
+	door.to_room = STAIRS_ROOM
+	door.to_entry = "from_door"
+	door.label = "through the Mysterious Door"
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.8, 3.0, 0.8)
+	shape.shape = box
+	door.add_child(shape)
+	var doors := get_parent().get_node_or_null("Doors")
+	(doors if doors else self).add_child(door)
+	door.global_position = to_global(_door_at + _door_out * 0.6 + Vector3(0, 1.5, 0))
+	door.rotation.y = atan2(-_door_out.x, -_door_out.z)
+	if field:
+		door.entered_by_leader.connect(field._on_door)
+	# (A floor under the way through.)
+	var floor_box := CSGBox3D.new()
+	floor_box.size = Vector3(3.0, 0.4, 2.0)
+	floor_box.use_collision = true
+	floor_box.visible = false
+	add_child(floor_box)
+	floor_box.global_position = to_global(_door_at + _door_out * 0.9 + Vector3(0, -0.2, 0))
+	floor_box.rotation.y = door.rotation.y
+
+
+## A dry crackle of static (an old speaker waking up).
+static func _crackle() -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate * 0.8)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in n:
+		var t := float(i) / rate
+		var env := clampf(t * 8.0, 0.0, 1.0) * clampf((0.8 - t) * 4.0, 0.0, 1.0)
+		var burst := 1.0 if fmod(t * 23.0, 1.0) < 0.55 else 0.25
+		var v := int(rng.randf_range(-1.0, 1.0) * 9000.0 * env * burst)
+		data.encode_s16(i * 2, v)
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	return w
+
+
+## The two who fight, for FieldScene.start_set_fight: one attack each,
+## always missing, keeping their distance, never falling.
+func hunters_fight() -> Array:
+	return [
+		{"scene": GRITT_SCENE, "pos": gritt.global_position, "facing": gritt.rotation.y, "name": "Gritt",
+			"display": "Gritt", "always_miss": true, "keep_away": 4.5, "cannot_fall": true, "one_skill": true},
+		{"scene": VESSA_SCENE, "pos": vessa.global_position, "facing": vessa.rotation.y, "name": "Vessa",
+			"display": "Vessa", "always_miss": true, "keep_away": 6.0, "cannot_fall": true, "one_skill": true},
+	]
+
+
+## Back from the fight: they've worked out the party isn't it (how depends
+## on what Wyr did), then they tell them about the door.
+func _hunters_after() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if field == null or not is_inside_tree():
+		return
+	FieldState.set_flag("hunters_talked")
+	var f := field
+	await f.scene_begin()
+	for c in [gritt, vessa]:
+		f.face_toward(c, f.leader.global_position)
+	f.frame([gritt.global_position, vessa.global_position] + f.party_points())
+	# (Their first words, "you're not it", are said in the fight itself:
+	# FieldFightDirector.HUNTERS_LINES.)
+	await f.say("Albert", "We're with the Empire. We came down because the night shift keeps going missing.", "albert", f.party[1].figure)
+	await f.say("Gritt", "Missing? Then it's not just us.", "gritt", gritt, "worried")
+	await f.say("Merlowe", "What attacked you?", "merlowe", f.party[2].figure, "worried")
+	await f.say("Vessa", "We don't know. It was dark, and it was fast. We only saw it for a moment.", "vessa", vessa, "worried")
+	await f.say("Gritt", "It came at us right by that door. Tamsin got the worst of it. She hasn't woken up since.", "gritt", gritt, "sad")
+	await f.say("Albert", "That door... where does it go?", "albert", f.party[1].figure, "worried")
+	await f.say("Vessa", "We don't know that either. No handle, no lock. Nothing we have will open it.", "vessa", vessa)
+	await f.say("Gritt", "The rumours said there were ruins under the mine. Nobody said anything about... whatever that was.", "gritt", gritt, "worried")
+	await f.say("Merlowe", "Stay with your friend. We'll see what we can find.", "merlowe", f.party[2].figure)
+	await f.say("Vessa", "Be careful. If it comes back, we're carrying her out, ruins or not.", "vessa", vessa, "stern")
+	await f.scene_end()
+	_hunters_chat()
 
 
 ## Cut stone: mortar lines along the walls and a stone kerb at their foot.
@@ -370,9 +683,23 @@ func _stonework() -> void:
 
 # --- What happens -------------------------------------------------------------
 
+func field_enter(f: FieldScene) -> void:
+	super.field_enter(f)
+	if kind == "hunters" and FieldState.flag("hunters_fought") and not FieldState.flag("hunters_talked"):
+		_hunters_after()
+
+
 func _process(delta: float) -> void:
 	super._process(delta)
 	if field == null or field.in_scene or field.changing or field.leader == null:
+		return
+	if kind == "hunters" and gritt and not FieldState.flag("hunters_met") \
+			and field.leader.global_position.x < to_global(_at("centre")).x + 8.0:
+		_hunters_meet()
+		return
+	if kind == "hunters" and FieldState.flag("compound_door_open") and field.party.size() > 2 \
+			and field.leader.global_position.distance_to(to_global(_at("at_west"))) < 2.5:
+		_stopped_at_exit()
 		return
 	# The step plate: anyone standing on it.
 	if kind == "puzzle" and not plates.is_empty() and not plates[0][2]:
@@ -397,10 +724,7 @@ func _process(delta: float) -> void:
 			if not FieldState.flag("mine2_puzzle_seen") and at.x > global_position.x + _at("centre").x - 12.0:
 				FieldState.set_flag("mine2_puzzle_seen")
 				if FieldState.flag("marble_bag"):
-					_banter([
-						[1, "Albert", "Three plates. One's on our side... the other two are behind the bars.", "albert", "worried"],
-						[2, "Merlowe", "There's a hole low in that wall, and a groove running round the floor. A marble might manage both.", "merlowe", "happy"],
-					])
+					_marbles_idea()
 				else:
 					_banter([
 						[1, "Albert", "Three plates. One's on our side... the other two are behind the bars.", "albert", "worried"],
@@ -421,8 +745,9 @@ func _the_body(f: FieldScene) -> void:
 	await f.say("Albert", "Marbles? Wait. I took one out, and the bag's still full.", "albert", f.party[1].figure, "surprised")
 	await f.say("Merlowe", "Take it. We'll tell the camp about them when we're back up.", "merlowe", f.party[2].figure)
 	FieldState.set_flag("marble_bag")
-	FieldState.add_tool("marble_bag")
 	f.show_message("Got the Bottomless Marble Bag.")
+	# (Not of use yet: it's brought up in the puzzle room, and only then
+	# does Use Tool throw a marble. Thiago, 23 Nov.)
 	for n in get_tree().get_nodes_in_group("talkable"):
 		if is_ancestor_of(n) and n.get_meta("on_talk") == _the_body:
 			n.remove_from_group("talkable")
@@ -444,3 +769,87 @@ func open_door() -> void:
 		tween.tween_property(_door, "position:y", -2.7, 2.0).set_trans(Tween.TRANS_SINE)
 		for n in _door.find_children("*", "Node3D", true, false):
 			n.remove_from_group("talkable")
+
+
+# --- Tamsin carried out ------------------------------------------------------
+var _carrying := false
+var _tamsin_solid: CSGBox3D = null
+
+
+func _carry_out() -> void:
+	if not (is_instance_valid(gritt) and is_instance_valid(vessa) and is_instance_valid(tamsin)):
+		return
+	_carrying = true
+	for c in [gritt, vessa, tamsin]:
+		c.remove_from_group("talkable")
+	if _tamsin_solid:
+		_tamsin_solid.queue_free()
+		_tamsin_solid = null
+	for c in [gritt, vessa]:
+		Actor.sheathe(c)
+	# Gritt at her head, Vessa at her feet, lifting her.
+	var t := tamsin.position
+	var head_end := t + Vector3(0, 0, -0.9)
+	var feet_end := t + Vector3(0, 0, 1.0)
+	var lift := create_tween().set_parallel()
+	lift.tween_property(gritt, "position", head_end + Vector3(0, 0, -0.3), 0.8)
+	lift.tween_property(vessa, "position", feet_end + Vector3(0, 0, 0.3), 0.8)
+	await lift.finished
+	for c in [gritt, vessa]:
+		if c.anim:
+			c.anim.extra["ArmL"] = Vector3(-55, 0, 8)
+			c.anim.extra["ArmR"] = Vector3(-55, 0, -8)
+	var up := create_tween()
+	up.tween_property(tamsin, "position:y", 0.85, 0.7)
+	await up.finished
+	# Out the way the party came in, at a slow walk; Tamsin between them.
+	var exit := _at("door_west") + Vector3(3.0, 0, 0)
+	var path := [_at("centre") + Vector3(4.0, 0, 0.6), _at("at_west"), exit]
+	for p in path:
+		var mid := (gritt.position + vessa.position) / 2.0
+		var dir: Vector3 = (p - mid)
+		dir.y = 0.0
+		if dir.length() < 0.1:
+			continue
+		var yaw := atan2(-dir.x, -dir.z)
+		var half := dir.normalized() * 0.95
+		var secs := dir.length() / 0.9
+		var w := create_tween().set_parallel()
+		w.tween_property(gritt, "position", p + half, secs)
+		w.tween_property(vessa, "position", p - half, secs)
+		w.tween_property(tamsin, "position", Vector3(p.x, 0.85, p.z), secs)
+		w.tween_property(tamsin, "rotation:y", yaw, 0.5)
+		for c in [gritt, vessa]:
+			c.rotation.y = yaw
+		await w.finished
+		if not is_inside_tree():
+			return
+	for c in [gritt, vessa, tamsin]:
+		if is_instance_valid(c):
+			c.queue_free()
+	_carrying = false
+
+
+## After the door's open, the party won't leave by the way they came in:
+## whatever's down there could come up and catch the camp (Thiago, 23 Nov).
+func _stopped_at_exit() -> void:
+	var f := field
+	await f.scene_begin()
+	await f.say("Albert", "Wyr, wait. That door's open now.", "albert", f.party[1].figure, "worried")
+	await f.say("Merlowe", "Whatever's down there could come up this way and catch the whole camp asleep. We look inside first.", "merlowe", f.party[2].figure, "stern")
+	f.leader.run_to(to_global(_at("at_west") + Vector3(-3.5, 0, 0)), 3.0)
+	await f.leader.arrived
+	await f.scene_end()
+
+
+## The puzzle room: the bag of marbles comes to mind, and from now on Use
+## Tool throws one.
+func _marbles_idea() -> void:
+	await _banter([
+		[1, "Albert", "Three plates. One's on our side... the other two are behind the bars.", "albert", "worried"],
+		[2, "Merlowe", "There's a hole low in that wall, and a groove running round the floor. A marble might manage both.", "merlowe", "happy"],
+		[1, "Albert", "And we've got a bag of them that never runs out. Go on, Wyr.", "albert", "happy"],
+	])
+	FieldState.add_tool("marble_bag")
+	if field and is_instance_valid(field):
+		field.show_message(Keybinds.fill("The Marble Bag's in hand: {tool} throws a marble (hold to aim)."))

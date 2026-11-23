@@ -384,6 +384,18 @@ const SEATED := [Vector3(-1.02, 0, -4.4), Vector3(-1.02, 0, -3.3), Vector3(-1.02
 const STANDING := [[Vector3(0.6, 0, -3.1), 0.0], [Vector3(0.6, 0, -0.7), PI], [Vector3(0.6, 0, 1.1), 0.0]]
 
 
+## A hand strap hanging from a bar under the roof, where a standing
+## soldier's raised right hand is (Thiago, 23 Nov: holding on to something).
+static func _strap(root: Node3D, at: Vector3, yaw: float) -> void:
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	var hand := at + right * 0.34 + Vector3(0, 0, -0.02 if yaw == 0.0 else 0.02)
+	Props.box(root, Vector3(0.05, 0.05, 1.2), Vector3(hand.x, 2.36, hand.z), Props.STEEL)
+	Props.box(root, Vector3(0.025, 0.26, 0.025), Vector3(hand.x, 2.22, hand.z), Color(0.2, 0.18, 0.16))
+	Props.box(root, Vector3(0.12, 0.03, 0.04), Vector3(hand.x, 2.08, hand.z), Color(0.2, 0.18, 0.16))
+	Props.box(root, Vector3(0.03, 0.1, 0.04), Vector3(hand.x - 0.05, 2.12, hand.z), Color(0.2, 0.18, 0.16))
+	Props.box(root, Vector3(0.03, 0.1, 0.04), Vector3(hand.x + 0.05, 2.12, hand.z), Color(0.2, 0.18, 0.16))
+
+
 static func bus_inside() -> Node3D:
 	var root := Node3D.new()
 	root.name = "BusInside"
@@ -429,6 +441,7 @@ static func bus_inside() -> Node3D:
 		var k := Npc.make(root, Npc.soldier_look(50 + i), spot[0], spot[1])
 		k.name = "Soldier%d" % i
 		Actor.hold_pole(k)
+		_strap(root, spot[0], spot[1])
 		extras.append(k)
 		i += 1
 	root.set_meta("extras", extras)

@@ -3,10 +3,16 @@ extends RefCounted
 ## Which Arts the player has discovered (performed at least once), per class.
 ## Undiscovered Arts stay hidden (the Arts list only counts them) until they
 ## are revealed mid-combo. Saved in user://arts.cfg.
+##
+## Two books (Thiago, 23 Nov): the Boss Rush's and the Prologue's, kept
+## apart so the Prologue's Arts are found again in the story (sections
+## "prologue.<class>"). A new Prologue game starts its book empty.
 
 const PATH := "user://arts.cfg"
 
 static var _file: ConfigFile = null
+## "" (the Boss Rush, the tutorial) or "prologue." (fights on the field).
+static var book := ""
 
 
 static func _load() -> ConfigFile:
@@ -17,14 +23,14 @@ static func _load() -> ConfigFile:
 
 
 static func known(class_id: String, art_name: String) -> bool:
-	return bool(_load().get_value(class_id, art_name, false))
+	return bool(_load().get_value(book + class_id, art_name, false))
 
 
 ## Marks an Art as discovered. Returns true if it's new.
 static func discover(class_id: String, art_name: String) -> bool:
 	if known(class_id, art_name):
 		return false
-	_load().set_value(class_id, art_name, true)
+	_load().set_value(book + class_id, art_name, true)
 	_file.save(PATH)
 	return true
 
@@ -33,7 +39,7 @@ static func discover(class_id: String, art_name: String) -> bool:
 ## has already got right in place ("" where unknown). Kept in a "<class>.hints"
 ## section, so count() doesn't see them.
 static func hint(class_id: String, art_name: String) -> Array:
-	return _load().get_value(class_id + ".hints", art_name, [])
+	return _load().get_value(book + class_id + ".hints", art_name, [])
 
 
 ## Adds the moves in `pattern` ("" = not known) to the Art's hint. Returns
@@ -50,16 +56,17 @@ static func learn_hint(class_id: String, art_name: String, pattern: Array) -> in
 		merged.append(now)
 	if not grew:
 		return 0
-	_load().set_value(class_id + ".hints", art_name, merged)
+	_load().set_value(book + class_id + ".hints", art_name, merged)
 	_file.save(PATH)
 	return merged.filter(func(m): return m != "").size()
 
 
-## How many Arts have been discovered, across every class.
+## How many Arts have been discovered, across every class (the Boss Rush's
+## book: what the title menu offers to hide again).
 static func count() -> int:
 	var total := 0
 	for section in _load().get_sections():
-		if section.ends_with(".hints"):
+		if section.ends_with(".hints") or section.begins_with("prologue."):
 			continue
 		for key in _file.get_section_keys(section):
 			if bool(_file.get_value(section, key, false)):
@@ -72,3 +79,11 @@ static func reset() -> void:
 	_file = ConfigFile.new()
 	if FileAccess.file_exists(PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+## A new Prologue game: its book starts empty (the Boss Rush's is kept).
+static func reset_prologue() -> void:
+	for section in _load().get_sections():
+		if section.begins_with("prologue."):
+			_file.erase_section(section)
+	_file.save(PATH)

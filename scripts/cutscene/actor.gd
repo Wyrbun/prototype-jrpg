@@ -274,6 +274,39 @@ static func sit(c: Combatant, on := true, seat_h := 0.47) -> void:
 			c.remove_meta("seated"))
 
 
+## Standing, holding the broken left arm with the right (Wyr in Aurora's
+## space; Thiago, 23 Nov), or letting go.
+static func hold_arm(c: Combatant, on := true) -> void:
+	_when_ready(c, func():
+		if not c.anim:
+			return
+		for key in ["ArmL", "ArmR", "step"]:
+			c.anim.extra.erase(key)
+		if on:
+			c.anim.extra["ArmL"] = Vector3(-50, 0, 24)
+			c.anim.extra["ArmR"] = Vector3(-48, 0, -36)
+			c.anim.extra["step"] = Vector3(0, -0.02, 0))
+
+
+## Kneels a figure on one knee (the right knee down, the left foot planted,
+## the head a little bowed), or stands it back up. Wyr, hurt, before Aurora.
+static func kneel(c: Combatant, on := true) -> void:
+	_when_ready(c, func():
+		if not c.anim:
+			return
+		for key in ["LegL", "LegR", "ArmL", "ArmR", "step", "Head"]:
+			c.anim.extra.erase(key)
+		if on:
+			c.anim.extra["step"] = Vector3(0, -0.26, 0)
+			c.anim.extra["LegL"] = Vector3(-42, 0, -4)
+			c.anim.extra["LegR"] = Vector3(58, 0, 4)
+			c.anim.extra["ArmL"] = Vector3(6, 0, 8)
+			c.anim.extra["ArmR"] = Vector3(-30, 0, -10)
+			c.set_meta("kneeling", true)
+		else:
+			c.remove_meta("kneeling"))
+
+
 ## Puts a fighter's weapon away, or takes it out again (`on` false): the
 ## Knight's sword goes in a scabbard at the left hip (the scabbard stays
 ## there either way), Albert's book to his right hip, Merlowe's short staff

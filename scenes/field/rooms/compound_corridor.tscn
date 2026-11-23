@@ -1,0 +1,129 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/field/field_door.gd" id="2_door"]
+[ext_resource type="Script" path="res://scripts/field/compound_decor.gd" id="4_decor"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_color = Color(0.27, 0.28, 0.29, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_wall"]
+albedo_color = Color(0.35, 0.36, 0.37, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_dark"]
+albedo_color = Color(0.03, 0.03, 0.04, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_door"]
+size = Vector3(0.8, 3, 3.2)
+
+[sub_resource type="BoxShape3D" id="Shape_door_z"]
+size = Vector3(3.2, 3, 0.8)
+
+[node name="CompoundCorridor" type="Node3D"]
+script = ExtResource("1_room")
+room_name = "Abandoned Subterranean Compound"
+battle_area = Rect2(-15.0, -1.5, 30.0, 3.0)
+background = Color(0.03, 0.03, 0.035, 1)
+ambient = Color(0.5, 0.55, 0.6, 1)
+ambient_energy = 0.5
+dungeon = true
+cutaway_facing = 0.0
+music = "mines"
+ground = "metal"
+camera_yaw = 0
+camera_pitch = 30
+camera_distance = 9
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Spots" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("4_decor")
+kind = "corridor"
+
+
+[node name="FloorMain" type="CSGBox3D" parent="Geometry"]
+position = Vector3(3.650, -0.250, 0.000)
+use_collision = true
+size = Vector3(23.300, 0.500, 3.600)
+material = SubResource("Mat_floor")
+
+[node name="WeakFloor" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-11.500, -0.250, 0.000)
+use_collision = true
+size = Vector3(7.000, 0.500, 3.600)
+material = SubResource("Mat_floor")
+
+[node name="Wall_N0" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(0.000, 1.500, -1.750)
+use_collision = true
+size = Vector3(31.000, 3.000, 0.500)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.000, 0, -1.000)
+
+[node name="Wall_S0" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(0.000, 1.500, 1.750)
+use_collision = true
+size = Vector3(31.000, 3.000, 0.500)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(0.000, 0, 1.000)
+
+[node name="Wall_E0" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(15.250, 1.500, -1.800)
+use_collision = true
+size = Vector3(0.500, 3.000, 0.400)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(1.000, 0, 0.000)
+
+[node name="Wall_E1" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(15.250, 1.500, 1.800)
+use_collision = true
+size = Vector3(0.500, 3.000, 0.400)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(1.000, 0, 0.000)
+
+[node name="Way_E" type="CSGBox3D" parent="Geometry"]
+position = Vector3(16.000, -0.250, 0.000)
+use_collision = true
+size = Vector3(1.500, 0.500, 3.200)
+material = SubResource("Mat_floor")
+
+[node name="Dark_E" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(16.600, 1.500, 0.000)
+use_collision = true
+size = Vector3(0.200, 3.000, 3.600)
+material = SubResource("Mat_dark")
+metadata/out = Vector3(1.000, 0, 0.000)
+
+[node name="Wall_W0" type="CSGBox3D" parent="Geometry" groups=["wall"]]
+position = Vector3(-15.250, 1.500, 0.000)
+use_collision = true
+size = Vector3(0.500, 3.000, 4.000)
+material = SubResource("Mat_wall")
+metadata/out = Vector3(-1.000, 0, 0.000)
+
+[node name="from_assembly" type="Marker3D" parent="Entries"]
+position = Vector3(13.600, 0.000, 0.000)
+rotation = Vector3(0, 1.57080, 0)
+
+[node name="dead_end" type="Marker3D" parent="Spots"]
+position = Vector3(-13.800, 0.000, 0.000)
+rotation = Vector3(0, -1.57080, 0)
+
+[node name="Door_east" type="Area3D" parent="Doors"]
+position = Vector3(16.000, 1.200, 0.000)
+rotation = Vector3(0, 0.00000, 0)
+script = ExtResource("2_door")
+to_room = "res://scenes/field/rooms/compound_assembly.tscn"
+to_entry = "from_corridor"
+label = "back to the assembly hall"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_east"]
+shape = SubResource("Shape_door")

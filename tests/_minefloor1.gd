@@ -220,26 +220,25 @@ func _process(d) -> bool:
 		8:
 			if not remarked("rat") and t < 6.0: return false
 			check(remarked("Not even a rat"), "the old workings: not even a rat")
-			# The cart from behind: push it.
+			# The cart from behind: stuck this way too (Thiago, 23 Nov).
 			var cart := decor()._cart
-			check(cart != null and String(cart.get_meta("examine")) == "Push", "from the passage side, the cart can be pushed")
+			check(cart != null and String(cart.get_meta("examine")) == "Look", "from the passage side, the cart's stuck too")
 			f._talk_to(cart)
 			step = 9
 			t = 0.0
 		9:
 			if f.in_scene or t < 0.3: return false
-			check(FieldState.flag("mine_cart_pushed") and said("way back"), "Wyr pushes it through: a way back to the cave")
-			check(not decor()._cart.visible and not decor()._cart.is_in_group("talkable"), "it's gone through")
+			check(not FieldState.flag("mine_cart_pushed") and said("Not even a wobble"), "it won't budge: no way through")
 			var side := spot("at_cp_left")
 			var door := spot("door_cp_left")
-			check(not blocked_between(side, door + (door - side).normalized() * 0.4), "the side way is clear")
-			f.go_to(ROOMS[1], "from_passage_side")
+			check(blocked_between(side, door + (door - side).normalized() * 0.4), "the side way stays blocked")
+			f.go_to(ROOMS[1], "from_passage")
 			step = 10
 			t = 0.0
 		10:
 			if t < 1.5 or f.changing: return false
-			check(f.room.scene_file_path == ROOMS[1], "through the side way into the cave")
-			check(decor()._cart == null and decor()._solids.is_empty(), "the cart's out of the way, against the wall")
+			check(f.room.scene_file_path == ROOMS[1], "back into the cave")
+			check(decor()._cart != null and not decor()._solids.is_empty(), "the cart still blocks the side way")
 			check(absf(floor_under(f.leader.global_position)) < 0.1, "floor underfoot")
 			# Coming back down from Floor 2 (for now the test hall stands in).
 			var room: Node = load(ROOMS[2]).instantiate()

@@ -140,6 +140,47 @@ Last updated: 20 Nov 2026, after the Prologue's opening cutscene.
 - Tools have their own buttons: Use Tool (L / RT) and Switch Tool (I /
   LS click); `scripts/field/field_tools.gd` (marbles anywhere; the tool
   panel), `FieldState.tools`.
+- Play-test fixes (23 Nov): see the CHANGELOG (straps, guards, the cart,
+  wall cut-away give, terminal chirps on the beat, the marble bag in the
+  puzzle room, still aim, the hunters' fight and Tamsin, the door sliding
+  aside, stairs, the intake scene, the third plate, a separate Prologue
+  Arts book, the boss's bar and areas, the debug chapter select).
+- The Prologue's ending: Aurora opens the lower chamber's service door,
+  the service way up (`compound_shaft.tscn`), out through a slab in the
+  mine cave's wall, the reunion (Wyr tells them about Aurora), the camp
+  at night (the Captain; the hunters if sent), "End of the Prologue", the
+  title. **The Prologue plays start to end.**
+- The Compound, stage 7: the Haywire Automaton (the landing; a glitched
+  first part with no turns; Aurora's space, `AuroraVision`; the second
+  part with Aurora on Wyr's arm, `WyrGear`; the lines after; losing
+  there: a black screen, "Try again.", the second part restarts; the
+  helmet off before the fight, flag `helmet_off`; a limp and struggling
+  up in the first part).
+- Bosses: losing isn't always the end (`FieldFight.defeat`; see "Losing to
+  bosses" in `prologue-design.md`). Ask Thiago how each boss's loss plays. Flag
+  `aurora` from there on.
+- The Compound, stage 6: the assembly hall cutscene (the Haywire
+  Automaton breaks in, Wyr sends Albert and Merlowe back, the chase down the
+  service corridor, the fall); the Haywire Automaton's look.
+- The Compound, stage 5: the terminal room (the second save terminal, on
+  the wall; the cracked window; thuds in the walls).
+- The Compound, stage 4: the storage hall (three Defective Sentries, sight
+  cones, shelves; marbles stun them or make them look at a clack).
+- The Compound, stage 3: the junction (shutter, three lamps, the floor
+  plan) and the sorting floor puzzle (blind automatons on tracks, knocked
+  down spurs onto plates; a bank shot for the third).
+- The Compound, stage 2: the intake hall, round automatons (alarm only,
+  their own pace), marbles knocking back and stunning field enemies, the
+  Defective Sentry (`defective_sentry.tscn`, its own look in
+  `enemy_figure.gd`).
+- The Compound, stage 1: the Mysterious Door opens ("Access granted"),
+  the stairs down (`compound_stairs.tscn`, from `make_compound.py`,
+  outside the repo), the intake hall's shell; `compound_decor.gd`.
+- The treasure hunters' fight (Gritt, Vessa; Tamsin out cold): their
+  scene, a set fight with its own rules (always missing, keeping away,
+  any damage or ~12 s ends it, the soldiers hold back), no Victory
+  screen, their lines after. Fights before Aurora: no enemy areas, a
+  plain Command Bar with only Wyr's turn.
 - The marble puzzle reworked (a step plate, a hole, a groove round the
   room) with hold-to-aim (a dotted line) and throws that snap to the hole
   or the funnel; the terminal's camera turns to its screen.
@@ -229,11 +270,21 @@ Last updated: 20 Nov 2026, after the Prologue's opening cutscene.
 
 - **Waiting on Thiago:** feedback on the camp's lines (the guards'
   briefing, the attack, Albert's and Merlowe's reaction).
-- **Prologue next: the rest of Floor 2** (see `prologue-design.md`, "as
-  drawn"): the fight display before Aurora (no ground markers, a simple
-  Command Bar showing only your own turn) and the treasure hunters' fight
-  (Gritt, Vessa; Tamsin unconscious; one attack each, always missing; any
-  damage or ~12 s of waiting ends it). Wyr only, for the whole Prologue.
+- **Waiting on Thiago:** a look at the boss's lines (the landing,
+  Aurora's space, after the win) and at Aurora's look in her space.
+- **Waiting on Thiago:** a look at the treasure hunters' lines (and
+  pronouns: Gritt he, Vessa and Tamsin she, Claude's choice).
+- **Prologue next: the Abandoned Subterranean Compound**, in stages (see
+  `prologue-design.md`): 1 the door and stairs (done), 2 the intake hall
+  (done: `RoundAutomaton`, marbles stun field enemies, the alarm, the
+  Defective Sentry), 3 the junction and sorting floor (done), 4 the storage hall
+  (done: sneaking, marbles stun and distract)
+  (sneaking), 5 the terminal room (done), 6 the assembly hall to the fall (done: a
+  cutscene; Albert and Merlowe leave the party), 7 the Haywire Automaton
+  (done), then the ending (done). Wyr only, for the whole Prologue.
+- **Waiting on Thiago:** the ending's lines (the way up, the reunion, the
+  camp at night, the Captain), and a play-through of the whole Prologue. The Compound's music isn't picked yet (the mines'
+  plays).
 - **Prologue next:** resting at the camp (healing) is still to come; the
   quartermaster already refills the pouch. The camp never respawns
   enemies. Stage 3b (height in fights) or Stage 4
