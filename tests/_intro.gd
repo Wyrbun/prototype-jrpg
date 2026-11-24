@@ -19,6 +19,7 @@ var asked := false
 var hl_seen := false
 var camp_checked := false
 var exit_checked := false
+var safe_checked := false
 var front_checked := false
 var stop_checked := false
 var came_checked := false
@@ -113,6 +114,14 @@ func _process(d) -> bool:
 				check(in_aisle == 0, "the aisle is clear for the Captain")
 				check(albert.get_meta("look").get("cloth") == Npc.EMPIRE_BLUE and cap.get_meta("look").get("cloth") == Npc.EMPIRE_RED, "Albert and Merlowe in blue; red is the Captain's (an officer)")
 				bus_checked = true
+			if c.shot == 10 and not safe_checked and c.current_set and c.ui.text.begins_with("As for you") and c.ui.waiting:
+				var cap := c.current_set.get_node("Captain") as Node3D
+				var w := c.current_set.get_node("Wyr") as Node3D
+				var fwd := -cap.global_transform.basis.z
+				var to := (w.global_position - cap.global_position)
+				to.y = 0
+				check(fwd.dot(to.normalized()) > 0.95, "\"As for you...\": the Captain turns to Wyr (%.2f)" % fwd.dot(to.normalized()))
+				safe_checked = true
 			if c.shot == 10 and not front_checked and c.current_set and c.ui.text.begins_with("Listen up"):
 				var cap := c.current_set.get_node("Captain") as Node3D
 				check(cap.visible and cap.position.z < -4.0, "the Captain calls everyone out from the front (z %.1f)" % cap.position.z)

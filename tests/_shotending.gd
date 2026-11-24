@@ -30,7 +30,7 @@ func _initialize():
 	FieldScene.start_entry = "from_fall"
 	FieldScene.start_party = FieldScene.PROLOGUE_PARTY
 	change_scene_to_file(FieldScene.SCENE)
-const SHOTS := {"open doors, too": "door", "smell coal": "shaft", "Wyr! You're alive": "reunion",
+const SHOTS := {"back in the mine": "slab_open", "open doors, too": "door", "smell coal": "shaft", "Wyr! You're alive": "reunion",
 	"She's called Aurora": "aurora_told", "Sit down, Wyr": "night", "voice in your head": "captain", "I'll be here": "last"}
 func save(n: String) -> void:
 	if saved.has(n): return

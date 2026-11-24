@@ -110,6 +110,8 @@ var _alert: Label3D
 ## Stunned (a marble): seconds left, and the knock still being carried out.
 var stunned_left := 0.0
 var _knock := Vector3.ZERO
+## A marble only stuns it, no knock back (a scene keeping it on its track).
+var no_knock := false
 ## Heard a noise (a marble clacking nearby): turns to look that way for a
 ## few seconds instead of going about its round.
 var heard_left := 0.0
@@ -226,7 +228,7 @@ func marble_hit(dir: Vector3) -> void:
 	if gone:
 		return
 	dir.y = 0.0
-	_knock = dir.normalized() * KNOCK_METRES
+	_knock = Vector3.ZERO if no_knock else dir.normalized() * KNOCK_METRES
 	stunned_left = STUN_SECONDS
 	if state == State.NOTICED or state == State.CHASE:
 		state = State.RETURN
@@ -266,8 +268,10 @@ func _physics_process(delta: float) -> void:
 	var want := Vector3.ZERO
 	calm_left = maxf(calm_left - delta, 0.0)
 	_alarm_wait = maxf(_alarm_wait - delta, 0.0)
-	if own_pace:
-		pace = 1.0
+	# Every enemy patrols freely, at its own steady pace (Thiago, 23 Nov:
+	# moving only when the party moves didn't work out). own_pace stays
+	# for old rooms' settings; it no longer changes anything.
+	pace = 1.0
 	if stunned_left > 0.0:
 		# Knocked back (quickly, over a quarter second), then still.
 		stunned_left -= delta
@@ -352,7 +356,7 @@ func _distance_to_leader() -> float:
 	return d.length()
 
 
-## Patrol or guard, at the leader's pace.
+## Patrol or guard (at its own pace: `pace` is always 1 now).
 func _unaware(delta: float) -> Vector3:
 	if pace <= 0.0:
 		return Vector3.ZERO

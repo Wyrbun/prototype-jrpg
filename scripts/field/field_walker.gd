@@ -85,6 +85,7 @@ func _ready() -> void:
 ## Puts it somewhere at once (a room's entry), facing a direction.
 func place(at: Vector3, face: float) -> void:
 	global_position = at
+	_last_pos = at  # (a teleport, not a walk)
 	velocity = Vector3.ZERO
 	pace = 0.0
 	facing = face
@@ -132,7 +133,15 @@ func run_to(point: Vector3, speed := 4.5) -> void:
 	await arrived
 
 
+## A follower just placed: waits where it is until the leader moves.
+var hold_till_leader_moves := false
+var _last_pos := Vector3.INF
+var _tween_pace := 0.0
+
+
 func _physics_process(delta: float) -> void:
+	if _last_pos == Vector3.INF:
+		_last_pos = global_position
 	var want := Vector3.ZERO
 	swing_left = maxf(swing_left - delta, 0.0)
 	if _scripted_to != Vector3.INF:
@@ -153,9 +162,19 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0
 	else:
 		velocity.y -= GRAVITY * delta
+	var before := global_position
 	move_and_slide()
 	var real := get_real_velocity()
-	figure.anim.speed_override = Vector2(real.x, real.z).length()
+	# In a scene the walkers are often moved by a tween, not by velocity:
+	# measure how far they really went since the last step, so their legs
+	# walk instead of them sliding along (Thiago, 23 Nov). Smoothed, since a
+	# tween on the idle step doesn't land evenly on physics steps.
+	var moved := Vector2(before.x - _last_pos.x, before.z - _last_pos.z).length() / maxf(delta, 0.001)
+	_last_pos = global_position
+	if moved > 8.0:
+		moved = 0.0  # (a teleport, not a walk)
+	_tween_pace = lerpf(_tween_pace, moved, 0.35)
+	figure.anim.speed_override = maxf(Vector2(real.x, real.z).length(), _tween_pace if _tween_pace > 0.15 else 0.0)
 	if _scripted_to != Vector3.INF:
 		flat = want  # (scripted: no easing in, it's a dash)
 		velocity.x = flat.x
@@ -186,6 +205,13 @@ func _leader_want() -> Vector3:
 func _follower_want() -> Vector3:
 	if leader == null:
 		return Vector3.ZERO
+	# Just placed (a room's entry, after a fight): stay put until the
+	# leader sets off, then fall in from here; no sliding over to the line
+	# on arrival (Thiago, 23 Nov).
+	if hold_till_leader_moves:
+		if Vector2(leader.velocity.x, leader.velocity.z).length() < 0.6:
+			return Vector3.ZERO
+		hold_till_leader_moves = false
 	var target := trail_point(leader, follow_distance)
 	var to := target - global_position
 	to.y = 0.0

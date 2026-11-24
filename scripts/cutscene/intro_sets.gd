@@ -117,16 +117,19 @@ static func dig_site() -> Node3D:
 	Props.rubble(root, Vector3(2, 0, -2), 4.5, 60, rng)
 	Props.rubble(root, Vector3(-6, 0, 1), 3.0, 30, rng)
 	# The hole: a dark pit with dirt banked round it, and the door at the bottom.
-	Props.box(root, Vector3(3.4, 0.2, 3.0), Vector3(1.5, 0.02, 2.4), Color(0.05, 0.04, 0.04))
+	# (Each layer clearly above the one under it: the pit's top and the
+	# hatch's plate were level, and flickered against each other. Thiago,
+	# 23 Nov.)
+	Props.box(root, Vector3(3.4, 0.2, 3.0), Vector3(1.5, -0.04, 2.4), Color(0.05, 0.04, 0.04))
 	for i in 10:
 		var a := TAU * i / 10.0
 		Props.box(root, Vector3(1.2, 0.5, 0.8), Vector3(1.5 + cos(a) * 2.1, 0.2, 2.4 + sin(a) * 1.9), Props.DIRT.darkened(0.15), Vector3(0, rad_to_deg(-a), 12))
 	var door := Props.node(root, Vector3(1.5, -0.05, 2.4))
 	Props.box(door, Vector3(2.2, 0.12, 1.8), Vector3(0, 0.08, 0), Props.STEEL_DARK)
-	Props.box(door, Vector3(1.8, 0.14, 1.4), Vector3(0, 0.1, 0), Props.STEEL)
-	Props.cyl(door, 0.32, 0.32, 0.08, Vector3(0, 0.2, 0), Props.STEEL_DARK, Vector3.ZERO, 8)
-	Props.box(door, Vector3(0.7, 0.06, 0.08), Vector3(0, 0.25, 0), Props.STEEL_DARK)
-	Props.box(door, Vector3(0.08, 0.06, 0.7), Vector3(0, 0.25, 0), Props.STEEL_DARK)
+	Props.box(door, Vector3(1.8, 0.14, 1.4), Vector3(0, 0.15, 0), Props.STEEL)
+	Props.cyl(door, 0.32, 0.32, 0.08, Vector3(0, 0.26, 0), Props.STEEL_DARK, Vector3.ZERO, 8)
+	Props.box(door, Vector3(0.7, 0.06, 0.08), Vector3(0, 0.32, 0), Props.STEEL_DARK)
+	Props.box(door, Vector3(0.08, 0.05, 0.7), Vector3(0, 0.335, 0), Props.STEEL_DARK)
 	# The diggers: a badger with a pickaxe breaking the rubble, a fox
 	# shovelling it out of the hole and over her shoulder.
 	var badger := Npc.make(root, {"species": "badger", "build": "stout", "height": 0.95, "outfit": "overalls",
@@ -386,14 +389,59 @@ const STANDING := [[Vector3(0.6, 0, -3.1), 0.0], [Vector3(0.6, 0, -0.7), PI], [V
 
 ## A hand strap hanging from a bar under the roof, where a standing
 ## soldier's raised right hand is (Thiago, 23 Nov: holding on to something).
-static func _strap(root: Node3D, at: Vector3, yaw: float) -> void:
+static func _strap(root: Node3D, at: Vector3, yaw: float, soldier: Combatant = null) -> void:
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
 	var hand := at + right * 0.34 + Vector3(0, 0, -0.02 if yaw == 0.0 else 0.02)
 	Props.box(root, Vector3(0.05, 0.05, 1.2), Vector3(hand.x, 2.36, hand.z), Props.STEEL)
-	Props.box(root, Vector3(0.025, 0.26, 0.025), Vector3(hand.x, 2.22, hand.z), Color(0.2, 0.18, 0.16))
-	Props.box(root, Vector3(0.12, 0.03, 0.04), Vector3(hand.x, 2.08, hand.z), Color(0.2, 0.18, 0.16))
-	Props.box(root, Vector3(0.03, 0.1, 0.04), Vector3(hand.x - 0.05, 2.12, hand.z), Color(0.2, 0.18, 0.16))
-	Props.box(root, Vector3(0.03, 0.1, 0.04), Vector3(hand.x + 0.05, 2.12, hand.z), Color(0.2, 0.18, 0.16))
+	# The strap hangs from the bar down to wherever this soldier's fist
+	# really is (they're not all the same height; a fixed strap left the
+	# shorter ones reaching for air. Thiago, 23 Nov).
+	var strap := Props.node(root, Vector3(hand.x, 0, hand.z))
+	var grip := 2.08
+	var dark := Color(0.2, 0.18, 0.16)
+	var band := Props.box(strap, Vector3(0.025, 1.0, 0.025), Vector3.ZERO, dark)
+	Props.box(strap, Vector3(0.12, 0.03, 0.04), Vector3(0, 0, 0), dark).name = "Loop"
+	Props.box(strap, Vector3(0.03, 0.1, 0.04), Vector3(-0.05, 0.04, 0), dark).name = "SideL"
+	Props.box(strap, Vector3(0.03, 0.1, 0.04), Vector3(0.05, 0.04, 0), dark).name = "SideR"
+	var place := func(top: float):
+		# The loop's bar sits in the fist, a little under its top.
+		var y := clampf(top - 0.07, 1.2, 2.2)
+		strap.position.y = y
+		band.position.y = (2.36 - y) * 0.5
+		band.scale.y = 2.36 - y
+		if is_instance_valid(soldier):
+			var arm := soldier.find_child("ArmR", true, false) as Node3D
+			if arm:
+				var fist := _fist(arm, root)
+				strap.position.x = fist.x
+				strap.position.z = fist.z
+	place.call(grip)
+	if soldier:
+		var measure := func():
+			for f in 3:
+				if not soldier.is_inside_tree():
+					return
+				await soldier.get_tree().process_frame
+			var arm := soldier.find_child("ArmR", true, false) as Node3D
+			if arm:
+				place.call(_fist(arm, root).y)
+		var go := func():
+			if soldier.is_inside_tree():
+				measure.call()
+			else:
+				soldier.tree_entered.connect(measure, CONNECT_ONE_SHOT)
+		Actor._when_ready(soldier, go)
+
+
+## The top of a raised arm (its fist), in the given node's space.
+static func _fist(arm: Node3D, space: Node3D) -> Vector3:
+	var best := Vector3(0, -99, 0)
+	for m in arm.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		var box: AABB = mi.global_transform * mi.get_aabb()
+		if box.end.y > best.y:
+			best = Vector3(box.get_center().x, box.end.y, box.get_center().z)
+	return space.to_local(best)
 
 
 static func bus_inside() -> Node3D:
@@ -441,7 +489,7 @@ static func bus_inside() -> Node3D:
 		var k := Npc.make(root, Npc.soldier_look(50 + i), spot[0], spot[1])
 		k.name = "Soldier%d" % i
 		Actor.hold_pole(k)
-		_strap(root, spot[0], spot[1])
+		_strap(root, spot[0], spot[1], k)
 		extras.append(k)
 		i += 1
 	root.set_meta("extras", extras)
@@ -471,7 +519,7 @@ static func _puff(parent: Node3D, at: Vector3, color: Color, count: int) -> void
 		var to := at + Vector3(randf_range(-0.4, 0.4), randf_range(0.2, 0.6), randf_range(-0.4, 0.4))
 		var t := bit.create_tween()
 		t.tween_property(bit, "position", to, 0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-		t.tween_property(bit, "position:y", 0.04, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		t.tween_property(bit, "position:y", 0.07, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)  # (resting just above the ground, not in it: no flicker)
 		t.tween_property(bit, "scale", Vector3.ZERO, 0.4)
 		t.tween_callback(bit.queue_free)
 

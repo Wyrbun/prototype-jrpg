@@ -820,7 +820,8 @@ func _intake_intro() -> void:
 	f.frame(automatons.map(func(a): return a.global_position) + f.party_points())
 	await f.say("Merlowe", "They're moving. On their own... after all this time.", "merlowe", f.party[2].figure, "surprised")
 	await f.say("Albert", "Round ones, keeping to that track. Like they're still on duty.", "albert", f.party[1].figure, "worried")
-	# The nearest leaves its round and rolls at the party.
+	# The nearest stops on its track and turns its eye on the party (it
+	# stays on the track: Thiago, 23 Nov).
 	var a: RoundAutomaton = automatons[0]
 	for b in automatons:
 		if b.global_position.distance_to(f.leader.global_position) < a.global_position.distance_to(f.leader.global_position):
@@ -828,23 +829,23 @@ func _intake_intro() -> void:
 	a.process_mode = Node.PROCESS_MODE_DISABLED
 	var to := f.leader.global_position - a.global_position
 	to.y = 0.0
-	var home := a.global_position  # (its place on the track, to roll back to)
-	var stop := a.global_position + to.normalized() * maxf(to.length() - 3.4, 0.0)
-	a.facing = atan2(-to.x, -to.z)
 	var head := a.get_node_or_null("Model/Eye") as Node3D
-	if head:
-		head.rotation.y = a.facing
-	var roll := create_tween()
-	roll.tween_property(a, "global_position", stop, maxf(to.length() - 3.4, 0.1) / 1.8)
-	f.frame([a.global_position, stop] + f.party_points())
-	await f.say("Albert", "It's coming this way!", "albert", f.party[1].figure, "stressed")
-	if roll.is_running():
-		await roll.finished
-	# Wyr throws, without thinking.
+	var turn := create_tween()
+	turn.tween_method(func(y: float):
+		a.facing = y
+		if head:
+			head.rotation.y = y, a.facing, a.facing + wrapf(atan2(-to.x, -to.z) - a.facing, -PI, PI), 0.6).set_trans(Tween.TRANS_SINE)
+	f.frame([a.global_position] + f.party_points())
+	await f.say("Albert", "It's stopped... it's looking right at us!", "albert", f.party[1].figure, "stressed")
+	if turn.is_running():
+		await turn.finished
+	# Wyr throws, without thinking: it's only stunned (no knock off the
+	# track).
 	f.face_toward(f.leader, a.global_position)
 	a.process_mode = Node.PROCESS_MODE_INHERIT
 	a.calm_left = 9999.0
 	a.state = FieldEnemy.State.UNAWARE
+	a.no_knock = true
 	await get_tree().create_timer(0.25).timeout
 	var from := f.tools.throw_from()
 	var dir := a.global_position - from
@@ -854,15 +855,14 @@ func _intake_intro() -> void:
 	while not a.is_stunned() and waited < 2.0:
 		await get_tree().process_frame
 		waited += get_process_delta_time()
-	await f.say("Merlowe", "You knocked it right back! It's... stopped?", "merlowe", f.party[2].figure, "surprised")
+	if not a.is_stunned():
+		a.marble_hit(dir)  # (in case the throw went wide: the scene says it hit)
+	await f.say("Merlowe", "You hit it! It's... stopped?", "merlowe", f.party[2].figure, "surprised")
 	await f.say("Albert", "Those marbles are good for more than plates, then.", "albert", f.party[1].figure, "happy")
 	while a.is_stunned():
 		await get_tree().process_frame
-	# It comes round, rolls back onto its track, sees them, and calls.
-	a.process_mode = Node.PROCESS_MODE_DISABLED
-	var back := create_tween()
-	back.tween_property(a, "global_position", home, maxf(home.distance_to(a.global_position) / 1.8, 0.1))
-	await back.finished
+	a.no_knock = false
+	# It comes round, sees them, and calls.
 	a.process_mode = Node.PROCESS_MODE_INHERIT
 	a.face_toward_point(f.leader.global_position)
 	a._sound_alarm()
@@ -1088,6 +1088,12 @@ func haywire_fight() -> Array:
 		"facing": machine.rotation.y if machine else 0.0, "name": "haywire", "display": "Haywire Automaton"}]
 
 
+## Lying after the fall: tipped onto their back (radians), lifted so they
+## don't sink into the floor (m).
+const LIE_TILT := PI / 2.0
+const LIE_LIFT := 0.14
+
+
 ## Wyr comes to; the machine climbs out of the heap; nervous, Wyr dares it.
 func landing(f: FieldScene) -> void:
 	field = f
@@ -1097,14 +1103,32 @@ func landing(f: FieldScene) -> void:
 	var wyr := f.leader.figure
 	WyrGear.break_gear(wyr)
 	f.face_toward(wyr, to_global(HEAP))
-	Actor.kneel(wyr)
+	# Flat on their back where they fell; then, slowly, up: propped on the
+	# good arm, onto a knee, a sway, standing. Only then the arm (Thiago,
+	# 23 Nov: they were kneeling from the first frame).
+	var base_y := wyr.position.y
+	wyr.rotation.x = LIE_TILT
+	wyr.position.y = base_y + LIE_LIFT
 	f.frame([wyr.global_position, to_global(HEAP)], 0.0, Vector3(0.6, 0, 1))
 	await get_tree().create_timer(1.2).timeout
 	await f._fade_to(0.0)
+	await get_tree().create_timer(1.0).timeout
+	var up := create_tween()
+	up.tween_property(wyr, "rotation:x", LIE_TILT * 0.55, 1.4).set_trans(Tween.TRANS_SINE)  # propped up
+	up.parallel().tween_property(wyr, "position:y", base_y + LIE_LIFT * 0.6, 1.4)
+	up.tween_interval(0.5)
+	up.tween_callback(func(): Actor.kneel(wyr))
+	up.tween_property(wyr, "rotation:x", 0.0, 1.2).set_trans(Tween.TRANS_SINE)  # onto a knee
+	up.parallel().tween_property(wyr, "position:y", base_y, 1.2)
+	up.tween_property(wyr, "rotation:z", 0.08, 0.35).set_trans(Tween.TRANS_SINE)  # a sway
+	up.tween_property(wyr, "rotation:z", -0.05, 0.4).set_trans(Tween.TRANS_SINE)
+	up.tween_property(wyr, "rotation:z", 0.0, 0.3)
+	up.tween_interval(0.3)
+	up.tween_callback(func(): Actor.kneel(wyr, false))
+	up.tween_interval(0.9)
+	await up.finished
 	await f.say("Wyr", "...Ow.", "wyr", wyr, "stressed")
 	await f.say("Wyr", "My arm... I can't lift it.", "wyr", wyr, "worried")
-	Actor.kneel(wyr, false)
-	await get_tree().create_timer(0.6).timeout
 	f.face_toward(wyr, to_global(_at("from_fall") + Vector3(0.9, 0, 0.6)))
 	await get_tree().create_timer(0.4).timeout
 	await f.say("Wyr", "And the shield's in pieces. Great.", "wyr", wyr, "sad")
@@ -1164,9 +1188,56 @@ func _haywire_after() -> void:
 	await f.scene_end()
 
 
+## The right arm's poses taking the helmet off (degrees, as FigureAnim's
+## extra): the hand at the helmet, lifted off, held out to the side, a
+## wind-up and the toss.
+const ARM_AT_HELM := Vector3(-150, 0, -30)
+const ARM_LIFTED := Vector3(-170, 0, -22)
+const ARM_HOLD_OUT := Vector3(-75, 0, -50)
+const ARM_WIND := Vector3(-100, 0, -30)
+const ARM_FLING := Vector3(-35, 0, -80)
+
+
+## A point at Wyr's right hand, moving with the arm (the sword's away at
+## the hip, so not the sword's own node: where it sits in the hand).
+func _right_hand(wyr: Combatant) -> Node3D:
+	var weapon := wyr.find_child("WeapR", true, false) as Node3D
+	var arm: Node3D = null
+	var at := Transform3D.IDENTITY
+	if weapon and weapon.has_meta("hand"):
+		var was: Array = weapon.get_meta("hand")
+		arm = was[0]
+		at = was[1]
+	elif weapon:
+		arm = weapon.get_parent()
+		at = weapon.transform
+	if arm == null:
+		arm = wyr.find_child("ArmR", true, false) as Node3D
+	if arm == null:
+		return null
+	var grip := Node3D.new()
+	grip.name = "HelmGrip"
+	arm.add_child(grip)
+	grip.position = at.origin
+	return grip
+
+
+## Moves Wyr's right arm to a pose over some seconds (awaitable).
+func _arm_to(wyr: Combatant, to: Vector3, seconds: float) -> void:
+	if not (is_instance_valid(wyr) and wyr.anim):
+		return
+	var from: Vector3 = wyr.anim.extra.get("ArmR", Vector3.ZERO)
+	var t := create_tween()
+	t.tween_method(func(v: Vector3):
+		if is_instance_valid(wyr) and wyr.anim:
+			wyr.anim.extra["ArmR"] = v, from, to, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await t.finished
+
+
 ## The helmet off (Thiago, 23 Nov): close on Wyr's face. The good hand
 ## (the left arm's broken) comes up and lifts the cracked helmet slowly
-## off; the ears fall free; a breath; then it's let drop and hits the floor
+## off, the ears falling free; a breath; held out to the side, then tossed
+## away, and it hits the floor
 ## with a clank, rolling onto its side. Off for the rest of the Prologue.
 func _helmet_off(f: FieldScene, wyr: Combatant) -> void:
 	var head := WyrGear.helm_point(wyr)
@@ -1177,31 +1248,43 @@ func _helmet_off(f: FieldScene, wyr: Combatant) -> void:
 	f.camera.hold_shot(head + fwd * 1.5 + right * 0.45 - Vector3(0, 0.15, 0), head - Vector3(0, 0.12, 0), 1.0)
 	Actor.sheathe(wyr)  # (the sword away: the one good hand's needed)
 	await get_tree().create_timer(1.4).timeout
-	# The hand up to the helmet.
-	wyr.anim.extra["ArmR"] = Vector3(-150, 0, -30)
-	await get_tree().create_timer(0.6).timeout
+	# The hand up to the helmet (Thiago, 23 Nov: the hand holds it and
+	# tosses it; it used to float off on its own).
+	await _arm_to(wyr, ARM_AT_HELM, 0.6)
 	var helm := WyrGear.take_off(wyr)
+	var hand := _right_hand(wyr)
+	if hand:
+		helm.reparent(hand, true)  # (in the hand from here: it goes where the hand goes)
 	# The ears tucked under it, falling free as it lifts.
 	var ears := WyrGear.ears(wyr)
 	var hang: Array = ears.map(func(e): return (e as Node3D).rotation.z)
 	for k in ears.size():
 		(ears[k] as Node3D).rotation.z = hang[k] * 0.2
-	var lift := create_tween().set_parallel()
-	lift.tween_property(helm, "global_position", helm.global_position + Vector3(0, 0.2, 0) + fwd * 0.06, 1.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	lift.tween_property(helm, "rotation:x", helm.rotation.x + deg_to_rad(-12), 1.5)
+	var free := create_tween().set_parallel()
 	for k in ears.size():
-		lift.tween_property(ears[k], "rotation:z", hang[k], 0.9).set_delay(0.5).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	await lift.finished
-	await get_tree().create_timer(0.9).timeout
-	# Let drop, to the right.
-	wyr.anim.extra["ArmR"] = Vector3(-20, 0, -40)
+		free.tween_property(ears[k], "rotation:z", hang[k], 0.9).set_delay(0.7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	await _arm_to(wyr, ARM_LIFTED, 1.5)
+	await get_tree().create_timer(0.7).timeout
+	# Down and out to the side, a look at it; then tossed away to the right.
+	await _arm_to(wyr, ARM_HOLD_OUT, 0.8)
+	await get_tree().create_timer(0.6).timeout
+	await _arm_to(wyr, ARM_WIND, 0.2)
+	_arm_to(wyr, ARM_FLING, 0.16)
+	await get_tree().create_timer(0.08).timeout
+	helm.reparent(self, true)  # (let go)
 	var land := to_global(HELMET_AT) + Vector3(0, 0.12, 0)
-	var drop := create_tween().set_parallel()
-	drop.tween_property(helm, "global_position:x", land.x, 0.5)
-	drop.tween_property(helm, "global_position:z", land.z, 0.5)
-	drop.tween_property(helm, "global_position:y", land.y, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	drop.tween_property(helm, "rotation_degrees", HELMET_LIES * 0.6, 0.5)
-	await drop.finished
+	var from := helm.global_position
+	var spin_from := helm.rotation_degrees
+	var arc := create_tween()
+	arc.tween_method(func(k: float):
+		if not is_instance_valid(helm):
+			return
+		var p := from.lerp(land, k)
+		p.y += sin(k * PI) * 0.45
+		helm.global_position = p
+		helm.rotation_degrees = spin_from.lerp(HELMET_LIES * 0.6 + Vector3(0, 0, 160), k), 0.0, 1.0, 0.6)
+	await arc.finished
+	_arm_to(wyr, Vector3.ZERO, 0.6)
 	Sfx.play("enemy_defend")
 	var roll := create_tween().set_parallel()
 	roll.tween_property(helm, "rotation_degrees", HELMET_LIES, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)

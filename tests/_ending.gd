@@ -10,6 +10,9 @@ var step := 0
 var fails := 0
 var f: FieldScene
 var lines_seen: Array = []
+var way_checked := false
+var walked_through := false
+var cart_checked := false
 const R := "res://scenes/field/rooms/"
 func check(c, l):
 	print(("OK   " if c else "FAIL ") + l)
@@ -77,8 +80,30 @@ func _process(d) -> bool:
 			check(dec.get_node_or_null("SecretWay") != null and not (f.room.get_node("Geometry/Wall_2") as CSGBox3D).use_collision, "the slab's opening in the cave wall")
 			next()
 		4:
+			if f.room_path.ends_with("mine_cave.tscn") and f.room.get_node("Decor")._nav != null:
+				var dn: FieldNav = f.room.get_node("Decor")._nav
+				for c in f.room.get_node("Decor").get_children():
+					if c is Combatant and dn.inside_obstacle((c as Node3D).global_position, 0.15):
+						walked_through = true
+				# (Wyr, once out of the way through: it runs inside the old corridor wall.)
+				if said("back in the mine") and dn.inside_obstacle(f.leader.global_position, 0.15):
+					walked_through = true
+				if f.talk_ui.text.contains("You're alive") and not cart_checked:
+					var cart: Node3D = f.room.get_node("Decor")._cart
+					cart_checked = true
+					check(cart == null or f.leader.global_position.distance_to(cart.global_position) > 1.6, "Wyr's out in the open, clear of the cart")
+			if f.room_path.ends_with("mine_cave.tscn") and not way_checked and f.talk_ui.text.contains("back in the mine"):
+				var dec = f.room.get_node("Decor")
+				var lintel_ok := true
+				for n in dec.get_node("SecretWay").get_children():
+					if n is CSGBox3D and (n as CSGBox3D).position.y > 2.0 and (n as CSGBox3D).size.z > 0.5:
+						lintel_ok = false
+				check(dec._secret_light.light_energy > 1.0 and lintel_ok and absf(dec._slab.position.x) > 1.5, "the slab's aside, the way behind lit and not hidden under a deep lintel")
+				way_checked = true
 			if not f.room_path.ends_with("outskirts.tscn"):
 				if t < 40.0: return false
+			check(way_checked, "(the way was checked)")
+			check(cart_checked and not walked_through, "nobody walks through the carts or crates at the reunion")
 			check(seen_reunion, "happy music when they find Wyr")
 			check(said("I'm back in the mine") and said("Wyr! You're alive!") and said("She's called Aurora") and said("bracer's glowing"), "the reunion: Wyr tells them about Aurora")
 			next()

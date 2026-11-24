@@ -80,12 +80,15 @@ func _process(d) -> bool:
 			check(FieldState.flag("hunters_left") and dec._carrying, "and they leave, carrying Tamsin between them")
 			var way: FieldDoor = f.room.find_child("Door_mystery", true, false)
 			check(way != null and not dec._mystery_look.is_in_group("talkable"), "no \"Go in\": you just walk through")
-			f.leader.place(way.global_position - Vector3(0, 1.5, 0), PI / 2.0)
+			# Walk into it (it used to sit inside the wall, out of reach).
+			f.leader.place(way.global_position - Vector3(0, 1.5, 0) + Vector3(2.0, 0, 0), PI / 2.0)
+			Input.action_press("move_left")
 			next()
 		2:
 			if f.changing or t < 1.0 or not f.room_path.ends_with("compound_stairs.tscn"):
 				if t < 10.0: return false
-			check(f.room_path.ends_with("compound_stairs.tscn"), "in: the stairs down")
+			Input.action_release("move_left")
+			check(f.room_path.ends_with("compound_stairs.tscn"), "in: the stairs down (walked in)")
 			check(f.room.room_name == "Abandoned Subterranean Compound", "the place's official name")
 			check(f.room.dungeon, "a dungeon (weapons out)")
 			top_y = f.leader.global_position.y

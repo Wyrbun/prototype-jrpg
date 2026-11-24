@@ -4,6 +4,121 @@ How the battle system evolved, including ideas that were tried and changed.
 Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
+## The haywire fight's static; the reunion's walks (23 Nov, night)
+
+- **Before Aurora**, while the HUD glitches, the fight has its sound: a low,
+  uneasy drone (two close tones beating) under faint static that comes and
+  goes, and a burst of static each time the HUD jolts
+  (`Ambience.glitch_loop`, `static_burst`). It stops in Aurora's space.
+  `_haywire` checks it.
+- **The reunion**: Wyr steps out of the way through and on, clear of the
+  stuck cart, instead of stopping behind it; Albert, Merlowe and the two
+  soldiers walk up round the carts and crates (the cave's walking grid)
+  and stop in an arc on the far side of Wyr from the camera, which then
+  looks at them over Wyr's shoulder: nobody stands in front of Wyr (Thiago:
+  a soldier blocked them). `_ending` checks nobody walks through anything.
+
+## The Haywire Automaton's Crush throws Wyr (23 Nov, night)
+
+- Thiago: a Crush that lands now knocks Wyr down and throws them 3.5 m
+  across the floor like a rag doll (off walls and pillars), then Wyr
+  struggles up as after any knock-down. Its tip says so. (Before Aurora the
+  area, and its red throw arrows, stay hidden.) `_haywire` checks it.
+
+## The helmet, in Wyr's hand (23 Nov, night)
+
+- Thiago: the helmet floated off on its own. Now the good hand takes hold
+  of it, lifts it off (the ears falling free), brings it down and holds it
+  out a moment, then winds up and tosses it away to the right; it arcs,
+  spinning, to the floor with a clank and rolls onto its side. The arm
+  moves smoothly between poses (`CompoundDecor._arm_to`); the helmet rides
+  a grip at the hand (`_right_hand`). `_haywire` checks it's held, then
+  tossed; `_shothaywire` gains `helm_held` and `helm_toss`.
+
+## Wyr's hair and helmet, after Thiago's art (23 Nov, night)
+
+- **The hair** follows Thiago's art of Wyr: parted in the middle at the
+  crown, locks swept to either side over the forehead, long curtains
+  framing the face down to the jaw, a short bob round the back over the
+  low ponytail. One faceted shell (`WyrGear.hair_mesh`), no strand sticking
+  up.
+- **The helmet** is the hair's own shape a size up, in steel, its rim at
+  the brow with a dark band (`WyrGear.helm_mesh`, `helm_band_mesh`; a new
+  "wyr_helm" figure part). The jump in size when it comes off is gone: the
+  outline barely changes, only the curtains appear. The cracked helmet on
+  the chamber floor is the same shape. `_haywire` checks that the two
+  match.
+
+## Play-test fixes, 23 Nov (late)
+
+- **The way out of the Compound, open.** As the slab grinds aside the
+  camera looks down the service way from above its far side (from the
+  room's own view it never showed), a cold light comes on inside, and the
+  lintel is a thin one at the cave's face (a deep one hid the way from
+  above). Then back to the room's view as Wyr steps out. `_ending` checks
+  it; `_shotending` gains a `slab_open` picture.
+- **Arriving through a door.** The followers stay where they're put until
+  the leader sets off, instead of sliding over to the line. New test
+  `_arrivehold`.
+- **Wyr's hair.** The bare-headed hair is one faceted shell in the PS1 way,
+  after Thiago's own reference sheet: from a point at the crown it curves
+  down in flat facets over the head, a pointed fringe over the forehead,
+  longer at the sides into the side locks, down the back to the ponytail
+  (it was a flat slab and boxes). `_haywire` checks it.
+
+## Play-test fixes, 23 Nov (evening)
+
+- **Walking, not sliding.** People moved by a scene (the party gathering for
+  a talk, walking somewhere together) slid along with their legs still: a
+  walker's legs now follow how far it really moved, tween or not. For a
+  story scene the others walk over to Wyr at a walking pace, and the talk
+  waits until they're there (no more snapping into place). The party's
+  scene walk is a walk now, not a jog (2.6 m/s). New test `_gatherwalk`.
+- **Tamsin carried out.** Gritt walks round to her head and Vessa to her
+  feet; they face each other, reach down, lift her together, and carry her
+  out at a slow walk as one, Gritt leading, turning the three of them
+  together. New test `_tamsincarry`.
+- **The Mysterious Door, open.** Its frame was one solid slab, so it still
+  looked shut once the halves slid aside, and the way through sat inside
+  the wall, out of reach. The frame is posts and a lintel round a dark
+  opening, and walking up to it takes you through (`_compound` now walks
+  in).
+- **The first round automaton.** It stays on its track: it stops, turns its
+  eye on the party, and Wyr's marble only stuns it (no knock back, no
+  rolling back). Albert: "It's stopped... it's looking right at us!";
+  Merlowe: "You hit it! It's... stopped?".
+- **Enemies patrol freely** again, at their own pace, whatever the party
+  does (moving only when you moved is undone; `_fieldenemy` updated).
+- **The landing.** Wyr lies flat on their back after the fall, props up,
+  gets onto a knee, sways and stands, and only then "...Ow." and the arm.
+- **The camp.** A soldier by the fire: "The Captain's been in that fuselage
+  all morning... and now he's back in it again."
+
+## The bus: the Captain turns to Wyr
+
+- Thiago, 23 Nov: on "As for you... please, keep them safe", the Captain
+  was still facing the camera. He now turns a little to his right, to Wyr,
+  before the line (checked in `_intro`).
+
+## The bus: straps down to the soldiers' hands
+
+- Thiago, 23 Nov: the standing soldiers' straps hung too high, so their
+  fists held nothing. Each strap now hangs from the bar down to that
+  soldier's own fist (they're not all the same height), measured once
+  they're posed. Two close shots of the straps added to `_shotbusinside`.
+
+## The opening: no flicker at the dig site
+
+- Thiago, 23 Nov: the dig shot flickered while they dug. The pit's top and
+  the hatch's plate were level with each other, and the dust chips came to
+  rest half in the ground; each layer now sits clearly above the one under
+  it.
+
+## The Haywire Automaton: 30% less HP
+
+- Thiago, 23 Nov: its HP goes from 640 to **448** (the second part was a
+  little long).
+
 ## Play-test fixes (Thiago, 23 Nov): the whole Prologue
 
 - **The transport:** the standing soldiers hold hand straps hanging from a

@@ -768,12 +768,35 @@ void fragment() {
 	mat.shader = sh
 	lines.material = mat
 	_glitch.add_child(lines)
+	# And the sound of it: a drone and static under the fight, a burst of
+	# static when the HUD jolts (Thiago, 23 Nov).
+	glitch_sound = _glitch_player(Ambience.glitch_loop(), GLITCH_DB)
+	glitch_sound.play()
+	_burst_sound = _glitch_player(Ambience.static_burst(), GLITCH_DB + 2.0)
+
+
+## The glitch's sounds (tests): the drone and static under it.
+var glitch_sound: AudioStreamPlayer = null
+var _burst_sound: AudioStreamPlayer = null
+const GLITCH_DB := -14.0
+
+
+func _glitch_player(stream: AudioStream, db: float) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.stream = stream
+	p.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+	var percent := Settings.sound_volume() * Settings.master_volume() / 100.0
+	p.volume_db = db + linear_to_db(maxf(percent, 0.01) / 100.0)
+	_glitch.add_child(p)
+	return p
 
 
 func _glitch_off() -> void:
 	if _glitch:
 		_glitch.queue_free()
 		_glitch = null
+	glitch_sound = null
+	_burst_sound = null
 	var ui := battle.get_node_or_null("UI") as CanvasLayer
 	if ui:
 		ui.offset = Vector2.ZERO
@@ -793,6 +816,9 @@ func _tick_glitch(delta: float) -> void:
 	var r := _rng.randf()
 	if r < 0.04:
 		ui.offset = Vector2(_rng.randf_range(-14, 14), _rng.randf_range(-3, 3))
+		if _burst_sound and not _burst_sound.playing:
+			_burst_sound.pitch_scale = _rng.randf_range(0.8, 1.3)
+			_burst_sound.play()
 	elif r < 0.10:
 		ui.offset = Vector2.ZERO
 	ui.visible = r > 0.015 or haywire_turning

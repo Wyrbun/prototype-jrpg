@@ -838,8 +838,8 @@ func _secret_way() -> void:
 		jamb.set_meta("out", wall.get_meta("out", Vector3.ZERO))
 		frame.add_child(jamb)
 	var lintel := CSGBox3D.new()
-	lintel.size = Vector3(1.7, 0.6, 1.4)
-	lintel.position = Vector3(0, 2.3, 0)
+	lintel.size = Vector3(1.7, 0.5, 0.35)  # (thin, at the cave's face: a deep one hid the way)
+	lintel.position = Vector3(0, 2.35, -0.55)
 	lintel.material = _plain(CAVE_ROCK)
 	frame.add_child(lintel)
 	var way := CSGBox3D.new()  # (the floor through the opening)
@@ -856,6 +856,10 @@ func _secret_way() -> void:
 		sidewall.use_collision = true
 		sidewall.material = _plain(CAVE_ROCK.darkened(0.3))
 		frame.add_child(sidewall)
+	# A little light inside once it's open (the way Wyr came: Aurora's glow).
+	_secret_light = Props.light(frame, Vector3(0, 1.6, 0.9), Color(0.6, 0.78, 0.9), 0.0, 4.0)
+	if FieldState.flag("reunion"):
+		_secret_light.light_energy = 1.3
 	# The slab: in the opening until it slides aside (the first time).
 	_slab = Props.node(frame, Vector3.ZERO, 0.0)
 	Props.box(_slab, Vector3(1.65, 2.2, 0.35), Vector3(0, 1.1, 0), CAVE_ROCK.darkened(0.05))
@@ -863,6 +867,35 @@ func _secret_way() -> void:
 	_slab.position = Vector3(0, 0, -0.35) if not FieldState.flag("reunion") else _slab_aside()
 	if FieldState.flag("reunion"):
 		_slab.rotation_degrees.y = 12.0
+
+
+## The reunion: the cave's walking grid (built once the way's open), the
+## area it covers (x, z), and where Wyr steps out to (in the way's space:
+## out of the opening and clear of the cart).
+var _nav: FieldNav = null
+const REUNION_AREA := Rect2(-18.0, -14.0, 36.0, 30.0)
+const REUNION_WYR := Vector3(0.6, 0.0, -3.3)
+## The direction the reunion's shot looks from, and how far and high.
+const REUNION_FROM := Vector3(1, 0, 0.6)
+const REUNION_SHOT := Vector2(4.6, 2.4)
+
+
+## Walks someone (an NPC) to a point round anything in the way, at a pace
+## (m/s); returns when they're there.
+func _walk_round(c: Combatant, to: Vector3, pace: float) -> void:
+	var points: Array = _nav.route(c.global_position, to) if _nav else [to]
+	for p in points:
+		if not (is_instance_valid(c) and is_inside_tree()):
+			return
+		var local := to_local(Vector3(p.x, c.global_position.y, p.z))
+		var dist := Vector2(local.x - c.position.x, local.z - c.position.z).length()
+		if dist < 0.05:
+			continue
+		await Actor.walk(c, local, dist / pace).finished
+
+
+## The service way's light (on as the slab slides).
+var _secret_light: Light3D = null
 
 
 func _slab_aside() -> Vector3:
@@ -900,21 +933,31 @@ func _reunion() -> void:
 	await f.scene_begin()
 	var wyr := f.leader.figure
 	var frame := get_node_or_null("SecretWay") as Node3D
-	var inside := f.leader.global_position
 	if frame:
 		# Just behind the slab (in the opening, short of the way back down),
 		# then out as it grinds aside.
 		var face := f.leader.global_rotation.y
 		f.leader.place(frame.to_global(Vector3(0, 0, 0.3)), face)
-		f.camera.release_shot()  # (the room's own view, over Wyr's shoulder: the cave's walls crowd any closer shot)
+		# From high above the way's far side, looking down it into the cave:
+		# the slab, the opening as it clears, Wyr walking out (Thiago, 23
+		# Nov: from the room's own view the way never showed).
+		f.camera.hold_shot(frame.to_global(Vector3(0.6, 7.5, 6.0)), frame.to_global(Vector3(0, 0.4, -1.0)), 0.6)
 		await get_tree().create_timer(0.8).timeout
 		_sound(MineDecor.tone(60.0, 1.2), -12.0)
 		var slide := create_tween().set_parallel()
 		slide.tween_property(_slab, "position", _slab_aside(), 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		slide.tween_property(_slab, "rotation_degrees:y", 12.0, 1.6)
+		if _secret_light:
+			slide.tween_property(_secret_light, "light_energy", 1.3, 1.6)
 		await slide.finished
-		f.leader.run_to(inside, 1.4)
-		await f.leader.arrived
+		# Out and clear of the stuck cart and the rock either side, round
+		# things, not through them (Thiago, 23 Nov: Wyr stood behind the cart).
+		_nav = FieldNav.build(get_parent(), REUNION_AREA)
+		var out := frame.to_global(REUNION_WYR)
+		for p in _nav.route(f.leader.global_position, out):
+			f.leader.run_to(Vector3(p.x, f.leader.global_position.y, p.z), 1.6)
+			await f.leader.arrived
+		f.camera.release_shot()
 	await f.say("Wyr", "...The mine. I'm back in the mine.", "wyr", wyr, "surprised")
 	await f.say("Aurora", "Just as I thought. Those old service ways go everywhere.", "aurora", null)
 	# Voices from the tunnel; lanterns coming.
@@ -925,19 +968,37 @@ func _reunion() -> void:
 	var s2 := Npc.make(self, Npc.soldier_look(32, {"hat": "helmet", "tool": "lantern"}), from + Vector3(0.6, 0, 2.0), PI)
 	for c in [s1, s2]:
 		Props.light(c, Vector3(0.3, 1.0, -0.3), Color(1.0, 0.75, 0.45), 1.2, 5.0)
-	var meet := to_local(f.leader.global_position)
 	# Happy music (Thiago, 23 Nov): they've found Wyr.
 	FieldScene.music_hold = "reunion"
 	Sfx.music("reunion")
 	await f.say("Merlowe", "...over here! I heard something over here!", "merlowe", merlowe)
 	f.face_toward(wyr, to_global(from))
-	f.frame([f.leader.global_position, to_global(from + Vector3(0, 0, -2.0))], 1.0, Vector3(1, 0, 0.6))
-	var walks := [Actor.walk(albert, meet + Vector3(1.4, 0, 1.6), 2.4), Actor.walk(merlowe, meet + Vector3(2.0, 0, 0.4), 2.2),
-		Actor.walk(s1, meet + Vector3(2.8, 0, 2.6), 2.8), Actor.walk(s2, meet + Vector3(3.4, 0, 1.2), 2.9)]
-	await walks[2].finished
+	f.frame([f.leader.global_position, to_global(from + Vector3(0, 0, -2.0))], 1.0, REUNION_FROM)
+	# They walk up round the carts and crates, not through them (Thiago, 23
+	# Nov).
+	if _nav == null:
+		_nav = FieldNav.build(get_parent(), REUNION_AREA)
+	var lead := f.leader.global_position
+	# Everyone stops in an arc on the far side of Wyr from the camera, so
+	# nobody stands between it and Wyr (Thiago, 23 Nov); then the camera
+	# looks at Wyr from REUNION_FROM with them all behind.
+	var to_cam := REUNION_FROM.normalized()
+	var side := Vector3(-to_cam.z, 0, to_cam.x)
+	var left := [4]
+	var spots := [lead - to_cam * 1.3 - side * 0.8, lead - to_cam * 1.3 + side * 0.8,
+			lead - to_cam * 2.1 - side * 1.6, lead - to_cam * 2.1 + side * 1.6]
+	for w in [[albert, spots[0], 1.2], [merlowe, spots[1], 1.25], [s1, spots[2], 1.1], [s2, spots[3], 1.1]]:
+		var go := func():
+			await _walk_round(w[0], w[1], w[2])
+			left[0] -= 1
+		go.call()
+	while left[0] > 0 and is_inside_tree():
+		await get_tree().process_frame
 	for c in [albert, merlowe, s1, s2]:
 		f.face_toward(c, f.leader.global_position)
-	f.face_toward(wyr, albert.global_position)
+	f.face_toward(wyr, (albert.global_position + merlowe.global_position) / 2.0)
+	var middle := (lead + albert.global_position + merlowe.global_position) / 3.0
+	f.camera.hold_shot(lead + to_cam * REUNION_SHOT.x + Vector3(0, REUNION_SHOT.y, 0), middle + Vector3(0, 1.0, 0), 0.8)
 	await f.say("Merlowe", "Wyr! You're alive!", "merlowe", merlowe, "surprised")
 	await f.say("Albert", "We brought help, like we said... wait, where did you come from? That wall was solid rock!", "albert", albert, "surprised")
 	await f.say("Wyr", "There's a way through. It goes all the way down to the ruins.", "wyr", wyr)

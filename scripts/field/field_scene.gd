@@ -547,6 +547,7 @@ func place_party(at: Vector3, face: float) -> void:
 	for i in range(1, party.size()):
 		var behind := FieldWalker.trail_point(leader, SPACING * i)
 		party[i].place(behind + Vector3(0, 0.05, 0), face)
+		party[i].hold_till_leader_moves = true
 	_settle_frames = SETTLE_FRAMES
 
 
@@ -560,6 +561,7 @@ func place_party_at(spots: Array, face: float) -> void:
 	leader.lay_trail_through(back)
 	for i in range(1, mini(party.size(), spots.size())):
 		party[i].place(Vector3(spots[i]) + Vector3(0, 0.05, 0), face)
+		party[i].hold_till_leader_moves = true
 	_settle_frames = SETTLE_FRAMES
 
 
@@ -784,13 +786,18 @@ func _ambient_chatter() -> void:
 ## A scene starts on the field: the party stops, the letterbox comes in.
 ## (A room's decor runs its own scenes with these: say, the camera's
 ## hold_shot, Actor walks and gestures.)
+## How fast the others walk over to Wyr for a scene (m/s).
+const GATHER_PACE := 2.0
+
+
 func scene_begin(letterbox := true) -> void:
 	in_scene = true
 	stop_chatter()
 	talk_ui.remark = false
 	_remark_left = 0.0
+	var gather := 0.0
 	if letterbox:
-		_gather_party()
+		gather = _gather_party()
 	_set_frozen(true)
 	for walker in party:
 		walker.steer = Vector3.ZERO
@@ -800,16 +807,19 @@ func scene_begin(letterbox := true) -> void:
 		var tween := create_tween()
 		tween.tween_property(talk_ui, "bars", 1.0, 0.35)
 		await tween.finished
+		if gather > 0.35:
+			await get_tree().create_timer(gather - 0.35 + 0.15).timeout
 
 
 ## For a story scene the others step up beside Wyr (Albert on the left,
 ## Merlowe on the right, a little behind), so they're in the shot when they
 ## speak. Where that spot's blocked, they stay where they are.
-func _gather_party() -> void:
+func _gather_party() -> float:
 	var fwd := leader.flat_forward()
 	var right := Vector3(-fwd.z, 0, fwd.x)
 	var decor := room.get_node_or_null("Decor")
 	var nav: FieldNav = decor.get("nav") if decor and "nav" in decor else null
+	var longest := 0.0
 	for i in range(1, party.size()):
 		var side := -1.0 if i == 1 else 1.0
 		var spot := leader.global_position + right * side * 0.95 - fwd * 0.35
@@ -817,18 +827,30 @@ func _gather_party() -> void:
 			continue
 		var walker := party[i]
 		walker.velocity = Vector3.ZERO
+		spot.y = walker.global_position.y
+		var d := spot - walker.global_position
+		d.y = 0.0
+		if d.length() < 0.1:
+			walker.facing = leader.facing
+			continue
+		# They walk over at a walking pace (their legs going: FieldWalker
+		# measures tweened moves), turn to the front, and only then does
+		# the talking start (they used to be dragged across in a blink.
+		# Thiago, 23 Nov).
+		var secs := clampf(d.length() / GATHER_PACE, 0.3, 2.5)
+		longest = maxf(longest, secs)
+		walker.facing = atan2(-d.x, -d.z)
 		var tween := walker.create_tween()
-		tween.tween_property(walker, "global_position", spot, 0.45).set_trans(Tween.TRANS_SINE)
-		walker.facing = leader.facing
-		if walker.figure and walker.figure.anim:
-			walker.figure.anim.speed_override = 2.0
-			tween.tween_callback(func(): walker.figure.anim.speed_override = -1.0)
+		tween.tween_property(walker, "global_position", spot, secs)
+		var face := leader.facing
+		tween.tween_callback(func(): walker.facing = face)
+	return longest
 
 
 ## In a scene: the party walks over to `spot` (the leader along the room's
 ## walking grid if it has one, round things; the others falling in either
 ## side) and turns to face `look_at`. Returns when they're there.
-func walk_party_to(spot: Vector3, look_at: Vector3, speed := 3.2) -> void:
+func walk_party_to(spot: Vector3, look_at: Vector3, speed := 2.6) -> void:
 	var decor := room.get_node_or_null("Decor")
 	var nav: FieldNav = decor.get("nav") if decor and "nav" in decor else null
 	var path: Array = [spot]

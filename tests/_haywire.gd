@@ -15,6 +15,9 @@ var f: FieldScene
 var b: BattleArena
 var dir: FieldFightDirector
 var lines_seen: Array = []
+var up_checked := false
+var held_seen := false
+var tossed_seen := false
 var vision_lines: Array = []
 var saw_vision := false
 var lowest := 9999
@@ -67,6 +70,12 @@ func _process(d) -> bool:
 		print("FAILS: ", fails)
 		quit()
 		return true
+	if f and is_instance_valid(f) and not tossed_seen:
+		var hh := f.find_child("WyrHelmet", true, false) as Node3D
+		if hh and hh.get_parent() and hh.get_parent().name == "HelmGrip":
+			held_seen = true
+		elif hh and held_seen and hh.get_parent() is CompoundDecor:
+			tossed_seen = true
 	match step:
 		0:
 			f = find(FieldScene)
@@ -79,12 +88,20 @@ func _process(d) -> bool:
 			var wyr := f.leader.figure
 			check(hidden_box(wyr, Vector3(0.07, 0.14, 0.18)) and hidden_box(wyr, Vector3(0.07, 0.62, 0.44)), "the fall: the plume and the shield gone")
 			check(FieldState.respawn_room.ends_with("compound_lower.tscn"), "the respawn point moves here")
+			check(wyr.rotation.x > 1.2 and not said("Ow"), "Wyr lies flat on their back, saying nothing yet")
 			next()
+		2 when not up_checked:
+			var wyr := f.leader.figure
+			if said("Ow") and not up_checked:
+				check(absf(wyr.rotation.x) < 0.05 and t > 4.0, "then slowly up (%.1f s), standing before \"...Ow.\"" % t)
+				up_checked = true
+			return false
 		2:
 			b = find(BattleArena)
 			if b == null: return false
 			check(said("My arm") and said("shield's in pieces") and said("you too?") and said("Come at me"), "Wyr comes to, hurt; the machine climbs out; Wyr dares it")
 			check(FieldState.flag("helmet_off"), "the helmet comes off before the fight")
+			check(held_seen and tossed_seen, "held in Wyr's hand, then tossed to the floor (not floating off)")
 			next()
 		3:
 			if t < 1.0: return false
@@ -94,16 +111,26 @@ func _process(d) -> bool:
 			check(boss.display_name == "Haywire Automaton" and boss.boss, "the fight: the Haywire Automaton (a boss)")
 			check(dir.haywire_part == 1 and not b.timeline_bar.visible, "first part: no Command Bar")
 			check(dir._glitch != null, "the HUD glitches")
+			check(dir.glitch_sound != null and dir.glitch_sound.playing and (dir.glitch_sound.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD and dir._burst_sound != null, "and sounds it: a droning, static loop, static bursts with the jolts")
 			check(dir.no_guard(), "no Parry or Defend (no shield)")
 			check(wyr.move_speed < 2.0, "Wyr moves very slowly (%.1f)" % wyr.move_speed)
 			check(boss.skills.size() == 1 and boss.skills[0].skill_name == "Crush", "the machine only Crushes")
+			check(boss.skills[0].launch >= b.knockdown_push, "a Crush that lands throws Wyr down like a rag doll (%.1f m)" % boss.skills[0].launch)
 			check(not dir.fight.can_escape, "no escaping")
 			floor_hp = wyr.hp_floor
 			check(floor_hp == int(ceil(wyr.max_hp * 0.1)), "HP floor at a tenth (%d)" % floor_hp)
 			wyr.take_damage(wyr.max_hp * 5, false)
 			check(wyr.hp == floor_hp and not wyr.is_down, "a huge hit leaves Wyr at the floor, standing")
 			check(hidden_box(wyr, Vector3(0.07, 0.14, 0.18)) and WyrGear._helm(wyr).size() >= 2 and WyrGear._helm(wyr).all(func(mi): return not mi.visible), "in the fight: no helmet (dome, rim)")
-			check(wyr.find_child("WyrHairTop", true, false) != null, "Wyr's hair, bare-headed")
+			var dome: MeshInstance3D = WyrGear._helm(wyr).filter(func(mi): return mi.mesh.get_meta("wyr_helm") == "dome")[0]
+			var hair_mi := wyr.find_child("WyrHairTop", true, false) as MeshInstance3D
+			var db: AABB = dome.transform * dome.get_aabb()
+			var hb2: AABB = hair_mi.transform * hair_mi.get_aabb()
+			check(absf(db.size.x - hb2.size.x) < 0.05 and absf(db.end.y - hb2.end.y) < 0.04, "the helmet's the hair's shape a size up: no jump when it comes off (width %.2f / %.2f, top %.2f / %.2f)" % [db.size.x, hb2.size.x, db.end.y, hb2.end.y])
+			var hair_top := wyr.find_child("WyrHairTop", true, false) as MeshInstance3D
+			check(hair_top != null, "Wyr's hair, bare-headed")
+			var hb: AABB = hair_top.get_aabb() if hair_top else AABB()
+			check(hair_top and hair_top.mesh is ArrayMesh and hb.end.y > 0.47 and hb.position.y < 0.15 and hb.size.x > 0.34, "one faceted shell from the crown down over the head (%.2f to %.2f)" % [hb.position.y, hb.end.y])
 			wyr.hp = floor_hp + 6
 			wyr.set_meta("knocked", 0.05)  # (knocked down: struggling up after)
 			next()
@@ -135,6 +162,7 @@ func _process(d) -> bool:
 		5:
 			if dir.haywire_turning: return false
 			check(vision_lines.any(func(l): return String(l[1]).contains("still fight")), "Aurora asks if Wyr can still fight")
+			check(dir.glitch_sound == null, "the drone and static stop in Aurora's space")
 			check(vision_lines.any(func(l): return String(l[1]).contains("They're counting on me")), "Wyr's answer (the choice)")
 			check(vision_lines.any(func(l): return String(l[1]).contains("goddess")), "Wyr takes her for a goddess")
 			check(vision_lines.any(func(l): return String(l[0]) == "Aurora"), "she names herself")

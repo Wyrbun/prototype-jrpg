@@ -350,7 +350,11 @@ func _hunters() -> void:
 		var d := Props.node(self, at, rad_to_deg(atan2(-out.x, -out.z)))
 		mystery_door = d
 		var metal := Color(0.36, 0.37, 0.39)
-		Props.box(d, Vector3(3.6, 3.4, 0.3), Vector3(0, 1.7, 0.05), STONE_DARK)
+		# The frame: two posts and a lintel round the way through (it was one
+		# solid slab, so the open door still looked shut. Thiago, 23 Nov).
+		for side in [-1.0, 1.0]:
+			Props.box(d, Vector3(0.35, 3.4, 0.3), Vector3(side * 1.625, 1.7, 0.05), STONE_DARK)
+		Props.box(d, Vector3(2.9, 0.4, 0.3), Vector3(0, 3.2, 0.05), STONE_DARK)
 		Props.box(d, Vector3(2.9, 2.95, 0.04), Vector3(0, 1.5, 0.12), Color(0.02, 0.02, 0.025))  # dark behind
 		# Two halves (they slide apart into the frame when it opens), the
 		# round seal over the seam.
@@ -584,7 +588,10 @@ func _door_way_open() -> void:
 	door.add_child(shape)
 	var doors := get_parent().get_node_or_null("Doors")
 	(doors if doors else self).add_child(door)
-	door.global_position = to_global(_door_at + _door_out * 0.6 + Vector3(0, 1.5, 0))
+	# (Reaching out into the room: the wall behind is solid, so a trigger
+	# inside it couldn't be walked into. Thiago, 23 Nov: stuck at the door.)
+	box.size = Vector3(2.8, 3.0, 0.5)
+	door.global_position = to_global(_door_at - _door_out * 0.05 + Vector3(0, 1.5, 0))
 	door.rotation.y = atan2(-_door_out.x, -_door_out.z)
 	if field:
 		door.entered_by_leader.connect(field._on_door)
@@ -787,47 +794,115 @@ func _carry_out() -> void:
 		_tamsin_solid = null
 	for c in [gritt, vessa]:
 		Actor.sheathe(c)
-	# Gritt at her head, Vessa at her feet, lifting her.
-	var t := tamsin.position
-	var head_end := t + Vector3(0, 0, -0.9)
-	var feet_end := t + Vector3(0, 0, 1.0)
-	var lift := create_tween().set_parallel()
-	lift.tween_property(gritt, "position", head_end + Vector3(0, 0, -0.3), 0.8)
-	lift.tween_property(vessa, "position", feet_end + Vector3(0, 0, 0.3), 0.8)
-	await lift.finished
+	# Gritt walks round to her head, Vessa to her feet (Tamsin lies along
+	# +z from her feet, head toward the wall); they turn to her, bend, and
+	# lift her together; then out at a slow walk, Gritt leading, turning
+	# the three of them as one (Thiago, 23 Nov: they used to slide and
+	# snap about).
+	var feet := Vector3(tamsin.position.x, 0, tamsin.position.z)
+	var head := feet + Vector3(0, 0, TAMSIN_LONG)
+	var mid := (feet + head) / 2.0
+	var head_spot := head + Vector3(0, 0, CARRY_GAP)
+	var feet_spot := feet + Vector3(0, 0, -CARRY_GAP)
+	# (Each round her side, not over her: a corner out to the east first.)
+	var left := [2]
+	for w in [[gritt, head_spot], [vessa, feet_spot]]:
+		var c: Combatant = w[0]
+		var spot: Vector3 = w[1]
+		var go := func():
+			await _walk_via(c, [Vector3(mid.x + 0.75, 0, c.position.z), Vector3(mid.x + 0.75, 0, spot.z), spot], 1.1)
+			left[0] -= 1
+		go.call()
+	while left[0] > 0 and is_inside_tree():
+		await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	# Facing each other across her; reach down, a beat, then up together.
+	for c in [gritt, vessa]:
+		var look: Vector3 = mid - c.position
+		c.rotation.y = atan2(-look.x, -look.z)
+		if c.anim:
+			c.anim.extra["ArmL"] = Vector3(-35, 0, 8)
+			c.anim.extra["ArmR"] = Vector3(-35, 0, -8)
+	await get_tree().create_timer(0.6).timeout
+	if not is_inside_tree():
+		return
+	var up := create_tween().set_parallel()
+	up.tween_property(tamsin, "position:y", CARRY_Y, 0.9).set_trans(Tween.TRANS_SINE)
+	await up.finished
 	for c in [gritt, vessa]:
 		if c.anim:
-			c.anim.extra["ArmL"] = Vector3(-55, 0, 8)
-			c.anim.extra["ArmR"] = Vector3(-55, 0, -8)
-	var up := create_tween()
-	up.tween_property(tamsin, "position:y", 0.85, 0.7)
-	await up.finished
-	# Out the way the party came in, at a slow walk; Tamsin between them.
+			c.anim.extra["ArmL"] = Vector3(-60, 0, 8)
+			c.anim.extra["ArmR"] = Vector3(-60, 0, -8)
+	await get_tree().create_timer(0.4).timeout
+	# Out the way the party came in. The carry: a middle point that walks
+	# the path, a heading that turns toward each leg (no faster than they
+	# could swing her round), Gritt ahead at her head, Vessa behind.
 	var exit := _at("door_west") + Vector3(3.0, 0, 0)
 	var path := [_at("centre") + Vector3(4.0, 0, 0.6), _at("at_west"), exit]
+	var heading := atan2(-(head - feet).x, -(head - feet).z)  # toward her head
+	var at := mid
 	for p in path:
-		var mid := (gritt.position + vessa.position) / 2.0
-		var dir: Vector3 = (p - mid)
-		dir.y = 0.0
-		if dir.length() < 0.1:
-			continue
-		var yaw := atan2(-dir.x, -dir.z)
-		var half := dir.normalized() * 0.95
-		var secs := dir.length() / 0.9
-		var w := create_tween().set_parallel()
-		w.tween_property(gritt, "position", p + half, secs)
-		w.tween_property(vessa, "position", p - half, secs)
-		w.tween_property(tamsin, "position", Vector3(p.x, 0.85, p.z), secs)
-		w.tween_property(tamsin, "rotation:y", yaw, 0.5)
-		for c in [gritt, vessa]:
-			c.rotation.y = yaw
-		await w.finished
+		var goal := Vector3(p.x, 0, p.z)
+		while is_inside_tree():
+			var d := get_process_delta_time()
+			var to := goal - at
+			to.y = 0.0
+			if to.length() < 0.05:
+				break
+			var want := atan2(-to.x, -to.z)
+			heading = rotate_toward(heading, want, deg_to_rad(CARRY_TURN) * d)
+			var off := absf(wrapf(want - heading, -PI, PI))
+			# (Mostly round first, then on: no walking sideways.)
+			var pace := CARRY_PACE * clampf(1.0 - off / deg_to_rad(50.0), 0.0, 1.0)
+			at += to.normalized() * minf(pace * d, to.length())
+			_place_carry(at, heading, maxf(pace, 0.5 if off > 0.05 else 0.0))
+			await get_tree().process_frame
 		if not is_inside_tree():
 			return
 	for c in [gritt, vessa, tamsin]:
 		if is_instance_valid(c):
 			c.queue_free()
 	_carrying = false
+
+
+## How long Tamsin is lying down, the gap to each carrier, how high she's
+## carried, and their pace (m/s) and turning (°/s) while carrying her.
+const TAMSIN_LONG := 0.85
+const CARRY_GAP := 0.35
+const CARRY_Y := 0.8
+const CARRY_PACE := 0.8
+const CARRY_TURN := 50.0
+
+
+## The three of them, carrying: Tamsin's middle at `at`, facing `heading`.
+func _place_carry(at: Vector3, heading: float, pace: float) -> void:
+	var fwd := Vector3(-sin(heading), 0, -cos(heading))
+	var half := TAMSIN_LONG / 2.0
+	gritt.position = at + fwd * (half + CARRY_GAP)
+	vessa.position = at - fwd * (half + CARRY_GAP)
+	gritt.rotation.y = heading
+	vessa.rotation.y = heading
+	# Her feet are her pivot: they trail behind, her head goes first.
+	tamsin.position = Vector3(at.x, CARRY_Y, at.z) - fwd * half
+	tamsin.rotation = Vector3(PI / 2.0, 0.0, 0.0)
+	tamsin.rotate_y(heading - PI)
+	for c in [gritt, vessa]:
+		if c.anim:
+			c.anim.speed_override = pace
+
+
+## Walks someone through points at a pace (legs going); awaitable.
+func _walk_via(c: Combatant, points: Array, pace: float) -> void:
+	for p in points:
+		if not is_instance_valid(c) or not is_inside_tree():
+			return
+		var to := Vector3(p.x, c.position.y, p.z)
+		var dist := Vector2(to.x - c.position.x, to.z - c.position.z).length()
+		if dist < 0.05:
+			continue
+		var t := Actor.walk(c, to, dist / pace)
+		await t.finished
 
 
 ## After the door's open, the party won't leave by the way they came in:

@@ -10,6 +10,8 @@ const RATE := 22050
 
 static var _bus: AudioStreamWAV = null
 static var _fire: AudioStreamWAV = null
+static var _glitch: AudioStreamWAV = null
+static var _burst: AudioStreamWAV = null
 
 
 static func bus_loop() -> AudioStreamWAV:
@@ -108,3 +110,62 @@ static func campfire_loop() -> AudioStreamWAV:
 	_fire.loop_begin = 0
 	_fire.loop_end = n
 	return _fire
+
+
+## The haywire fight before Aurora (Thiago, 23 Nov: sounds to go with the
+## HUD glitching): a low, uneasy drone (two close tones beating against
+## each other, a slow swell) under a bed of faint static that comes and
+## goes in waves.
+static func glitch_loop() -> AudioStreamWAV:
+	if _glitch:
+		return _glitch
+	var seconds := 6.0
+	var n := int(RATE * seconds)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2311
+	var hiss := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		# The drone: 55 Hz against 57.5 Hz (a slow beat), a fifth above,
+		# swelling over the loop (whole cycles, so it loops cleanly).
+		var swell := 0.75 + 0.25 * sin(TAU * t / 6.0)
+		var v := (0.2 * sin(TAU * 55.0 * t) + 0.16 * sin(TAU * 57.5 * t) + 0.05 * sin(TAU * 82.5 * t)) * swell
+		# Static: bright noise, in waves, now and then breaking up.
+		hiss = lerpf(rng.randf() * 2.0 - 1.0, hiss, 0.35)
+		var wave := 0.5 + 0.5 * sin(TAU * t / 3.0 + 1.0)
+		var chop := 1.0 if fmod(t * 31.0, 1.0) < 0.7 else 0.3
+		v += 0.12 * hiss * wave * chop
+		var edge := minf(minf(t, seconds - t) / 0.05, 1.0)
+		v = lerpf((0.2 * sin(TAU * 55.0 * t) + 0.16 * sin(TAU * 57.5 * t) + 0.05 * sin(TAU * 82.5 * t)) * swell, v, edge)
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 30000.0))
+	_glitch = AudioStreamWAV.new()
+	_glitch.format = AudioStreamWAV.FORMAT_16_BITS
+	_glitch.mix_rate = RATE
+	_glitch.data = data
+	_glitch.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_glitch.loop_begin = 0
+	_glitch.loop_end = n
+	return _glitch
+
+
+## A short burst of static (the HUD jolting).
+static func static_burst() -> AudioStreamWAV:
+	if _burst:
+		return _burst
+	var n := int(RATE * 0.18)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for i in n:
+		var t := float(i) / RATE
+		var env := clampf(t / 0.01, 0.0, 1.0) * clampf((0.18 - t) / 0.06, 0.0, 1.0)
+		var gate := 1.0 if fmod(t * 60.0, 1.0) < 0.6 else 0.2
+		data.encode_s16(i * 2, int((rng.randf() * 2.0 - 1.0) * 0.5 * env * gate * 30000.0))
+	_burst = AudioStreamWAV.new()
+	_burst.format = AudioStreamWAV.FORMAT_16_BITS
+	_burst.mix_rate = RATE
+	_burst.data = data
+	return _burst

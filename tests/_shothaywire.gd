@@ -69,7 +69,9 @@ func _process(d):
 			if not has_meta("h0"): set_meta("h0", t)
 			if t > float(get_meta("h0")) + 0.3: save("helm_hand")
 			if t > float(get_meta("h0")) + 1.6: save("helm_lift")
-			if t > float(get_meta("h0")) + 2.8: save("helm_drop")
+			if t > float(get_meta("h0")) + 3.3: save("helm_held")
+			if t > float(get_meta("h0")) + 4.0: save("helm_toss")
+			if t > float(get_meta("h0")) + 4.6: save("helm_drop")
 	if f and is_instance_valid(f):
 		talk(f.talk_ui, d, {"My arm": "landing", "Come at me": "dare", "Is it... done": "after"})
 		if saved.has("after") and not f.in_scene:

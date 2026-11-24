@@ -1,6 +1,6 @@
 extends SceneTree
-# Field enemies (Prologue Stage 2): unaware enemies move only while the
-# leader moves, at its pace (Sneak: half); they see in a cone (walls block
+# Field enemies (Prologue Stage 2): unaware enemies patrol at their own
+# pace (they used to move only while the leader moved; undone 23 Nov); they see in a cone (walls block
 # it), notice, chase, touch (caught), give up when outrun and walk back;
 # circle enemies only notice running; the field swing gives an ambush from
 # behind an unaware enemy, a normal start otherwise; re-entering a room
@@ -54,7 +54,7 @@ func _process(d) -> bool:
 			mark_face = kob.facing
 		1:
 			if wait(1.0): return false
-			check(rat.global_position.distance_to(mark) < 0.01 and is_equal_approx(kob.facing, mark_face), "standing still: unaware enemies freeze")
+			check(rat.global_position.distance_to(mark) > 0.5, "standing still: unaware enemies patrol on anyway (Thiago, 23 Nov)")
 			f.leader.place(Vector3(-6.5, 0, 4.5), 0.0)
 			f.camera.yaw = 0.0
 			Input.action_press("sneak")
@@ -82,7 +82,7 @@ func _process(d) -> bool:
 			release_all()
 			var moved_full := rat.global_position.distance_to(mark)
 			check(mark_face > 0.95, "full speed: pace 1 (%.2f)" % mark_face)
-			check(moved_full > 1.3 and absf(moved_sneak / moved_full - FieldScene.SNEAK_SHARE) < 0.12, "the patrol keeps the leader's pace (%.2f m sneaking, %.2f m walking)" % [moved_sneak, moved_full])
+			check(moved_full > 1.3 and absf(moved_sneak - moved_full) < 0.15, "the patrol keeps its own pace, whatever the leader does (%.2f m sneaking, %.2f m walking)" % [moved_sneak, moved_full])
 			check(rat.state == FieldEnemy.State.UNAWARE and kob.state == FieldEnemy.State.UNAWARE, "out of sight: nobody noticed")
 			check(not is_equal_approx(kob.facing, PI), "the guard looks about while the leader moves (%.2f)" % kob.facing)
 			# In front of the Kobold, standing still: seen.

@@ -874,7 +874,7 @@ func _set_lines() -> void:
 		"guard_e": [["Guard", "If you hear the bell up here, don't come running out. Come out careful.", "soldier2", "worried"]],
 		"fire_1": [["Soldier", "First hot meal in three days. Don't tell the quartermaster I said it was good, he'll start rationing it.", "soldier", "happy"]],
 		"fire_2": [["Soldier", "They say the ruins hum at night. I say it's the wind in the shafts. Probably.", "soldier2", "worried"]],
-		"fire_3": [["Soldier", "The Captain's been in that fuselage all morning. Whatever this is, it's bigger than a few missing diggers.", "soldier", "neutral"]],
+		"fire_3": [["Soldier", "The Captain's been in that fuselage all morning... and now he's back in it again. Whatever this is, it's bigger than a few missing diggers.", "soldier", "neutral"]],
 		"idle_1": [["Soldier", "The Captain? Fair, but hard. Do your job and he'll have your back.", "soldier", "neutral"]],
 		"idle_2": [["Soldier", "Don't wander past the fence. The road's not as quiet as it looks.", "soldier2", "neutral"]],
 	}

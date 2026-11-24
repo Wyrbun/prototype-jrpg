@@ -68,7 +68,7 @@ func _process(d) -> bool:
 			var dec = decor()
 			check(FieldState.flag("compound_intake_seen") and f.in_scene, "coming in: the scene, straight away (Wyr can't walk off)")
 			var still: bool = dec.automatons.all(func(a): return a.process_mode == Node.PROCESS_MODE_DISABLED or a.global_position.distance_to(start_pos[dec.automatons.find(a)]) < 3.6)
-			check(still, "the automatons hold still for it (one rolls out)")
+			check(still, "the automatons hold still for it (none leaves the track)")
 			next()
 		2:
 			if not f.in_scene and t < 2.0: return false
@@ -84,9 +84,9 @@ func _process(d) -> bool:
 					knocked = maxf(knocked, a.global_position.distance_to(round_at))
 			b = find(BattleArena)
 			if b == null: return false
-			check(said("moving. On their own") and said("still on duty") and said("coming this way"), "Merlowe and Albert see them; one comes at them")
-			check(stunned_seen, "Wyr's marble knocks it back and stuns it")
-			check(said("knocked it right back") and said("more than plates"), "the party sees the marble can do that")
+			check(said("moving. On their own") and said("still on duty") and said("looking right at us"), "Merlowe and Albert see them; one stops and looks at them")
+			check(stunned_seen and knocked < 0.1, "Wyr's marble stuns it, and it stays on its track (moved %.2f)" % knocked)
+			check(said("You hit it") and said("more than plates"), "the party sees the marble can do that")
 			check(said("coming out of it") and said("called for help"), "it calls a sentry out of the wall")
 			next()
 		4:

@@ -100,10 +100,12 @@ static func build(c: Combatant) -> bool:
 				["box", Vector3(0.13, 0.46, 0.14), Vector3(0.36, 0.08, -0.04), Vector3(-25, 0, 6), DARK_STEEL],
 				["ball", 0.16, 6, Vector3(-0.34, 0.38, 0), Vector3.ZERO, STEEL],
 				["ball", 0.16, 6, Vector3(0.34, 0.38, 0), Vector3.ZERO, STEEL],
-				# open-faced helm: a dome cap, a nose guard, the plume
-				["oval", Vector3(0.2, 0.14, 0.21), 8, Vector3(0, 0.8, 0.01), Vector3.ZERO, STEEL],
-				["cyl", 0.205, 0.205, 0.05, 8, Vector3(0, 0.765, 0.01), Vector3.ZERO, DARK_STEEL],
-				["box", Vector3(0.07, 0.14, 0.18), Vector3(0, 0.98, 0.04), Vector3.ZERO, main],
+				# open-faced helm: a dome cap close to the head (Thiago, 23 Nov:
+				# the jump in size when it comes off felt off), its rim, the plume
+				# (the shape of Wyr's hair, a size up: WyrGear.helm_mesh)
+				["wyr_helm", "dome", 0, Vector3(0, 0.75, 0), Vector3.ZERO, STEEL],
+				["wyr_helm", "band", 0, Vector3(0, 0.75, 0), Vector3.ZERO, DARK_STEEL],
+				["box", Vector3(0.07, 0.14, 0.18), Vector3(0, 1.0, 0.02), Vector3.ZERO, main],
 				# kite shield on the left arm, in the class colour with a gold cross
 				["box", Vector3(0.07, 0.62, 0.44), Vector3(-0.5, 0.0, -0.12), Vector3(0, -12, 0), main],
 				["box", Vector3(0.08, 0.5, 0.07), Vector3(-0.51, 0.02, -0.13), Vector3(0, -12, 0), GOLD],
@@ -628,6 +630,8 @@ static func _add_parts(parent: Node3D, parts: Array, origin := Vector3.ZERO) -> 
 ## ["ball", radius, sides] or ["oval", radii, sides], baked with an offset (for the torso, whose node
 ## can't move off the Body's centre).
 static func _shape(p: Array, offset: Transform3D) -> Mesh:
+	if String(p[0]) == "wyr_helm":
+		return WyrGear.helm_mesh() if String(p[1]) == "dome" else WyrGear.helm_band_mesh()
 	var prim: PrimitiveMesh
 	match String(p[0]):
 		"box":

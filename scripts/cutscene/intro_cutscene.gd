@@ -347,6 +347,9 @@ func _shot10() -> void:
 	_walk_out(merlowe, [Vector3(0.0, 0, 2.9)] + out, 1.5, 0.7)
 	await wait(2.2)
 	camera_to(Vector3(1.15, 1.7, 5.0), Vector3(0.15, 1.45, 2.4))
+	# He turns a little to his right, to Wyr, for "As for you..." (he was
+	# still facing the camera. Thiago, 23 Nov).
+	_turn(captain, wyr.position)
 	await _lines(inside, ORDERS.slice(6, 7))
 	Actor.gesture(wyr, Actor.SALUTE)
 	await wait(1.7)
