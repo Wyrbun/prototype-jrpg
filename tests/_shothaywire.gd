@@ -103,7 +103,15 @@ func _process(d):
 				wyr.hp = wyr.hp_floor + 2
 		if dir.haywire_turning and dir.vision == null and mark < 0.0:
 			mark = bt
-		if mark > 0.0 and bt > mark + 2.2:
+		if mark > 0.0 and bt > mark + 0.62:
+			save("grab_reach")
+		if mark > 0.0 and bt > mark + 1.05:
+			save("grab")
+		if mark > 0.0 and bt > mark + 1.5:
+			save("grab_shake")
+		if mark > 0.0 and bt > mark + 2.15:
+			save("grab_throw")
+		if mark > 0.0 and bt > mark + 3.1:
 			save("thrown")
 		if dir.vision and is_instance_valid(dir.vision):
 			talk(dir.vision.ui, d, {"still fight": "vision", "goddess": "goddess"})

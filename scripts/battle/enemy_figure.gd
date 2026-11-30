@@ -532,7 +532,7 @@ static func build(c: Combatant) -> bool:
 	body.mesh = F._shape(torso, Transform3D(Basis.from_scale(torso[1]) if torso[0] == "oval" else Basis(), torso[torso.size() - 1]))
 	body.material_override = F.material(main)
 	if animal:
-		F._add_parts(body, F._rig(parts))
+		F.dress(body, parts)
 		body.scale = scale
 		body.position.y = 0.9 * scale.y
 		top = 1.95 * scale.y

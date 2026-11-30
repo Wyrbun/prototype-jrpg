@@ -874,10 +874,10 @@ func _secret_way() -> void:
 ## out of the opening and clear of the cart).
 var _nav: FieldNav = null
 const REUNION_AREA := Rect2(-18.0, -14.0, 36.0, 30.0)
-const REUNION_WYR := Vector3(0.6, 0.0, -3.3)
+const REUNION_WYR := Vector3(0.0, 0.0, -7.0)  # (the open middle of the cave: 3 m clear all round)
 ## The direction the reunion's shot looks from, and how far and high.
 const REUNION_FROM := Vector3(1, 0, 0.6)
-const REUNION_SHOT := Vector2(4.6, 2.4)
+const REUNION_SHOT := Vector2(3.0, 2.7)
 
 
 ## Walks someone (an NPC) to a point round anything in the way, at a pace
@@ -979,14 +979,17 @@ func _reunion() -> void:
 	if _nav == null:
 		_nav = FieldNav.build(get_parent(), REUNION_AREA)
 	var lead := f.leader.global_position
-	# Everyone stops in an arc on the far side of Wyr from the camera, so
-	# nobody stands between it and Wyr (Thiago, 23 Nov); then the camera
-	# looks at Wyr from REUNION_FROM with them all behind.
-	var to_cam := REUNION_FROM.normalized()
+	# They stop in an arc in front of Wyr, on the side they came from (no
+	# walking round behind; Thiago, 24 Nov), and the camera looks at them
+	# over Wyr's shoulder from the other side.
+	var toward := to_global(from) - lead
+	toward.y = 0.0
+	toward = toward.normalized()
+	var to_cam := -toward
 	var side := Vector3(-to_cam.z, 0, to_cam.x)
 	var left := [4]
-	var spots := [lead - to_cam * 1.3 - side * 0.8, lead - to_cam * 1.3 + side * 0.8,
-			lead - to_cam * 2.1 - side * 1.6, lead - to_cam * 2.1 + side * 1.6]
+	var spots := [lead - to_cam * 1.5 - side * 1.0, lead - to_cam * 1.5 + side * 1.0,
+			lead - to_cam * 1.6 - side * 2.3, lead - to_cam * 1.6 + side * 2.3]
 	for w in [[albert, spots[0], 1.2], [merlowe, spots[1], 1.25], [s1, spots[2], 1.1], [s2, spots[3], 1.1]]:
 		var go := func():
 			await _walk_round(w[0], w[1], w[2])

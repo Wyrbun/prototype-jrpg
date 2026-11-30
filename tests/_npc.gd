@@ -54,9 +54,12 @@ func _process(d) -> bool:
 			check(not npcs[0].get_node("NameLabel").visible, "no floating names")
 			var tool := joint(rat, "Tool")
 			var hidden := 0
-			for held in joint(rat, "ArmR").get_children():
-				if held is Node3D and not held is MeshInstance3D and held.name != "Tool" and not held.visible:
-					hidden += 1
+			for holder in [joint(rat, "ArmR"), joint(rat, "ForearmR")]:
+				if holder == null:
+					continue
+				for held in holder.get_children():
+					if held is Node3D and not held is MeshInstance3D and held.name != "Tool" and not held.visible:
+						hidden += 1
 			check(tool != null and hidden >= 1, "the Ratkin puts his weapon away for the crowbar")
 			digger.anim.play_sequence(Actor.DIG_PICK)
 			step = 1
@@ -70,7 +73,7 @@ func _process(d) -> bool:
 		2:
 			if t < 0.2: return false
 			var hand := (joint(digger, "ArmR").global_basis * Vector3.DOWN).normalized()
-			check(hand.y < 0.0 and hand.z < -0.4, "then comes down in front (arm points %s)" % hand)
+			check(hand.y < 0.0 and hand.z < -0.3, "then comes down in front (arm points %s)" % hand)
 			var doors: Array = lift.get_meta("doors")
 			var gap0: float = doors[1].position.x - doors[0].position.x
 			for i in 40:

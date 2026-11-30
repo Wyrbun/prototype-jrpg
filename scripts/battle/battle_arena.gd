@@ -6152,7 +6152,7 @@ func _summon(boss: Combatant) -> void:
 		mine.append(fighter)
 		_keep_in_arena(fighter)
 		# Looks: the paw on that side flings it, and it flies in from there.
-		var paw := boss.get_node_or_null("Body/ArmL" if side < 0.0 else "Body/ArmR") as Node3D
+		var paw := boss.get_node("Body").find_child("ArmL" if side < 0.0 else "ArmR", true, false) as Node3D
 		if paw != null and fighter.anim != null:
 			fighter.anim.fly_in(paw.global_position)
 			boss.animate("throw", {"side": side})

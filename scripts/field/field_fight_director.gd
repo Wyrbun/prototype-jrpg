@@ -636,26 +636,226 @@ func _tick_haywire(delta: float) -> void:
 		_the_turn()
 
 
-## Thrown near the wall; a hand on an old panel; Aurora.
+## The grab: the machine turns on Wyr and lurches in; the claw closes and
+## lifts them off their feet; a shake; then it swings round and throws them
+## to `to` (by a wall), where they hit it.
+func _grab_and_throw(wyr: Combatant, boss: Combatant, to: Vector3) -> void:
+	var at := wyr.global_position
+	# Close in on it (Thiago, 24 Nov): a camera of its own, low and to the
+	# side, following Wyr; no warnings over it.
+	for label in [battle.warning_label, battle.turn_label]:
+		if label:
+			label.visible = false
+	var cam := Camera3D.new()
+	cam.name = "GrabCamera"
+	cam.fov = 50.0
+	battle.add_child(cam)
+	var line := at - boss.global_position
+	line.y = 0.0
+	var across := Vector3(-line.z, 0, line.x).normalized() if line.length() > 0.01 else Vector3.RIGHT
+	if across.z < 0.0:
+		across = -across  # (from the open, south side)
+	# (Off to Wyr's side, a little back from the machine: it looms at the
+	# edge of the frame without hiding Wyr.)
+	var base := at + line.normalized() * 1.0 if line.length() > 0.01 else at
+	cam.global_position = base + across * GRAB_CAM.x + Vector3(0, GRAB_CAM.y, 0)
+	cam.look_at(Vector3(at.x, 1.2, at.z))
+	cam.make_current()
+	var follow := func(_d: float):
+		if is_instance_valid(cam) and is_instance_valid(wyr):
+			var want := wyr.global_position + Vector3(0, 0.8, 0)
+			var look := -cam.global_basis.z
+			var now := cam.global_position + look * cam.global_position.distance_to(want)
+			cam.look_at(now.lerp(want, 0.12))
+			# (and drifts after Wyr, so the throw stays in frame)
+			var keep := want + across * GRAB_CAM.x * 0.9 + Vector3(0, GRAB_CAM.y - 0.6, 0)
+			cam.global_position = cam.global_position.lerp(keep, 0.04)
+	_grab_follow = func(): follow.call(0.0)
+	get_tree().process_frame.connect(_grab_follow)
+	_grab_cam = cam
+	var flat := at - boss.global_position
+	flat.y = 0.0
+	var dir := flat.normalized() if flat.length() > 0.01 else Vector3(0, 0, 1)
+	var yaw := atan2(-dir.x, -dir.z)
+	# Turn and lurch in, to arm's reach.
+	var reach := boss.body_radius + GRAB_REACH
+	var close := Vector3(at.x, boss.global_position.y, at.z) - dir * reach
+	var lurch := create_tween().set_parallel()
+	lurch.tween_method(func(y: float): boss.basis = Basis(Vector3.UP, y), boss_yaw(boss), boss_yaw(boss) + wrapf(yaw - boss_yaw(boss), -PI, PI), 0.35)
+	if flat.length() > reach:
+		lurch.tween_property(boss, "global_position", close, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if boss.anim:
+		boss.anim.play("attack")
+	await lurch.finished
+	# Its claw shoots out, opens round Wyr and closes (Thiago, 24 Nov).
+	var claw := _make_claw(boss)
+	var chest := at + Vector3(0, 1.0, 0)
+	claw.look_at(chest)
+	var length := claw.global_position.distance_to(chest)
+	var reach_node: Node3D = claw.get_node("Reach")
+	var hand: Node3D = claw.get_node("Hand")
+	var out_t := create_tween().set_parallel()
+	out_t.tween_property(reach_node, "scale:z", length, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	out_t.tween_property(hand, "position:z", -length, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await out_t.finished
+	Sfx.play("hit_heavy", -3.0, 0.8)
+	_claw_fingers(claw, CLAW_SHUT, 0.12)
+	if wyr.anim:
+		wyr.anim.play("hit_heavy")
+		wyr.anim.extra["ArmL"] = Vector3(-20, 0, 25)
+		wyr.anim.extra["ArmR"] = Vector3(-20, 0, -25)
+		wyr.anim.extra["LegL"] = Vector3(15, 0, 0)
+		wyr.anim.extra["LegR"] = Vector3(-10, 0, 0)
+	await get_tree().create_timer(0.12).timeout
+	# Held in the claw from here: Wyr goes where the hand goes.
+	var hold := func():
+		if is_instance_valid(wyr) and is_instance_valid(hand):
+			wyr.global_position = hand.global_position - Vector3(0, 1.0, 0)
+	get_tree().process_frame.connect(hold)
+	# Lifted: the arm swings up, pulling in a little.
+	var up := create_tween().set_parallel()
+	up.tween_property(claw, "rotation:x", claw.rotation.x + CLAW_LIFT, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	up.tween_property(reach_node, "scale:z", length * 0.85, 0.35)
+	up.tween_property(hand, "position:z", -length * 0.85, 0.35)
+	await up.finished
+	# Shaken.
+	var shake := create_tween()
+	var rest := claw.rotation
+	for k in 6:
+		shake.tween_property(claw, "rotation", rest + Vector3(randf_range(-0.06, 0.06), randf_range(-0.08, 0.08), randf_range(-0.05, 0.05)), 0.08)
+	shake.tween_property(claw, "rotation", rest, 0.08)
+	await shake.finished
+	# Wound back, then thrown: the machine swings round toward the wall
+	# (the claw and Wyr with it), and lets go.
+	var swing_to := atan2(-(to - boss.global_position).x, -(to - boss.global_position).z)
+	var wind := create_tween()
+	wind.tween_method(func(y: float): boss.basis = Basis(Vector3.UP, y), boss_yaw(boss), boss_yaw(boss) - wrapf(swing_to - boss_yaw(boss), -PI, PI) * 0.25, 0.25)
+	await wind.finished
+	Sfx.play("swing", 0.0, 0.7)
+	var turn := create_tween()
+	turn.tween_method(func(y: float): boss.basis = Basis(Vector3.UP, y), boss_yaw(boss), boss_yaw(boss) + wrapf(swing_to - boss_yaw(boss), -PI, PI), 0.3)
+	await get_tree().create_timer(0.1).timeout
+	get_tree().process_frame.disconnect(hold)
+	_claw_fingers(claw, CLAW_OPEN, 0.1)
+	var from := wyr.global_position
+	var hit := Vector3(to.x, 0.0, to.z)
+	var swing := create_tween()
+	swing.tween_method(func(k: float):
+		if is_instance_valid(wyr):
+			var p := from.lerp(hit + Vector3(0, 0.9, 0), k)
+			p.y += sin(k * PI) * 0.7
+			wyr.global_position = p, 0.0, 1.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	# The arm draws back in.
+	var back := create_tween().set_parallel()
+	back.tween_property(reach_node, "scale:z", 0.05, 0.5).set_delay(0.2)
+	back.tween_property(hand, "position:z", -0.05, 0.5).set_delay(0.2)
+	back.finished.connect(claw.queue_free)
+	await swing.finished
+	# Against the wall, and down.
+	Sfx.play("hit_blunt")
+	Sfx.play("land_thrown")
+	if wyr.anim:
+		for part in ["ArmL", "ArmR", "LegL", "LegR"]:
+			wyr.anim.extra.erase(part)
+	var drop := create_tween()
+	drop.tween_property(wyr, "global_position", hit, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await drop.finished
+	await get_tree().create_timer(0.6).timeout
+	_end_grab_cam()
+
+
+var _grab_cam: Camera3D = null
+var _grab_follow := Callable()
+
+
+func _end_grab_cam() -> void:
+	if _grab_follow.is_valid() and get_tree().process_frame.is_connected(_grab_follow):
+		get_tree().process_frame.disconnect(_grab_follow)
+	_grab_follow = Callable()
+	if is_instance_valid(_grab_cam):
+		battle.camera.make_current()
+		_grab_cam.queue_free()
+	_grab_cam = null
+
+
+static func boss_yaw(c: Node3D) -> float:
+	var f := -c.global_basis.z
+	return atan2(-f.x, -f.z)
+
+
+## The machine's grabbing arm: from its shoulder, a long arm (scaled out
+## to reach) and a three-fingered claw at the end.
+func _make_claw(boss: Combatant) -> Node3D:
+	var claw := Node3D.new()
+	claw.name = "GrabClaw"
+	boss.add_child(claw)
+	claw.position = Vector3(0.55, CLAW_Y, -boss.body_radius * 0.6)
+	var reach_node := Node3D.new()
+	reach_node.name = "Reach"
+	reach_node.scale = Vector3(1, 1, 0.05)
+	claw.add_child(reach_node)
+	Props.box(reach_node, Vector3(0.3, 0.3, 1.0), Vector3(0, 0, -0.5), Color(0.36, 0.34, 0.31))
+	var hand := Node3D.new()
+	hand.name = "Hand"
+	claw.add_child(hand)
+	Props.box(hand, Vector3(0.5, 0.42, 0.32), Vector3.ZERO, Color(0.3, 0.28, 0.26))
+	for k in 3:
+		var finger := Node3D.new()
+		finger.name = "Finger%d" % k
+		finger.rotation.z = TAU * k / 3.0
+		hand.add_child(finger)
+		var bend := Node3D.new()
+		bend.name = "Bend"
+		bend.position = Vector3(0, 0.2, -0.12)
+		bend.rotation.x = deg_to_rad(CLAW_OPEN)
+		finger.add_child(bend)
+		Props.box(bend, Vector3(0.1, 0.1, 0.55), Vector3(0, 0, -0.27), Color(0.62, 0.5, 0.2))
+	return claw
+
+
+func _claw_fingers(claw: Node3D, degrees: float, seconds: float) -> void:
+	if not is_instance_valid(claw):
+		return
+	var t := create_tween().set_parallel()
+	for k in 3:
+		var bend := claw.get_node_or_null("Hand/Finger%d/Bend" % k)
+		if bend:
+			t.tween_property(bend, "rotation:x", deg_to_rad(degrees), seconds)
+
+
+## The claw: its shoulder's height, the fingers open and shut (degrees),
+## and how far it swings up lifting Wyr (radians).
+const CLAW_Y := 2.2
+const CLAW_OPEN := 40.0
+const CLAW_SHUT := -18.0
+const CLAW_LIFT := 0.45
+
+
+## The grab's camera: how far out to the side and how high.
+const GRAB_CAM := Vector2(4.6, 1.5)
+## How far beyond its body the claw reaches.
+const GRAB_REACH := 1.1
+
+
+## Grabbed and thrown at the wall; a hand on an old panel; Aurora.
 func _the_turn() -> void:
 	haywire_turning = true
 	battle.tutorial_pause = true
 	var wyr: Combatant = battle.party[0]
 	var boss: Combatant = battle.enemies[0]
-	# Thrown sideways against the nearer side wall (east or west: the
-	# camera looks north, so the south wall is cut away).
+	# The last hit is a grab (Thiago, 23 Nov: Wyr used to snap across to
+	# the wall): the machine lurches over, its claw closes on Wyr and lifts
+	# them, shakes them, and hurls them against the nearer side wall (east
+	# or west: the camera looks north, so the south wall is cut away).
+	if wyr.has_meta("knocked") or wyr.get_node_or_null("Limp"):
+		# (Up off the floor first, if a Crush had them down.)
+		wyr.remove_meta("knocked")
+		wyr.unlimp()
+		await get_tree().create_timer(0.15).timeout
 	var half: Vector2 = fight.area.size / 2.0
 	var side := 1.0 if wyr.global_position.x >= 0.0 else -1.0
-	var away := Vector3(side, 0, 0)
 	var to := Vector3(side * (half.x - 0.9), 0.0, clampf(wyr.global_position.z, -half.y + 2.0, half.y - 2.0))
-	Sfx.play("hit_heavy")
-	var t := create_tween()
-	t.tween_property(wyr, "global_position:x", to.x, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.parallel().tween_property(wyr, "global_position:z", to.z, 0.55)
-	t.parallel().tween_property(wyr, "global_position:y", 1.2, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.parallel().tween_property(wyr, "global_position:y", 0.0, 0.3).set_delay(0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await t.finished
-	Sfx.play("land_thrown")
+	await _grab_and_throw(wyr, boss, to)
 	battle._knock_down(wyr, null)
 	# The old panel on the wall by Wyr's hand wakes: a soft blue light.
 	var panel := Props.box(battle, Vector3(0.06, 0.55, 0.7), Vector3(side * (half.x - 0.12), 0.55, to.z), Color(0.2, 0.22, 0.24))
@@ -702,6 +902,9 @@ func _the_turn() -> void:
 		n.visible = true
 	battle.camera.make_current()
 	panel.queue_free()
+	for label in [battle.warning_label, battle.turn_label]:
+		if label:
+			label.visible = true
 	_part_two(true)
 	var clear := create_tween()
 	clear.tween_property(_fade, "color:a", 0.0, 0.9)

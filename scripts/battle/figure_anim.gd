@@ -82,13 +82,19 @@ var _flurry_next := "ArmR"
 const FLURRY_PUNCH := 0.13
 
 
+## The joints it turns, where a figure has them (Chest: the upper body at
+## the waist; ForearmL/R at the elbows, ShinL/R at the knees).
+const JOINTS := ["Head", "ArmL", "ArmR", "LegL", "LegR", "Tail", "LegBL", "LegBR", "WingL", "WingR", "WeapR", "WeapL",
+		"Chest", "ForearmL", "ForearmR", "ShinL", "ShinR"]
+
+
 ## Sets up the animator on a fighter whose figure was built.
 static func attach(c: Combatant) -> FigureAnim:
 	var anim := FigureAnim.new()
 	anim.name = "FigureAnim"
 	anim.fighter = c
 	anim.body = c.get_node("Body")
-	for j in ["Head", "ArmL", "ArmR", "LegL", "LegR", "Tail", "LegBL", "LegBR", "WingL", "WingR", "WeapR", "WeapL"]:
+	for j in JOINTS:
 		var node := anim.body.find_child(j, true, false) as Node3D
 		if node:
 			anim.joints[j] = node
@@ -118,15 +124,21 @@ func play_sequence(seq: Dictionary) -> void:
 	_start_seq(seq, "custom", 0.0, 0.0)
 
 
+## The sequence each anticipated hit settled on (a move with several looks
+## picks one), kept for when the hit lands: "move#hit" -> sequence.
+var _picked := {}
+
+
 ## One hit of a party attack or Art with its own sequence (MoveAnims).
 ## Returns false if the move has none (the caller plays the basic swing).
 ## queued: after whatever is playing (an AI turn lands all hits at once).
 ## If the same hit was anticipated, the held wind-up is let go.
 func play_move(move: Dictionary, hit: int, target: Node3D, queued := false) -> bool:
-	var seq := MoveAnims.sequence(fighter.class_id, String(move.get("name", "")), hit)
+	var key := "%s#%d" % [move.get("name", ""), hit]
+	var seq: Dictionary = _picked[key] if _picked.has(key) else MoveAnims.sequence(fighter.class_id, String(move.get("name", "")), hit)
+	_picked.erase(key)
 	if seq.is_empty():
 		return false
-	var key := "%s#%d" % [move.get("name", ""), hit]
 	if queued and not _seq.is_empty():
 		_queue.append([seq, key, _gap_to(target)])
 		return true
@@ -146,10 +158,12 @@ func play_move(move: Dictionary, hit: int, target: Node3D, queued := false) -> b
 ## still playing, it's sped up to end within half the time left, and the
 ## build-up takes the rest, so every move fits its block.
 func anticipate(move: Dictionary, hit: int, target: Node3D, until: float) -> void:
-	var seq := MoveAnims.sequence(fighter.class_id, String(move.get("name", "")), hit)
+	var key := "%s#%d" % [move.get("name", ""), hit]
+	if not _picked.has(key):
+		_picked[key] = MoveAnims.sequence(fighter.class_id, String(move.get("name", "")), hit)
+	var seq: Dictionary = _picked[key]
 	if seq.is_empty() or fighter.is_down:
 		return
-	var key := "%s#%d" % [move.get("name", ""), hit]
 	if key == _seq_key and _seq_hold:
 		return
 	var gap := _gap_to(target)
@@ -383,20 +397,38 @@ func play(action: String, move: Dictionary = {}) -> void:
 			_attack_poses(move)
 			_action_len = 0.38
 		"hit":
-			_strike = {"Head": Vector3(-14, 0, 0), "ArmL": Vector3(18, 0, -14), "ArmR": Vector3(18, 0, 14), "lean": Vector3(-10, 0, 0), "step": Vector3(0, 0, 0.08)}
+			# A flinch: head and shoulders snap back, elbows tuck, knees give.
+			_strike = {"Head": Vector3(-12, 0, 0), "Chest": Vector3(-8, 0, 0), "ArmL": Vector3(10, 0, -10), "ArmR": Vector3(10, 0, 10),
+					"ForearmL": Vector3(-30, 0, 0), "ForearmR": Vector3(-30, 0, 0), "ShinL": Vector3(10, 0, 0), "ShinR": Vector3(10, 0, 0),
+					"lean": Vector3(-4, 0, 0), "step": Vector3(0, -0.02, 0.08)}
 			_action_len = 0.32
 		"hit_heavy":
-			_strike = {"Head": Vector3(-25, 0, 0), "ArmL": Vector3(35, 0, -35), "ArmR": Vector3(35, 0, 35), "LegL": Vector3(-15, 0, 0), "lean": Vector3(-22, 0, 0), "step": Vector3(0, -0.04, 0.2)}
+			# Knocked back a step: the upper body thrown back, a foot back to
+			# catch it, arms flung out.
+			_strike = {"Head": Vector3(-18, 0, 0), "Chest": Vector3(-14, 0, 0), "ArmL": Vector3(30, 0, -30), "ArmR": Vector3(30, 0, 30),
+					"ForearmL": Vector3(-35, 0, 0), "ForearmR": Vector3(-35, 0, 0), "LegL": Vector3(-12, 0, 0), "LegR": Vector3(22, 0, 0),
+					"ShinL": Vector3(14, 0, 0), "ShinR": Vector3(18, 0, 0), "lean": Vector3(-7, 0, 0), "step": Vector3(0, -0.05, 0.22)}
 			_action_len = 0.55
 		"defend":
+			# Braced, upright: feet set, knees bent, weight low; the guard up in
+			# front of the chest (no tipping forward: Thiago, 29 Nov).
 			if fighter.class_id == "knight":
-				_strike = {"ArmL": Vector3(-80, 35, 10), "ArmR": Vector3(-20, 0, 0), "lean": Vector3(6, 0, 0)}
+				# the shield up across the body, the sword drawn back ready
+				_strike = {"ArmL": Vector3(-72, -25, 20), "ForearmL": Vector3(-45, 0, 0), "ArmR": Vector3(-15, 0, 8), "ForearmR": Vector3(-35, 0, 0),
+						"Chest": Vector3(3, 10, 0), "Head": Vector3(4, -4, 0), "LegL": Vector3(-14, 0, 0), "ShinL": Vector3(18, 0, 0), "LegR": Vector3(10, 0, 0), "ShinR": Vector3(16, 0, 0),
+						"step": Vector3(0, -0.05, 0)}
 			else:
-				_strike = {"ArmL": Vector3(-95, 0, 35), "ArmR": Vector3(-95, 0, -35), "Head": Vector3(10, 0, 0), "lean": Vector3(8, 0, 0)}
+				# forearms crossed up in front of the face
+				_strike = {"ArmL": Vector3(-75, 0, 28), "ArmR": Vector3(-75, 0, -28), "ForearmL": Vector3(-70, 0, 0), "ForearmR": Vector3(-70, 0, 0),
+						"Chest": Vector3(4, 0, 0), "Head": Vector3(6, 0, 0), "LegL": Vector3(-12, 0, 0), "ShinL": Vector3(16, 0, 0), "LegR": Vector3(8, 0, 0), "ShinR": Vector3(14, 0, 0),
+						"step": Vector3(0, -0.05, 0)}
 			_action_len = 0.6
 		"parry":
-			_wind = {"ArmR": Vector3(20, 0, 20)}
-			_strike = {"ArmR": Vector3(-110, 0, -45), "lean": Vector3(0, -18, 0), "step": Vector3(0, 0, -0.08)}
+			# A quick turn of the blade (or forearm): drawn in, then swept out
+			# across the body, the upper body turning with it, a half step in.
+			_wind = {"ArmR": Vector3(-30, 0, 25), "ForearmR": Vector3(-60, 0, 0), "Chest": Vector3(0, 10, 0)}
+			_strike = {"ArmR": Vector3(-85, 0, -35), "ForearmR": Vector3(-15, 0, 0), "Chest": Vector3(0, -12, 0), "lean": Vector3(0, -8, 0),
+					"LegL": Vector3(-12, 0, 0), "ShinL": Vector3(12, 0, 0), "step": Vector3(0, -0.02, -0.06)}
 			_action_len = 0.4
 		"cast":
 			var own := MoveAnims.ability(fighter.class_id, String(move.get("name", "")))
@@ -424,8 +456,10 @@ func play(action: String, move: Dictionary = {}) -> void:
 			_pending = []
 			_queue.clear()
 			_start_seq({"len": 0.55, "impact": 0.0, "keys": [
-				[0.0, {"step": Vector3(0, -0.55, 0), "lean": Vector3(30, 0, 0), "LegL": Vector3(-85, 0, 0), "LegR": Vector3(35, 0, 0), "ArmL": Vector3(-25, 0, -25), "ArmR": Vector3(-25, 0, 25), "Head": Vector3(15, 0, 0)}],
-				[0.3, {"step": Vector3(0, -0.15, 0), "lean": Vector3(10, 0, 0), "LegL": Vector3(-25, 0, 0), "LegR": Vector3(10, 0, 0)}],
+				# (one knee down, the other foot planted: knees and elbows bend now)
+				[0.0, {"step": Vector3(0, -0.3, 0), "lean": Vector3(18, 0, 0), "Chest": Vector3(14, 0, 0), "LegL": Vector3(-80, 0, 0), "ShinL": Vector3(80, 0, 0), "LegR": Vector3(10, 0, 0), "ShinR": Vector3(95, 0, 0),
+						"ArmL": Vector3(-35, 0, -15), "ForearmL": Vector3(-30, 0, 0), "ArmR": Vector3(-25, 0, 20), "ForearmR": Vector3(-35, 0, 0), "Head": Vector3(12, 0, 0)}],
+				[0.3, {"step": Vector3(0, -0.12, 0), "lean": Vector3(8, 0, 0), "Chest": Vector3(6, 0, 0), "LegL": Vector3(-30, 0, 0), "ShinL": Vector3(35, 0, 0), "LegR": Vector3(8, 0, 0), "ShinR": Vector3(25, 0, 0)}],
 			]}, "getup", 0.0, 0.0)
 			return
 		"victory":
@@ -623,9 +657,106 @@ func _process(delta: float) -> void:
 			for key in _wind.keys() + _strike.keys():
 				var v := Vector3(_wind.get(key, Vector3.ZERO)) * w.x + Vector3(_strike.get(key, Vector3.ZERO)) * w.y
 				pose[key] = Vector3(pose.get(key, Vector3.ZERO)) + v
+	if joints.has("Chest"):
+		_naturalize(pose)
+		_secondary(pose)
 	for key in extra:
 		pose[key] = Vector3(pose.get(key, Vector3.ZERO)) + Vector3(extra[key])
+	_hold_steady(pose)
 	_apply(pose)
+
+
+## What's held stays held the way it was meant to be (Thiago, 29 Nov): the
+## hand goes where the bent forearm takes it (no floating), but the wrist
+## turns back by the elbow's bend, so a sword, staff, bow or tool keeps the
+## angle it had on a straight arm, the angle every move was made for.
+func _hold_steady(pose: Dictionary) -> void:
+	for side in ["L", "R"]:
+		var fore: String = "Forearm" + side
+		if not joints.has(fore):
+			continue
+		var bend := float(Vector3(pose.get(fore, Vector3.ZERO)).x)
+		var weap: String = "Weap" + side
+		if joints.has(weap):
+			var w := Vector3(pose.get(weap, Vector3.ZERO))
+			w.x -= bend
+			pose[weap] = w
+		# A tool put in the hand (Actor.hold) isn't a joint: turned here.
+		var tool := (joints[fore] as Node3D).get_node_or_null("Tool") as Node3D
+		if tool:
+			if not tool.has_meta("rest_x"):
+				tool.set_meta("rest_x", tool.rotation_degrees.x)
+			tool.rotation_degrees.x = float(tool.get_meta("rest_x")) + bend
+
+
+## People don't tip over from the ankles (Thiago, 29 Nov: no bending 30°
+## forward to defend): past a few degrees, the body's lean becomes a bend
+## at the waist and in the knees, the head looking where it was; a sideways
+## lean becomes a tilt of the shoulders; and a lunge forward puts a foot
+## forward with the knees bent.
+func _naturalize(pose: Dictionary) -> void:
+	var lean := Vector3(pose.get("lean", Vector3.ZERO))
+	var chest := Vector3(pose.get("Chest", Vector3.ZERO))
+	var over := lean.x - clampf(lean.x, -BODY_TILT, BODY_TILT)
+	if absf(over) > 0.01:
+		lean.x -= over
+		chest.x += clampf(over * 0.8, -14.0, 28.0)
+		pose["Head"] = Vector3(pose.get("Head", Vector3.ZERO)) - Vector3(over * 0.3, 0, 0)
+		if over > 0.0:
+			# Bent forward: knees give and the hips sink a little.
+			var k := minf(over, 30.0)
+			for side in ["L", "R"]:
+				pose["Leg" + side] = Vector3(pose.get("Leg" + side, Vector3.ZERO)) - Vector3(k * 0.45, 0, 0)
+				pose["Shin" + side] = Vector3(pose.get("Shin" + side, Vector3.ZERO)) + Vector3(k * 0.7, 0, 0)
+			pose["step"] = Vector3(pose.get("step", Vector3.ZERO)) + Vector3(0, -k * 0.0025, 0)
+	var side_over := lean.z - clampf(lean.z, -BODY_TILT, BODY_TILT)
+	if absf(side_over) > 0.01:
+		lean.z -= side_over
+		chest.z += side_over * 0.6
+	pose["lean"] = lean
+	pose["Chest"] = chest
+	var step := Vector3(pose.get("step", Vector3.ZERO))
+	if step.z < -0.1:
+		var k := clampf((-step.z - 0.1) / 0.3, 0.0, 1.0)
+		pose["LegL"] = Vector3(pose.get("LegL", Vector3.ZERO)) - Vector3(22.0 * k, 0, 0)
+		pose["ShinL"] = Vector3(pose.get("ShinL", Vector3.ZERO)) + Vector3(18.0 * k, 0, 0)
+		pose["LegR"] = Vector3(pose.get("LegR", Vector3.ZERO)) + Vector3(14.0 * k, 0, 0)
+		pose["ShinR"] = Vector3(pose.get("ShinR", Vector3.ZERO)) + Vector3(12.0 * k, 0, 0)
+
+
+## How far the whole body tips from the feet before the waist and knees take
+## over (degrees).
+const BODY_TILT := 8.0
+
+
+## Follow-through from the new joints, on top of any pose (the moves'
+## sequences and actions were written for stiff limbs): the upper body
+## turns with the arms and into the body's own turn (at most CHEST_TURN
+## degrees) and bends a little at the waist with a lean; an arm drawn back
+## or raised high bends at the elbow; a leg swung forward bends at the knee.
+func _secondary(pose: Dictionary) -> void:
+	var arm_l := Vector3(pose.get("ArmL", Vector3.ZERO))
+	var arm_r := Vector3(pose.get("ArmR", Vector3.ZERO))
+	var lean := Vector3(pose.get("lean", Vector3.ZERO))
+	var chest := Vector3(pose.get("Chest", Vector3.ZERO))
+	chest.y = clampf(chest.y + 0.1 * (arm_l.x - arm_r.x) + 0.45 * lean.y, -CHEST_TURN, CHEST_TURN)
+	chest.x += 0.35 * lean.x
+	pose["Chest"] = chest
+	for side in ["L", "R"]:
+		var arm := Vector3(pose.get("Arm" + side, Vector3.ZERO))
+		var bend := 0.0
+		if arm.x > 15.0:
+			bend -= 35.0 * clampf((arm.x - 15.0) / 45.0, 0.0, 1.0)
+		elif arm.x < -120.0:
+			bend -= 25.0 * clampf((-arm.x - 120.0) / 40.0, 0.0, 1.0)
+		pose["Forearm" + side] = Vector3(pose.get("Forearm" + side, Vector3.ZERO)) + Vector3(bend, 0, 0)
+		var leg := Vector3(pose.get("Leg" + side, Vector3.ZERO))
+		if leg.x < -15.0:
+			pose["Shin" + side] = Vector3(pose.get("Shin" + side, Vector3.ZERO)) + Vector3(clampf((-leg.x - 15.0) * 0.45, 0.0, 45.0), 0, 0)
+
+
+## How far the upper body turns at the waist (degrees; Thiago: subtle).
+const CHEST_TURN := 15.0
 
 
 ## Wind-up and strike weights for the action's time (x, y); x < 0: done.
@@ -686,12 +817,21 @@ func _base_pose() -> Dictionary:
 				"Tail": Vector3(sin(_time * 1.3) * 4.0, sin(_time * 1.8) * 12.0 + stride * 15.0, 0),
 				"step": Vector3(0, breathe * 0.02 + bob * 0.06, 0),
 			}
+	# Knees bend as each leg swings through (most on the way forward),
+	# elbows stay soft and bend more as the arm comes forward, and the upper
+	# body sways a touch at rest (Thiago, 29 Nov: proper limb movement).
+	var swing := cos(_walk_phase)
 	return {
 		"Head": Vector3(breathe * 1.5 + bob * 4.0, sin(_time * 0.7) * 4.0 * (1.0 - _walk), 0),
 		"ArmL": Vector3(stride * 28.0, 0, -2.0 - breathe * 1.5),
 		"ArmR": Vector3(-stride * 28.0, 0, 2.0 + breathe * 1.5),
+		"ForearmL": Vector3(-(10.0 + 12.0 * _walk + maxf(0.0, -stride) * 24.0) - breathe * 1.5, 0, 0),
+		"ForearmR": Vector3(-(10.0 + 12.0 * _walk + maxf(0.0, stride) * 24.0) - breathe * 1.5, 0, 0),
 		"LegL": Vector3(-stride * 34.0, 0, 0),
 		"LegR": Vector3(stride * 34.0, 0, 0),
+		"ShinL": Vector3(3.0 + _walk * (6.0 + 44.0 * maxf(0.0, swing)), 0, 0),
+		"ShinR": Vector3(3.0 + _walk * (6.0 + 44.0 * maxf(0.0, -swing)), 0, 0),
+		"Chest": Vector3(-breathe * 0.8, sin(_time * 0.45) * 2.5 * (1.0 - _walk), sin(_time * 0.6) * 0.8 * (1.0 - _walk)),
 		"Tail": Vector3(sin(_time * 1.6) * 5.0, sin(_time * 2.3 + 1.0) * 10.0 + stride * 18.0, 0),
 		"lean": Vector3(6.0 * _walk, 0, 0),
 		"step": Vector3(0, breathe * 0.008 + bob * 0.05, 0),

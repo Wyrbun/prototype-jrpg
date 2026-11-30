@@ -309,7 +309,7 @@ static func build(c: Combatant) -> bool:
 			return false
 	body.mesh = _shape(torso, Transform3D(Basis(), torso[torso.size() - 1]))
 	body.material_override = material(main)
-	_add_parts(body, _rig(parts))
+	dress(body, parts)
 	var nose := c.get_node_or_null("Nose") as Node3D
 	if nose:
 		nose.visible = false  # the figure's face and weapon show where it faces
@@ -338,12 +338,13 @@ const PIVOTS := {
 static func _rig(parts: Array) -> Array:
 	var groups := {}
 	var out := []
+	var chest := []
 	for p in parts:
 		var kind := String(p[0])
 		if kind == "joint":
 			out.append(p)
 			continue
-		var at: Vector3 = p[1] if kind == "sub" else (p[2] if kind in ["mark", "subj"] else p[p.size() - 3])
+		var at := _part_at(p)
 		var joint := ""
 		if at.y >= 0.5 and absf(at.x) < 0.3:
 			joint = "Head"
@@ -352,14 +353,135 @@ static func _rig(parts: Array) -> Array:
 		elif absf(at.x) >= 0.08 and at.y <= -0.45:
 			joint = "LegL" if at.x < 0.0 else "LegR"
 		if joint == "":
-			out.append(p)
+			# The upper body turns at the waist (Chest); the hips, belt and
+			# skirt stay with the legs.
+			if at.y >= WAIST.y + 0.06:
+				chest.append(p)
+			else:
+				out.append(p)
 		else:
 			if not groups.has(joint):
 				groups[joint] = []
 			groups[joint].append(p)
-	for joint in groups:
-		out.append(["joint", joint, PIVOTS[joint], groups[joint]])
+	# Elbows and knees (Thiago, 29 Nov): each limb's long piece is cut in two
+	# at its middle, a small cap over the bend; what's below the bend (hand,
+	# weapon, shield, boot) goes on the lower joint.
+	for joint in ["ArmL", "ArmR", "LegL", "LegR"]:
+		if groups.has(joint):
+			groups[joint] = _bend(joint, groups[joint])
+	for joint in ["LegL", "LegR"]:
+		if groups.has(joint):
+			out.append(["joint", joint, PIVOTS[joint], groups[joint]])
+	for joint in ["Head", "ArmL", "ArmR"]:
+		if groups.has(joint):
+			chest.append(["joint", joint, PIVOTS[joint], groups[joint]])
+	out.append(["joint", "Chest", WAIST, chest])
 	return out
+
+
+## Puts the parts on a figure's Body, rigged (joints for the head, chest,
+## arms with elbows, legs with knees), and moves the torso itself onto the
+## Chest so the upper body turns as one. (The Body keeps its mesh for
+## anything that reads its colour, but no longer draws it.)
+static func dress(body: MeshInstance3D, parts: Array) -> void:
+	_add_parts(body, _rig(parts))
+	var chest := body.get_node_or_null("Chest") as Node3D
+	if chest and body.mesh:
+		var torso := MeshInstance3D.new()
+		torso.name = "Torso"
+		torso.mesh = body.mesh
+		torso.material_override = body.material_override
+		torso.position = -WAIST
+		chest.add_child(torso)
+		chest.move_child(torso, 0)
+		body.layers = 0
+
+
+## Where a joint sits, at rest, in the Body's coordinates (the sum of its
+## and its parents' places: joints don't turn at rest).
+static func rest_offset(body: Node3D, joint: Node3D) -> Vector3:
+	var at := Vector3.ZERO
+	var n: Node = joint
+	while n != null and n != body:
+		at += (n as Node3D).position
+		n = n.get_parent()
+	return at
+
+
+## Where the upper body turns (Chest), in the Body's coordinates.
+const WAIST := Vector3(0, -0.12, 0)
+
+
+## A part's place (its position entry).
+static func _part_at(p: Array) -> Vector3:
+	var kind := String(p[0])
+	return p[1] if kind == "sub" else (p[2] if kind in ["mark", "subj"] else p[p.size() - 3])
+
+
+## Cuts a limb's longest upright box in two at its middle (the elbow or
+## knee) and moves everything below it onto a lower joint (ForearmL/R,
+## ShinL/R), with a cap over the bend. A limb without one stays whole.
+static func _bend(joint: String, parts: Array) -> Array:
+	var main := -1
+	var best := 0.0
+	var pivot: Vector3 = PIVOTS[joint]
+	for i in parts.size():
+		var p: Array = parts[i]
+		var tall := _limb_length(p)
+		# (the limb itself runs down from its joint: not a shield's trim
+		# off to the side)
+		if absf(_part_at(p).x - pivot.x) > 0.1:
+			continue
+		if tall >= 0.3 and tall > best:
+			main = i
+			best = tall
+	if main < 0:
+		return parts
+	var long: Array = parts[main]
+	var n := long.size()
+	var mid: Vector3 = long[n - 3]
+	var turn: Vector3 = long[n - 2]
+	var colour: Color = long[n - 1]
+	var up := Basis.from_euler(turn * PI / 180.0).y
+	var upper := []
+	var lower := []
+	for i in parts.size():
+		if i == main:
+			continue
+		var p: Array = parts[i]
+		(lower if _part_at(p).y < mid.y - 0.02 else upper).append(p)
+	var cap := 0.0
+	if String(long[0]) == "box":
+		var size: Vector3 = long[1]
+		var half := Vector3(size.x, size.y * 0.5 + 0.02, size.z)
+		upper.append(["box", half, mid + up * size.y * 0.25, turn, colour])
+		lower.append(["box", half, mid - up * size.y * 0.25, turn, colour])
+		cap = minf(size.x, size.z) * 0.62
+	else:  # an upright cylinder (baggy trousers, sleeves)
+		var top: float = long[1]
+		var bottom: float = long[2]
+		var tall: float = long[3]
+		var sides: int = long[4]
+		var waist := (top + bottom) / 2.0
+		upper.append(["cyl", top, waist, tall * 0.5 + 0.02, sides, mid + up * tall * 0.25, turn, colour])
+		lower.append(["cyl", waist, bottom, tall * 0.5 + 0.02, sides, mid - up * tall * 0.25, turn, colour])
+		cap = waist * 0.9
+	upper.append(["ball", cap, 6, mid, Vector3.ZERO, colour])
+	var name := ("Forearm" if joint.begins_with("Arm") else "Shin") + joint.substr(joint.length() - 1)
+	upper.append(["joint", name, mid, lower])
+	return upper
+
+
+## How long a limb piece is, upright (0 for anything else).
+static func _limb_length(p: Array) -> float:
+	match String(p[0]):
+		"box":
+			# (a limb's thin: not a shield or a cape on the arm)
+			var size: Vector3 = p[1]
+			return size.y if maxf(size.x, size.z) <= 0.24 else 0.0
+		"cyl":
+			return float(p[3]) if maxf(float(p[1]), float(p[2])) <= 0.2 else 0.0
+	return 0.0
 
 
 ## An animal head: the skull in fur, a muzzle in a lighter colour, the

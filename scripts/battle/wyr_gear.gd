@@ -36,6 +36,10 @@ static func _eyes(fig: Node) -> Array:
 
 ## The left arm (where the shield was, and where Aurora goes).
 static func _left_arm(fig: Node) -> MeshInstance3D:
+	# (The forearm, now the arm bends at the elbow: its lower half.)
+	for mi in _meshes(fig):
+		if _box_is(mi, Vector3(0.13, 0.25, 0.14)) and mi.get_parent().name == "ForearmL":
+			return mi
 	for mi in _meshes(fig):
 		if _box_is(mi, Vector3(0.13, 0.46, 0.14)) and mi.get_parent().name == "ArmL":
 			return mi
@@ -292,7 +296,7 @@ static func aurora_arm(fig: Node) -> void:
 		var holder := Node3D.new()
 		holder.name = "AuroraBracer"
 		arm.get_parent().add_child(holder)
-		holder.position = arm.position + Vector3(-0.02, -0.1, 0)
+		holder.position = arm.position + (Vector3(-0.02, 0.015, 0) if arm.get_parent().name == "ForearmL" else Vector3(-0.02, -0.1, 0))
 		holder.rotation = arm.rotation
 		for k in 3:
 			Props.box(holder, Vector3(0.17, 0.06, 0.18), Vector3(0, -0.06 + k * 0.08, 0), BRACER.darkened(k * 0.08))

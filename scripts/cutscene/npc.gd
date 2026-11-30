@@ -173,7 +173,9 @@ static func restyle(c: Combatant, look: Dictionary) -> void:
 	body.scale = Vector3.ONE
 	_build(c, full, false)
 	if held:
-		var arm := body.find_child("ArmR", true, false) as Node3D
+		var arm := body.find_child("ForearmR", true, false) as Node3D
+		if arm == null:
+			arm = body.find_child("ArmR", true, false) as Node3D
 		if arm:
 			arm.add_child(held)
 	c._body_rest_position = body.position
@@ -181,7 +183,7 @@ static func restyle(c: Combatant, look: Dictionary) -> void:
 		# The animator keeps going with the new joints (and the same trails).
 		c.anim.joints.clear()
 		c.anim.rest.clear()
-		for j in ["Head", "ArmL", "ArmR", "LegL", "LegR", "Tail", "WeapR", "WeapL"]:
+		for j in FigureAnim.JOINTS:
 			var node := body.find_child(j, true, false) as Node3D
 			if node:
 				c.anim.joints[j] = node
@@ -366,7 +368,7 @@ static func _build(c: Combatant, look: Dictionary, animate := true) -> void:
 		parts.append(["subj", "WeapR", Vector3(0.38, -0.16, -0.12), tool[0], tool[1]])
 	body.mesh = Figure._shape(torso, Transform3D(Basis(), torso[torso.size() - 1]))
 	body.material_override = Figure.material(top)
-	Figure._add_parts(body, Figure._rig(parts))
+	Figure.dress(body, parts)
 	var nose := c.get_node_or_null("Nose") as Node3D
 	if nose:
 		nose.visible = false
@@ -375,7 +377,7 @@ static func _build(c: Combatant, look: Dictionary, animate := true) -> void:
 	var k := clampf(float(look["height"]), 0.45, 1.4)
 	body.scale = Vector3(k * w, k, k * w)
 	body.position.y *= k
-	var head := body.get_node_or_null("Head") as Node3D
+	var head := body.find_child("Head", true, false) as Node3D
 	if head:
 		var hk := 1.2 if bool(look["child"]) else 1.0
 		head.scale = Vector3(hk / w, hk, hk / w)

@@ -151,15 +151,25 @@ static func hold(c: Combatant, tool: Array, put_away := true) -> void:
 			for side in ["ArmR", "ArmL"]:
 				var a := body.find_child(side, true, false) as Node3D
 				if a:
-					for held in a.get_children():
-						# What a hand holds is a group (a weapon); the arm itself is meshes.
-						if held is Node3D and not held is MeshInstance3D:
-							held.visible = false
+					# What a hand holds is a group (a weapon); the arm itself is
+					# meshes, and its forearm a joint (look in there too).
+					var holders := [a]
+					var fore := a.get_node_or_null("Forearm" + side.substr(3))
+					if fore:
+						holders.append(fore)
+					for h in holders:
+						for held in h.get_children():
+							if held is Node3D and not held is MeshInstance3D and not String(held.name).begins_with("Forearm"):
+								held.visible = false
+		# In the hand: on the forearm, now arms bend at the elbow.
+		var hand := arm.get_node_or_null("ForearmR") as Node3D
+		if hand == null:
+			hand = arm
 		var wrist := Node3D.new()
 		wrist.name = "Tool"
-		wrist.position = HAND - arm.position
+		wrist.position = HAND - Figure.rest_offset(body, hand)
 		wrist.rotation_degrees = tool[0]
-		arm.add_child(wrist)
+		hand.add_child(wrist)
 		Figure._add_parts(wrist, tool[1]))
 
 
@@ -294,14 +304,22 @@ static func kneel(c: Combatant, on := true) -> void:
 	_when_ready(c, func():
 		if not c.anim:
 			return
-		for key in ["LegL", "LegR", "ArmL", "ArmR", "step", "Head"]:
+		for key in ["LegL", "LegR", "ShinL", "ShinR", "ArmL", "ArmR", "ForearmL", "ForearmR", "Chest", "step", "Head"]:
 			c.anim.extra.erase(key)
 		if on:
-			c.anim.extra["step"] = Vector3(0, -0.26, 0)
-			c.anim.extra["LegL"] = Vector3(-42, 0, -4)
-			c.anim.extra["LegR"] = Vector3(58, 0, 4)
-			c.anim.extra["ArmL"] = Vector3(6, 0, 8)
-			c.anim.extra["ArmR"] = Vector3(-30, 0, -10)
+			# A real kneel (Thiago, 29 Nov): the left foot planted, thigh
+			# level, shin upright; the right knee on the floor, its shin flat
+			# behind; a forearm resting across the raised knee.
+			c.anim.extra["step"] = Vector3(0, -0.25, 0)
+			c.anim.extra["LegL"] = Vector3(-82, 0, -4)
+			c.anim.extra["ShinL"] = Vector3(82, 0, 0)
+			c.anim.extra["LegR"] = Vector3(6, 0, 4)
+			c.anim.extra["ShinR"] = Vector3(92, 0, 0)
+			c.anim.extra["Chest"] = Vector3(8, 0, 0)
+			c.anim.extra["ArmL"] = Vector3(-38, 0, 8)
+			c.anim.extra["ForearmL"] = Vector3(-40, 0, 0)
+			c.anim.extra["ArmR"] = Vector3(-10, 0, -6)
+			c.anim.extra["ForearmR"] = Vector3(-15, 0, 0)
 			c.set_meta("kneeling", true)
 		else:
 			c.remove_meta("kneeling"))

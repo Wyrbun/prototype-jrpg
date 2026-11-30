@@ -16,7 +16,14 @@ var b: BattleArena
 var dir: FieldFightDirector
 var lines_seen: Array = []
 var up_checked := false
+var after_gap := 0.0
+var after_facing := 0.0
+var press_checked_at := 0.0
 var held_seen := false
+var grab_top := 0.0
+var grab_jump := 0.0
+var grab_last := Vector3.INF
+var grab_end := Vector3.ZERO
 var tossed_seen := false
 var vision_lines: Array = []
 var saw_vision := false
@@ -70,6 +77,21 @@ func _process(d) -> bool:
 		print("FAILS: ", fails)
 		quit()
 		return true
+	if dir and is_instance_valid(dir) and dir.haywire_turning and dir.vision == null and b and not b.party.is_empty():
+		var wp: Vector3 = b.party[0].global_position
+		grab_top = maxf(grab_top, wp.y)
+		if grab_last != Vector3.INF:
+			grab_jump = maxf(grab_jump, Vector2(wp.x - grab_last.x, wp.z - grab_last.z).length())
+		grab_last = wp
+		grab_end = wp
+	if after_gap == 0.0 and FieldState.flag("haywire_beaten"):
+		var ff := find(FieldScene) as FieldScene
+		if ff and ff.in_scene and ff.talk_ui.text.contains("Is it"):
+			var m: Node3D = ff.room.get_node("Decor").machine
+			var to_m := m.global_position - ff.leader.global_position
+			to_m.y = 0.0
+			after_gap = to_m.length()
+			after_facing = ff.leader.flat_forward().dot(to_m.normalized())
 	if f and is_instance_valid(f) and not tossed_seen:
 		var hh := f.find_child("WyrHelmet", true, false) as Node3D
 		if hh and hh.get_parent() and hh.get_parent().name == "HelmGrip":
@@ -89,10 +111,19 @@ func _process(d) -> bool:
 			check(hidden_box(wyr, Vector3(0.07, 0.14, 0.18)) and hidden_box(wyr, Vector3(0.07, 0.62, 0.44)), "the fall: the plume and the shield gone")
 			check(FieldState.respawn_room.ends_with("compound_lower.tscn"), "the respawn point moves here")
 			check(wyr.rotation.x > 1.2 and not said("Ow"), "Wyr lies flat on their back, saying nothing yet")
+			# J (Confirm) while they get up: nothing (no swing).
+			var swung_before := f.leader.swing_left
+			var ev := InputEventAction.new()
+			ev.action = "confirm"
+			ev.pressed = true
+			Input.parse_input_event(ev)
+			press_checked_at = f.leader.swing_left
+			check(f.in_scene and swung_before <= 0.0, "a scene from the landing on: input's locked")
 			next()
 		2 when not up_checked:
 			var wyr := f.leader.figure
 			if said("Ow") and not up_checked:
+				check(f.leader.swing_left <= 0.0 and press_checked_at <= 0.0, "J did nothing while Wyr got up (no swing)")
 				check(absf(wyr.rotation.x) < 0.05 and t > 4.0, "then slowly up (%.1f s), standing before \"...Ow.\"" % t)
 				up_checked = true
 			return false
@@ -160,7 +191,11 @@ func _process(d) -> bool:
 			check(dir.haywire_turning, "thrown near the wall: the turn")
 			next()
 		5:
-			if dir.haywire_turning: return false
+			if dir.haywire_turning:
+				return false
+			check(grab_top > 0.7, "the last hit's a grab: Wyr lifted off their feet (%.2f m)" % grab_top)
+			check(grab_jump < 0.7, "then thrown, not snapped across (biggest step %.2f m)" % grab_jump)
+			check(absf(grab_end.x) > b.fighting_area().size.x / 2.0 - 1.5 if b.has_method("fighting_area") else absf(grab_end.x) > 2.0, "against the side wall (x %.1f)" % grab_end.x)
 			check(vision_lines.any(func(l): return String(l[1]).contains("still fight")), "Aurora asks if Wyr can still fight")
 			check(dir.glitch_sound == null, "the drone and static stop in Aurora's space")
 			check(vision_lines.any(func(l): return String(l[1]).contains("They're counting on me")), "Wyr's answer (the choice)")
@@ -233,6 +268,7 @@ func _process(d) -> bool:
 			if not FieldState.flag("haywire_beaten") or f.in_scene:
 				if t < 20.0: return false
 			check(said("Is it... done") and said("Goddess") and said("way back up"), "Aurora speaks after (the way up)")
+			check(after_gap > 0.0 and absf(after_gap - CompoundDecor.AFTER_GAP) < 0.3 and after_facing > 0.9, "after the fight Wyr stands by the machine, facing it (%.1f m, %.2f)" % [after_gap, after_facing])
 			check(not f.in_scene, "the scene ends")
 			print("FAILS: ", fails)
 			quit()

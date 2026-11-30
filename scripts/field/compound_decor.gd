@@ -1101,6 +1101,10 @@ func landing(f: FieldScene) -> void:
 	FieldState.respawn_room = LOWER_ROOM
 	FieldState.respawn_entry = "from_fall"
 	var wyr := f.leader.figure
+	# A scene from here to the fight: no swinging, no tools, no walking off
+	# (Thiago, 24 Nov: J swung Wyr's arm as they got up).
+	f.in_scene = true
+	f._set_frozen(true)
 	WyrGear.break_gear(wyr)
 	f.face_toward(wyr, to_global(HEAP))
 	# Flat on their back where they fell; then, slowly, up: propped on the
@@ -1151,7 +1155,13 @@ func landing(f: FieldScene) -> void:
 	f.frame([wyr.global_position, machine.global_position + Vector3(0, 2.5, 0)], 1.2, Vector3(0.6, 0, 1))
 	await get_tree().create_timer(1.3).timeout
 	await f.say("Wyr", "C-come on, then! Come at me!", "wyr", wyr, "stern")
+	f.in_scene = false  # (the fight takes it from here)
+	f._set_frozen(false)
 	await f.start_set_fight(haywire_fight(), HAYWIRE_OPTS)
+
+
+## How far from the fallen machine Wyr stands after the fight (m).
+const AFTER_GAP := 3.2
 
 
 ## The machine's down for good. Aurora, from Wyr's arm.
@@ -1167,8 +1177,17 @@ func _haywire_after() -> void:
 	Sfx.music("relief")
 	await f.scene_begin()
 	var wyr := f.leader.figure
+	# Wyr stands a few steps from the fallen machine, on the open side
+	# (toward the room's middle), facing it, wherever the fight ended
+	# (Thiago, 24 Nov).
+	var out := to_global(Vector3.ZERO) - machine.global_position
+	out.y = 0.0
+	out = out.normalized() if out.length() > 0.5 else Vector3(0, 0, 1)
+	var stand := machine.global_position + out * AFTER_GAP
+	stand.y = f.leader.global_position.y
+	f.leader.place(stand, atan2(out.x, out.z))
 	f.face_toward(wyr, machine.global_position)
-	f.frame([wyr.global_position, machine.global_position + Vector3(0, 1.5, 0)], 0.6, Vector3(0.6, 0, 1))
+	f.frame([wyr.global_position, machine.global_position + Vector3(0, 1.5, 0)], 0.0, Vector3(0.6, 0, 1))
 	_sound(MineDecor.tone(48.0, 1.4), -10.0)
 	await get_tree().create_timer(1.0).timeout
 	await f.say("Wyr", "Is it... done?", "wyr", wyr, "worried")

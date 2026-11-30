@@ -4,6 +4,143 @@ How the battle system evolved, including ideas that were tried and changed.
 Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
+## Wyr's moves reworked (29 Nov)
+
+- Thiago: new and improved animations for the Knight, built for the new
+  elbows, knees and waist. Wyr's body turns into every cut and out again,
+  and their sword angle was measured, not guessed, so each cut ends where it
+  should.
+- **Slash** now uses three cuts, one after another (`variants`):
+  right to left (from over the right shoulder, down across to the left),
+  left to right (a backhand from up by the left shoulder, down and out to
+  the right) and overhead (raised high, brought straight down).
+- **Double Slash** picks one pair each time it's used and keeps it for both
+  hits (`combos`): any two of the three cuts, or a forehand followed by a
+  new rising backhand (from low on the left, up and out to the right).
+- **Guard Strike**: the shield pulled in tight with the body turned away,
+  then punched straight out with a short step. **Shield Rush**: hunkered
+  behind the shield, a charge and the shield slammed in, then the sword
+  comes round from behind it. **Shield Wall**: feet planted wide, the
+  shield swept round in a full circle, then set square and braced.
+- **Smash** is an overhead slam: both hands on the hilt, raised high with
+  the back arched, then a step in and a crushing blow down, knees bending
+  into it, a beat down there, and back up.
+- **Crusader's Edge**: a forehand cut dashing in, a backhand cross cut, then
+  a crouch, a leap with the sword overhead and down onto one knee driving
+  it into the enemy.
+- **Light Heal**: the sword's point set down in front, the free hand over
+  the heart and head bowed, then the arms open.
+- How it's picked: `MoveAnims.sequence(..., fresh)` makes a new pick on a
+  fresh first hit only. The battle figure keeps the sequence it chose while
+  winding up (`FigureAnim._picked`), so the cut that's wound up is the one
+  that lands.
+- Test: `_knight_moves` (the three cuts rotate; a Double Slash pair holds for
+  both hits; the wound-up cut is the one that lands; every Knight sequence
+  is well formed; each cut sweeps the right way; no sword goes into the
+  floor; Light Heal's point is set down).
+
+## More natural attacks, guards, parries and flinches (29 Nov)
+
+- Thiago: make attacking, defending, parrying and the rest feel natural
+  (no bending 30° forward to defend). Nobody tips over from the ankles now
+  (`FigureAnim._naturalize`, on top of every pose and move): past 8° the
+  body's lean becomes a bend at the waist and in the knees, the head still
+  looking where it was; a sideways lean tilts the shoulders; a lunge
+  forward puts a foot forward with the knees bent. Digging, prying and the
+  moves with big leans all read as bending, not toppling.
+- **Defend**: braced upright, knees bent, weight low. The Knight raises the
+  shield across the chest with the sword drawn back ready; everyone else
+  crosses their forearms in front of the face.
+- **Parry**: the blade (or forearm) drawn in, then swept out across the
+  body, the upper body turning with it, a half step in.
+- **Flinch** (hit): head and shoulders snap back, elbows tuck, knees give.
+  **Heavy hit**: thrown back a step, a foot back to catch it, arms out.
+- `_limbs` checks a guard stays upright with the knees bent, and that a
+  big lean (digging) bends at the waist rather than from the feet.
+
+## Weapons held steady in the bending hands (29 Nov)
+
+- Thiago: weapons mustn't float, and should be held at an angle that makes
+  sense. Every held weapon and tool rides the forearm, so it stays in the
+  hand however the elbow bends; and the wrist turns back by the elbow's
+  bend (`FigureAnim._hold_steady`), so a sword, staff, bow, dagger or a
+  tool put in the hand (crowbar, pickaxe) keeps exactly the angle it was
+  given on a straight arm, the angle every move was made for. The Monk's
+  weapons are his fists, which are on his forearms.
+- `_limbs` checks the sword's angle doesn't drift while the elbow bends
+  (up to 38° walking) and that the Monk's fists are on his forearms.
+
+## Proper limb movement: elbows, knees and a waist (29 Nov)
+
+Thiago: joints on the arms and legs so characters can kneel and bend their
+arms, and at the torso so they can turn a little left and right. For every
+people-shaped figure (the party, NPCs, soldiers, hunters; four-legged and
+floating enemies unchanged).
+
+- **The rig** (`Figure.dress`, `_rig`, `_bend`): each arm's and leg's long
+  piece is cut in two at its middle, with a small cap over the bend;
+  what's below (hand, weapon, shield, boot) rides the new lower joint,
+  ForearmL/R or ShinL/R. A Chest joint at the waist carries the torso,
+  head and arms, so the upper body turns as one; hips, belt and skirt stay
+  with the legs. Only thin pieces running down from the joint are cut
+  (shields and their trim stay whole). Cylinder limbs (the Monk's
+  trousers) bend too.
+- **Walking and running**: knees bend as each leg swings through, elbows
+  soften and bend as the arm comes forward, the upper body turns a little
+  with the stride.
+- **Idle**: relaxed elbows and knees, a slow small sway at the waist.
+- **Kneeling** (`Actor.kneel`): a real kneel, one foot planted with the
+  thigh level and shin upright, the other knee down with its shin flat; a
+  forearm across the raised knee. The get-up after a knock-down starts from
+  the same crouch.
+- **Attacks and hits**: on top of every move (`FigureAnim._secondary`), the
+  upper body turns with the arms and into the body's turn (at most 15°,
+  subtle), bends a little at the waist with a lean; an arm drawn back or
+  raised high bends at the elbow; a leg swung forward bends at the knee.
+  Flinches bend at the waist, elbows and knees.
+- Everything that looked for limbs on the Body directly now finds them on
+  the Chest or forearm: the ragdoll (still six bodies, given back where
+  they were), faces' eyes, tools put in the hand, Wyr's bracer on the
+  forearm, NPC restyles.
+- New test `_limbs`; `_npc` updated.
+
+## The landing is a scene; after the fight; the reunion's arc (24 Nov)
+
+- Thiago: J swung Wyr's arm while they were getting up after the fall.
+  From the landing to the fight it's a scene now: no swinging, no tools, no
+  walking off; the fight takes over as before. `_haywire` checks it.
+- After the boss fight Wyr stands 3.2 m from the fallen machine, on the
+  room's open side, facing it, wherever the fight ended (`_haywire` checks).
+- The reunion: the others stop in an arc in front of Wyr on the side they
+  came from (no walking round behind them), and the camera looks at them
+  over Wyr's shoulder from the other side, close and high enough to clear
+  the timber props; all four in view.
+
+## The grab: a claw, and a camera on it (24 Nov)
+
+- The machine's grab has its own arm now: from its shoulder a long arm
+  shoots out, the three-fingered claw opens round Wyr and closes; Wyr's
+  held in it (going where the claw goes), lifted as the arm swings up,
+  shaken, swung round with the machine, and let go toward the wall; the
+  arm draws back in (`_make_claw`, `_claw_fingers`).
+- A camera of its own for it: low, off to Wyr's side, the machine looming
+  at the edge, following Wyr through the throw; the strike warning and turn
+  label are hidden for it. Then back to the fight's camera.
+- `_shothaywire` gains `grab_reach`.
+
+## The grab before Aurora; the reunion in the open (24 Nov)
+
+- **The last hit before Aurora is a grab** (Thiago: Wyr used to snap from
+  where they stood to the wall). The machine turns on Wyr and lurches in;
+  its claw closes and lifts them off their feet, arms pinned; it shakes
+  them, winds back, and swings round, hurling them across to the nearer
+  side wall, where they hit it and drop. (Down from a Crush, they're up
+  first.) `_haywire` checks the lift, that there's no snap, and the wall;
+  `_shothaywire` gains `grab`, `grab_shake`, `grab_throw`.
+- **The reunion** happens in the open middle of the cave (3 m clear all
+  round) instead of against the wall: Wyr walks out there, and the others
+  stand in a wider arc behind, nobody inside anybody.
+
 ## The haywire fight's static; the reunion's walks (23 Nov, night)
 
 - **Before Aurora**, while the HUD glitches, the fight has its sound: a low,

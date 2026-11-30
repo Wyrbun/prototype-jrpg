@@ -64,7 +64,8 @@ static func build(who: Node3D, body_rest: Vector3) -> Ragdoll:
 	# Limbs first (they come off the torso), then the torso itself.
 	var limbs := {}
 	for limb_name in LIMBS:
-		var joint := body.get_node_or_null(limb_name) as Node3D
+		# (The head and arms sit on the Chest now, the legs on the Body.)
+		var joint := body.find_child(limb_name, true, false) as Node3D
 		if joint != null:
 			limbs[limb_name] = joint
 	var limb_bodies := {}

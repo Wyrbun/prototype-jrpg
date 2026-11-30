@@ -118,11 +118,17 @@ func _ready() -> void:
 	_fidget_in = _rng.randf_range(3.0, 9.0)
 
 
+## Where the head sits at rest, in the figure's part coordinates (it's on
+## the Chest now, not the Body).
+var _head_at := Vector3.ZERO
+
+
 func _find_parts() -> void:
 	var body := fighter.get_node_or_null("Body") as Node3D
 	head = body.find_child("Head", true, false) as Node3D if body else null
 	if head == null:
 		return
+	_head_at = Figure.rest_offset(body, head)
 	# The eyes: small parts either side of the face's middle, at eye height,
 	# on its front (in the figure's own part coordinates).
 	var front_z := 0.0
@@ -132,7 +138,7 @@ func _find_parts() -> void:
 		var mi := child as MeshInstance3D
 		if mi == null or mi.mesh == null:
 			continue
-		var at := head.position + mi.position
+		var at := _head_at + mi.position
 		var box := mi.mesh.get_aabb()
 		if fur.r < 0.0:
 			fur = _albedo(mi)  # the skull comes first: the fur
@@ -169,10 +175,10 @@ func _find_parts() -> void:
 	mouth.material_override = Figure.material(Color(0.18, 0.12, 0.12))
 	var mouth_y := 0.535
 	if muzzle:
-		mouth_y = head.position.y + muzzle.position.y - muzzle.mesh.get_aabb().size.y * 0.22
+		mouth_y = _head_at.y + muzzle.position.y - muzzle.mesh.get_aabb().size.y * 0.22
 	else:
 		front_z = -0.175  # a flat face (an owl's): just under the eyes
-	mouth.position = Vector3(0, mouth_y - head.position.y, front_z - 0.006)
+	mouth.position = Vector3(0, mouth_y - _head_at.y, front_z - 0.006)
 	mouth.visible = false
 	head.add_child(mouth)
 
@@ -188,13 +194,13 @@ static func _albedo(mi: MeshInstance3D) -> Color:
 ## otherwise lighter fur, otherwise a plain light or dark.
 func _brow_color(fur: Color) -> Color:
 	var against := [_albedo(eyes[0])]
-	var spot := head.position + eyes[0].position + Vector3(0, 0.045, 0)
+	var spot := _head_at + eyes[0].position + Vector3(0, 0.045, 0)
 	for child in head.get_children():
 		var mi := child as MeshInstance3D
 		if mi == null or mi.mesh == null or eyes.has(mi):
 			continue
 		var box := mi.mesh.get_aabb()
-		box.position += head.position + mi.position
+		box.position += _head_at + mi.position
 		if spot.x >= box.position.x and spot.x <= box.end.x and spot.y >= box.position.y and spot.y <= box.end.y \
 				and box.position.z <= -0.12 and box.size[box.get_longest_axis_index()] < 0.3:
 			against.append(_albedo(mi))  # a mark on the face (not the skull)
