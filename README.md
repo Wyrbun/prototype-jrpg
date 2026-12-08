@@ -2,8 +2,9 @@
 
 [![Join the Discord](https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/FU89dNTwz)
 
-A 3D JRPG battle system prototype built in **Godot 4.7**, mixing four classic
-battle systems:
+A 3D JRPG prototype built in **Godot 4.7**: a short story **Prologue** to
+explore and fight through, and a boss rush, on a battle system that mixes
+four classics:
 
 - **Grandia 2**: a shared timeline, with a casting zone where enemies prepare their moves
 - **Valkyrie Profile 2**: real-time positioning, and angles that matter
@@ -26,6 +27,7 @@ animation, a retro screen filter (Normal, Light or Off), and a place for every a
 
 ## What's in it
 
+- **The Prologue** (New Game): a short story. Wyr, a young Knight, escorts two scholars into Geldast's Coal Mines and the ruins beneath them. Explore the camp, the mine and what lies under it; talk, open chests, solve small puzzles with a bag of marbles, sneak past or ambush enemies on the field, and fight them where you meet them. Levels, three Skill Paths, equipment, saving at old terminals, and a boss
 - **A boss rush of 13 rounds plus a Special Match**, with auto-save, Round Select, and a party picker for the boss rounds (1 to 4 fighters, solo allowed)
 - **Four bosses with their own mechanics:** the Stone Golem's rocks that stay and explode, the Living Armor's Shadow Sprites, the Dragon Hatchling, and the Gale Maw, which pushes you toward a cliff edge
 - **Six classes**: Knight, Archer, Mage, Cleric, Assassin and Monk, each with its own attacks, Abilities, reactions and secret **Arts** (the Mage types her spells as element codes while they cast, and mixes them into 19 Arts)
@@ -37,7 +39,7 @@ animation, a retro screen filter (Normal, Light or Off), and a place for every a
 - **Ragdolls**: strong blows knock fighters down and throw them across the arena, and the last enemy of a fight falls in slow motion
 - **Sound and music**: hits, spells, Parries and menus all have sounds, with music for every fight, the bosses and the menus (all CC0)
 - **Controller support** (Xbox layout): play the whole game on a gamepad, with on-screen prompts that switch to its buttons and rebindable buttons
-- **Options**: screen filter, master, music and sound volume, camera speed, mouse sensitivity and invert, Party AI, the renderer on Windows (Vulkan or Direct3D 12) and more
+- **Options**, in sub-menus: Display (screen filter, the renderer on Windows: Vulkan or Direct3D 12), Sound (master, music, sounds), Camera (speed, mouse sensitivity, invert), Battle (Command timing, Party AI, move details) and Controls
 - **A guided tutorial** that teaches every mechanic, step by step, and a **Command List** in the pause menu (Esc) to preview and practise every move
 - **Play-test reports** written after every fight (*Open play-test report* on the end screen, or O)
 
@@ -89,18 +91,18 @@ leaving AP for yours. Tab still takes any of them over.
 
 ## How to play
 
-**Current build: [1.0.1](../../releases/tag/v1.0.1)** (all builds are on the [Releases](../../releases) page)
+**Current build: [1.1.0](../../releases/tag/v1.1.0)** (all builds are on the [Releases](../../releases) page)
 
 **Download (Windows):** get
-[`PrototypeJRPG-1.0.1-windows.zip`](../../releases/download/v1.0.1/PrototypeJRPG-1.0.1-windows.zip),
+[`PrototypeJRPG-1.1.0-windows.zip`](../../releases/download/v1.1.0/PrototypeJRPG-1.1.0-windows.zip),
 unzip it and run `Prototype JRPG.exe`. No install needed. Windows may warn
 about an unknown app the first time: choose *More info > Run anyway*.
 
 **Download (Linux, x86_64):** get
-[`PrototypeJRPG-1.0.1-linux.tar.gz`](../../releases/download/v1.0.1/PrototypeJRPG-1.0.1-linux.tar.gz), then:
+[`PrototypeJRPG-1.1.0-linux.tar.gz`](../../releases/download/v1.1.0/PrototypeJRPG-1.1.0-linux.tar.gz), then:
 
 ```
-tar -xzf PrototypeJRPG-1.0.1-linux.tar.gz
+tar -xzf PrototypeJRPG-1.1.0-linux.tar.gz
 ./"Prototype JRPG.x86_64"
 ```
 
@@ -138,10 +140,10 @@ get new releases as they come out, and ask the game's bot anything with
 | E / Q | RB / LB | Parry / Defend an enemy strike |
 | Z / C, right-drag, wheel | Right stick | Turn the camera (the stick also tilts it) |
 | V | RS click | Reset the camera |
-| Esc | Menu | Pause: Command List, Options, Change Keys, Restart, Quit |
+| Esc | Menu | Pause: Command List, Options (Change Keys is inside), Restart, Quit |
 | W / S, J (end screen) | Up / Down, A | Choose and pick: Next round, Retry, Change party, and more (O opens the play-test reports) |
 
-Keys and buttons can be rebound in **Change Keys** (title screen or Esc), including the middle and side mouse buttons. On-screen
+Keys and buttons can be rebound in **Options > Controls > Change Keys** (title screen; Options > Change Keys in the Esc menu), including the middle and side mouse buttons. On-screen
 hints switch to controller buttons as soon as you use the pad. Camera speed, mouse
 sensitivity and Invert camera (X, Y or both) are in **Options**.
 

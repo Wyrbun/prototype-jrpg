@@ -56,6 +56,15 @@ var cancels_taken := 0
 @export var can_parry: bool = true
 ## Damage of a normal Attack. Smash multiplies it.
 @export var attack_power: int = 12
+## (Thiago, 5 Dec) Strength powers weapon hits and Magic spells; -1: the
+## attack power (enemies, the Boss Rush). Defence and Resistance cut weapon
+## and spell damage taken (x 50 / (50 + it)); Luck adds to Perfect hits.
+## The Prologue party's come from PartyStats.
+@export var strength: int = -1
+@export var magic: int = -1
+@export var defence: int = 0
+@export var resistance: int = 0
+@export var luck: int = 0
 ## How far this fighter can hit from, in meters between body edges.
 ## Small for melee, large for ranged fighters.
 @export var attack_reach: float = 0.8
@@ -98,6 +107,18 @@ var _focus_base := -1.0
 ## "New EnemySkill" and fill it in. Left empty, the enemy uses a basic
 ## Attack / Smash / Defense / Counter set.
 @export var skills: Array[EnemySkill] = []
+## Enemies only (the Defective Sentry, Thiago 6 Dec): after each move, this
+## chance it sparks and freezes for malfunction_seconds of fight time: no
+## moving, its bar stopped. A free opening.
+@export_range(0.0, 1.0) var malfunction_chance := 0.0
+@export var malfunction_seconds := 2.0
+## Enemies only (the Haywire Automaton, Thiago 6 Dec): below this share of
+## its HP it's enraged (a cue: steam, a red eye, a roar). Strikes wind up
+## in enrage_windup of the time, and after a move there's enrage_chain
+## chance it starts the next straight away.
+@export_range(0.0, 1.0) var enrage_below := 0.0
+@export_range(0.2, 1.0) var enrage_windup := 0.75
+@export_range(0.0, 1.0) var enrage_chain := 0.4
 
 @export_group("Movement")
 ## Walking speed in meters per second.
@@ -261,6 +282,9 @@ var _token_label: Label3D = null
 var _reach_ring: MeshInstance3D = null
 ## Party only: hides the reach ring (while a strike's rings close in).
 var hide_reach := false
+## In a scene inside a fight (the helmet off): no reach ring, whatever the
+## fight sets hide_reach to.
+var in_cutscene := false
 ## HP never drops below this (0: no floor). The Prologue's last fight:
 ## Wyr's first part ends at a tenth of their HP.
 var hp_floor := 0
@@ -349,7 +373,7 @@ func _build_reach_ring() -> void:
 func update_reach_ring(is_controlled: bool, enemy_in_reach: bool) -> void:
 	if _reach_ring == null:
 		return
-	_reach_ring.visible = not is_down and not hide_reach
+	_reach_ring.visible = not is_down and not hide_reach and not in_cutscene
 	var grow := (body_radius + reach()) / (body_radius + attack_reach)
 	_reach_ring.scale = Vector3(grow, 1.0, grow)
 	var alpha := 0.85 if is_controlled else 0.25
@@ -372,6 +396,35 @@ func set_highlighted(on: bool) -> void:
 ## come back later. Any new hit locks in earlier recoverable damage.
 ## Returns the HP actually lost. Arcane Barrier ignores the hit entirely,
 ## Brace halves it, and shields soak up what's left before HP.
+## The power behind a hit: Magic for a spell, Strength for a weapon (or
+## the attack power when it has none of its own).
+func power(magical: bool) -> int:
+	var own := magic if magical else strength
+	return own if own >= 0 else attack_power
+
+
+## Damage after Defence (weapons) or Resistance (spells).
+func mitigate(amount: int, magical: bool) -> int:
+	var guard := resistance if magical else defence
+	if guard <= 0 or amount <= 0:
+		return amount
+	return maxi(ceili(amount * 50.0 / (50.0 + guard)), 1)
+
+
+## Damage after Defence and Resistance for a hit `share` magic (the rest
+## physical; Thiago, 6 Dec): each part cut by its own guard.
+func mitigate_share(amount: int, share: float) -> int:
+	if share <= 0.0:
+		return mitigate(amount, false)
+	if share >= 1.0:
+		return mitigate(amount, true)
+	if amount <= 0 or (defence <= 0 and resistance <= 0):
+		return amount
+	var phys := amount * (1.0 - share) * 50.0 / (50.0 + maxf(defence, 0))
+	var mag := amount * share * 50.0 / (50.0 + maxf(resistance, 0))
+	return maxi(ceili(phys + mag), 1)
+
+
 func take_damage(amount: int, recoverable_hit: bool) -> int:
 	if statuses.has("arcane_barrier"):
 		statuses.erase("arcane_barrier")

@@ -35,6 +35,14 @@ func _process(d):
 	check(not f.room.get_node("Geometry/CliffW").visible and f.room.get_node("Geometry/CliffW").use_collision, "the old cliff is only an unseen wall now")
 	var earth := decor.get_node_or_null("MineEarth") as CSGCombiner3D
 	check(earth != null and earth.get_child_count() >= 4, "earth heaped over the entrance")
+	# Every part of it has a colour: the passage cut out of it too (its
+	# faces were plain white under the doorway, Thiago 5 Dec).
+	var bare: Array = earth.get_children().filter(func(c): return c is CSGBox3D and (c as CSGBox3D).material == null).map(func(c): return c.name)
+	check(bare.is_empty(), "every part of the mine's earth has a material, the cut passage too (bare: %s)" % [bare])
+	# The walkable ramp is hidden (the "ramp" group); a floor you can see
+	# lies along it.
+	var shown_floor := decor.get_node_or_null("MineFloor") as MeshInstance3D
+	check(shown_floor != null and shown_floor.is_visible_in_tree() and shown_floor.rotation_degrees.x < -10.0, "a visible floor goes down into the mine under the doorway")
 	# The way in is open, and goes down.
 	var space := f.get_world_3d().direct_space_state
 	var ray := PhysicsRayQueryParameters3D.create(Vector3(0, 1.2, -12.0), Vector3(0, 1.2, -15.4))

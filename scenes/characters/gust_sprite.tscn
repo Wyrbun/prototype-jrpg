@@ -6,6 +6,7 @@
 [sub_resource type="Resource" id="Skill_1"]
 script = ExtResource("2_skill")
 skill_name = "Gust"
+magic_share = 1.0
 kind = 0
 weight = 3
 shape = 0
@@ -18,6 +19,7 @@ launch = 2.0
 [sub_resource type="Resource" id="Skill_2"]
 script = ExtResource("2_skill")
 skill_name = "Detonate"
+magic_share = 1.0
 kind = 0
 weight = 0
 shape = 1

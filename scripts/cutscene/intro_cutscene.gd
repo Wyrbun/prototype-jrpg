@@ -45,13 +45,13 @@ const BRIEFED_NO := [
 	["Merlowe", "So keep your eyes open. I'd rather we all walk back out of there.", "worried"],
 ]
 const BUS_AFTER := [
-	["Albert", "Ah, the supposed ruins beneath the old coal mines? They've been digging there for ages. I'm surprised the whole thing hasn't caved in.", "worried"],
+	["Albert", "They've been digging there for ages. I'm surprised the whole thing hasn't caved in.", "worried"],
 	["Merlowe", "Let's hope that if it DOES cave in, we're outside.", "happy"],
 	["Albert", "I think we're almost there. Look!", "surprised"],
 ]
 const ORDERS := [
 	["Merlowe", "Well, I guess this is our stop. Oh, the Captain is coming this way.", "surprised"],
-	["Captain", "Listen up. We are approaching Geldast's Coal Mines. Everyone knows their assignments.", "stern"],
+	["Captain", "Listen up. We are approaching Geldast's Coal Mines. Everyone knows their assignments. Dismissed!", "stern"],
 	["Captain", "Wait.", "stern"],
 	["Captain", "You three. Yours is a much more sensitive and dangerous mission.", "stern"],
 	["Captain", "Investigate and report anything unusual. If you meet resistance down there, use *non-lethal* methods if possible. We are to bring in anyone inside for questioning. King's orders.", "stern"],
@@ -297,7 +297,7 @@ func _shot10() -> void:
 	# The Captain steps in at the front.
 	captain.visible = true
 	Actor.walk(captain, Vector3(-0.08, 0, -4.6), 0.8)
-	Actor._after(captain, 0.85, func(): captain.rotation.y = PI)
+	Actor._after(captain, 0.85, func(): Actor.turn_in_place(captain, PI))  # (round on the spot)
 	await _lines(inside, ORDERS.slice(0, 1))
 	# From the back, down the bus to him, calling everyone out.
 	camera_to(Vector3(0.0, 2.2, 5.3), Vector3(0, 1.0, -3.0))
@@ -329,7 +329,7 @@ func _shot10() -> void:
 	_feel(inside, "Wyr", "neutral")
 	move_camera(Vector3(0.9, 1.9, 4.9), Vector3(0, 1.4, -2.0), Vector3(0.6, 1.95, 5.0), Vector3(-0.08, 1.6, 2.0), 3.4)
 	await _await_tween(Actor.walk(captain, Vector3(-0.08, 0, 2.0), 3.4))
-	captain.rotation.y = PI
+	Actor.turn_in_place(captain, PI)
 	for c in [albert, merlowe, wyr]:
 		_turn(c, captain.position)
 	# Over Wyr's shoulder, up at the Captain.
@@ -341,7 +341,7 @@ func _shot10() -> void:
 	await wait(1.2)
 	# The Captain steps aside to let them by; out by the door.
 	_await_tween(Actor.walk(captain, Vector3(0.42, 0, 2.0), 0.6))
-	Actor._after(captain, 0.65, func(): captain.rotation.y = deg_to_rad(-160))
+	Actor._after(captain, 0.65, func(): Actor.turn_in_place(captain, deg_to_rad(-160)))
 	var out := [Vector3(-0.25, 0, 2.2), Vector3(-0.08, 0, IntroSets.DOOR_Z), IntroSets.DOOR_OUT]
 	_walk_out(albert, out, 1.5, 0.0)
 	_walk_out(merlowe, [Vector3(0.0, 0, 2.9)] + out, 1.5, 0.7)
@@ -422,9 +422,7 @@ func _feel(inside: Node3D, who: String, expression: String) -> void:
 ## Turns someone to face a point.
 func _turn(c: Combatant, at: Vector3) -> void:
 	var d := at - c.position
-	var yaw := atan2(-d.x, -d.z)
-	var tween := c.create_tween()
-	tween.tween_property(c, "rotation:y", c.rotation.y + wrapf(yaw - c.rotation.y, -PI, PI), 0.4).set_trans(Tween.TRANS_SINE)
+	Actor.turn_in_place(c, atan2(-d.x, -d.z))
 
 
 ## Walks someone through points (after a delay) and out of sight.

@@ -21,6 +21,7 @@ func check(c, l):
 	print(("OK   " if c else "FAIL ") + l)
 	if not c: fails += 1
 func _initialize():
+	PrologueSave.folder = "user://test_"  # (never the player's own saves)
 	Engine.time_scale = 3.0
 	FieldScene.fights_on = false
 	FieldState.new_game(FieldScene.PROLOGUE_PARTY, FieldScene.OUTSKIRTS, FieldScene.OUTSKIRTS_ENTRY)
@@ -53,6 +54,8 @@ func watch() -> void:
 	if f.talk_ui.waiting:
 		lines_seen.append([f.talk_ui.speaker, f.talk_ui.text])
 		f.talk_ui.advance()
+	if f.talk_ui.options.size() > 0:  # the terminal: save in slot 1 (over it, if asked)
+		f.talk_ui.pick(0)
 func said(part: String) -> bool:
 	return lines_seen.any(func(l): return String(l[1]).contains(part))
 func remarked(part: String) -> bool:
@@ -201,15 +204,16 @@ func _process(d) -> bool:
 		71:
 			if f.in_scene or t < 0.3: return false
 			check(said("humming") and said("Stored where"), "the first time, Albert and Merlowe wonder at it")
-			check(decor().screen.text.contains("SESSION STORED"), "the screen types: SESSION STORED")
+			check(decor().screen.text.contains("SESSION STORED.\nSLOT 1.") and PrologueSave.exists("1"), "the screen types: SESSION STORED, SLOT 1 (saved in the slot picked)")
+			PrologueSave.delete("1")
 			check(get_meta("cam_on_screen", false), "the camera turns to the terminal's screen")
 			check(not f.camera.shot_on, "and goes back to the party after")
 			var sc: Label3D = decor().screen
 			var font: Font = sc.font if sc.font else ThemeDB.fallback_font
 			var widest := 0.0
-			for text in ["> STORE SESSION_", "SESSION STORED.", "> _"]:
+			for text in ["> STORE SESSION_", "SESSION STORED.", "SLOT 1.", "STORAGE FAULT.", "> _"]:
 				widest = maxf(widest, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, sc.font_size).x * sc.pixel_size)
-			var tall := font.get_height(sc.font_size) * sc.pixel_size * 2
+			var tall := font.get_height(sc.font_size) * sc.pixel_size * 3
 			check(widest <= MineDecor.SCREEN_W and sc.position.x - 0.0 >= -0.25 and sc.position.x + widest <= 0.25 and sc.position.y - tall >= 0.91, "the screen's words stay on the glass (%.2f m wide, %.2f m tall)" % [widest, tall])
 			check(FieldState.hp.all(func(h): return h == -1), "everyone's HP is restored")
 			check(int(FieldState.pouch["Potion"]) == 0, "the pouch isn't refilled (not for now)")

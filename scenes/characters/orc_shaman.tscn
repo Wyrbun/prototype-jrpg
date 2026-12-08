@@ -30,6 +30,7 @@ interrupt_range = 1.5
 [sub_resource type="Resource" id="Skill_3"]
 script = ExtResource("2_skill")
 skill_name = "Curse"
+magic_share = 1.0
 kind = 4
 weight = 2
 shape = 2

@@ -1,6 +1,7 @@
 extends Control
 ## The title screen: Continue (when a Boss Rush save exists), New Game (the
-## Prologue: a page first says it's a story set piece), Boss Rush,
+## Prologue: a page first says it's a story set piece), Load Game (when a
+## Prologue save exists: its three slots and the Quick Save), Boss Rush,
 ## Tutorial, Round Select, Options (the screen filter and play settings: the
 ## same page as the pause menu's), Controls, Change Keys, Forget Arts (once
 ## any Art has been discovered), Quit.
@@ -8,7 +9,7 @@ extends Control
 ## Keyboard: W / S (or arrows) to choose, J (or Enter) to select, K (or Esc)
 ## to go back (or whatever keys the player has set). The mouse works too.
 
-enum Page { MAIN, ROUNDS, CONTROLS, KEYS, STYLE, OPTIONS, NEW_GAME, CHAPTERS }
+enum Page { MAIN, ROUNDS, CONTROLS, KEYS, STYLE, OPTIONS, NEW_GAME, CHAPTERS, LOAD, OPTION_GROUP, OPT_CONTROLS }
 
 var backdrop: TitleBackdrop
 
@@ -24,11 +25,16 @@ const GOLD := Color(0.95, 0.78, 0.35)
 ## How much the dark veil hides the slowly turning arena behind the menu.
 const BACKDROP_VEIL := 0.5
 const ROW_HEIGHT := 44.0
-const MAIN_NOTES := {"New Game": "The Prologue: a short story", "Boss Rush": "All 13 rounds and a Special Match", "Tutorial": "Learn every mechanic in a guided fight",
-		"Round Select": "Jump straight to any round", "Options": "Screen filter and play settings",
+const MAIN_NOTES := {"New Game": "The Prologue: a short story", "Load Game": "Carry on the Prologue from a save", "Boss Rush": "All 13 rounds and a Special Match", "Tutorial": "Learn every mechanic in a guided fight",
+		"Round Select": "Jump straight to any round", "Options": "Display, sound, camera, battle, controls",
 		"Controls": "Every key at a glance",
 		"Change Keys": "Set your own keys", "Quit": ""}
 const FORGET_ROW := "Forget Arts"
+## Options (Thiago, 7 Dec): sub-menus, then Controls (the key table and
+## Change Keys, which were on the title list before), Debug and Back.
+const CONTROLS_ROW := "Controls"
+const SHOW_CONTROLS := "Show the controls"
+const KEYS_ROW := "Change Keys"
 const RESET_ROW := "Reset all keys to default"
 const BACK_ROW := "Back"
 ## New Game's page: what the Prologue is, and where to go to test fights.
@@ -43,7 +49,7 @@ const NEW_GAME_LINES := [
 const CONTROLS := [
 	["Between turns", "{move} / arrows", "Move the party member you're steering"],
 	["Between turns", "{swap}", "Switch to the next party member (hold: stop time and choose)"],
-	["Camera", "{cam_l} / {cam_r}, right-drag", "Rotate (wheel: zoom, {cam_reset}: reset)"],
+	["Camera", "{cam_l} / {cam_r}, right-drag", "Rotate (wheel: zoom, {cam_reset} or double right-click: reset)"],
 	["Your turn", "{up} / {down}, {confirm} / {cancel}", "Choose, select, go back"],
 	["Any time", "Enter / Backspace", "Same as {confirm} / {cancel}"],
 	["Combo bar", "{confirm} / {cancel}, {begin}", "Add a move / remove the last one, begin"],
@@ -58,6 +64,8 @@ const CONTROLS := [
 ]
 
 var page: int = Page.MAIN
+## The Options sub-menu open (Page.OPTION_GROUP): an index into Settings.GROUPS.
+var _group := 0
 ## Play style page (first Boss Rush / Round Select only): the choices so far,
 ## the highlighted row (0 timing, 1 Party AI, 2 Start), and what to open after.
 var _style_windup := true
@@ -78,6 +86,8 @@ var _forget_armed := false
 
 
 func _ready() -> void:
+	MenuRepeat.ensure(self)  # (hold a direction: the cursor keeps going)
+	MenuRepeat.allow(self, func(): return is_visible_in_tree())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Keybinds.apply_saved()
 	_sync_music()
@@ -132,13 +142,25 @@ func _items() -> Array:
 		Page.CONTROLS:
 			return []
 		Page.NEW_GAME:
-			return [START_PROLOGUE, CHAPTERS_ROW, BACK_ROW]
+			# (The chapter list only with Debug on in Options; Thiago, 7 Dec.)
+			return [START_PROLOGUE, CHAPTERS_ROW, BACK_ROW] if Settings.debug() else [START_PROLOGUE, BACK_ROW]
 		Page.CHAPTERS:
 			return PrologueChapters.names() + [BACK_ROW]
+		Page.LOAD:
+			var slots: Array = []
+			for slot in _load_slots():
+				slots.append(PrologueSave.label(slot))
+			return slots + [BACK_ROW]
 		Page.OPTIONS:
-			var rows: Array = Settings.option_rows()
+			var rows: Array = Settings.group_names()
+			rows.append_array([CONTROLS_ROW, Settings.row_text("debug"), BACK_ROW])
+			return rows
+		Page.OPTION_GROUP:
+			var rows: Array = Settings.group_ids(_group).map(func(id): return Settings.row_text(id))
 			rows.append(BACK_ROW)
 			return rows
+		Page.OPT_CONTROLS:
+			return [SHOW_CONTROLS, KEYS_ROW, BACK_ROW]
 		Page.KEYS:
 			var rows := []
 			for entry in Keybinds.ACTIONS:
@@ -150,18 +172,31 @@ func _items() -> Array:
 
 ## Continue only shows up when there's a Boss Rush save.
 func _main_items() -> Array:
-	var list := ["New Game", "Boss Rush", "Tutorial", "Round Select", "Options", "Controls", "Change Keys"]
+	var list := ["New Game", "Boss Rush", "Tutorial", "Round Select", "Options"]
 	if ArtsBook.count() > 0:
 		list.append(FORGET_ROW)
 	list.append("Quit")
+	if PrologueSave.any():
+		list.insert(1, "Load Game")
 	if SaveGame.has_save():
 		list.push_front("Continue")
 	return list
 
 
+## The Prologue's save slots, as the Load page lists them.
+func _load_slots() -> Array:
+	return PrologueSave.SLOTS + [PrologueSave.QUICK]
+
+
 func _main_note(item: String) -> String:
 	if item == "Boss Rush" and SaveGame.has_save():
 		return "From Round 1 (replaces your saved progress)"
+	if page == Page.LOAD:
+		var row := _items().find(item)
+		if row < 0 or row >= _load_slots().size():
+			return "Back to the title"
+		var i := PrologueSave.info(_load_slots()[row])
+		return "Nothing saved here" if i.is_empty() else "Saved %s" % i["saved_at"]
 	if item == "Continue":
 		var saved := SaveGame.saved_round()
 		var title: String = load("res://data/boss_rush.tres").rounds[clampi(saved, 0, _rounds.size() - 1)].title
@@ -231,14 +266,51 @@ func _unhandled_input(event: InputEvent) -> void:
 		index = 1
 		_scroll = 0
 	elif back and page != Page.MAIN:
-		var opener: String = {Page.ROUNDS: "Round Select", Page.CONTROLS: "Controls", Page.KEYS: "Change Keys", Page.OPTIONS: "Options", Page.NEW_GAME: "New Game"}[page]
-		index = _main_items().find(opener)  # back onto the item that opened this page
-		_key_message = ""
-		page = Page.MAIN
-		_scroll = 0  # the main menu always shows from the top
+		_back()
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+## Back a page, onto the row that opened it.
+func _back() -> void:
+	_key_message = ""
+	_scroll = 0
+	match page:
+		Page.OPTION_GROUP:
+			page = Page.OPTIONS
+			index = _group
+		Page.OPT_CONTROLS:
+			page = Page.OPTIONS
+			index = _items().find(CONTROLS_ROW)
+		Page.CONTROLS, Page.KEYS:
+			index = 0 if page == Page.CONTROLS else 1
+			page = Page.OPT_CONTROLS
+		_:
+			var opener: String = {Page.ROUNDS: "Round Select", Page.OPTIONS: "Options", Page.NEW_GAME: "New Game", Page.LOAD: "Load Game"}[page]
+			page = Page.MAIN
+			index = _main_items().find(opener)  # back onto the item that opened this page
+
+
+## The line under a row on the Options pages.
+func _option_note(i: int) -> String:
+	var items := _items()
+	if items[i] == BACK_ROW:
+		return "Back to the title menu" if page == Page.OPTIONS else "Back to Options"
+	match page:
+		Page.OPTION_GROUP:
+			return Settings.note_text(Settings.group_ids(_group)[i])
+		Page.OPT_CONTROLS:
+			return "Every key at a glance" if items[i] == SHOW_CONTROLS else "Set your own keys"
+	if i < Settings.GROUPS.size():
+		return Settings.group_note(i)
+	if items[i] == CONTROLS_ROW:
+		return "Every key at a glance; set your own keys"
+	return Settings.note_text("debug")
+
+
+func _options_page() -> bool:
+	return page == Page.OPTIONS or page == Page.OPTION_GROUP or page == Page.OPT_CONTROLS
 
 
 func _select() -> void:
@@ -251,6 +323,10 @@ func _select() -> void:
 					BattleArena.start(get_tree(), clampi(SaveGame.saved_round(), 0, _rounds.size() - 1), false, true, true)
 				"New Game":
 					page = Page.NEW_GAME
+					index = 0
+					_scroll = 0
+				"Load Game":
+					page = Page.LOAD
 					index = 0
 					_scroll = 0
 				"Boss Rush":
@@ -269,24 +345,24 @@ func _select() -> void:
 					page = Page.OPTIONS
 					index = 0
 					_scroll = 0
-				"Controls":
-					page = Page.CONTROLS
-				"Change Keys":
-					page = Page.KEYS
-					index = 0
-					_scroll = 0
-					_key_message = ""
 				FORGET_ROW:
 					if not _forget_armed:
 						_forget_armed = true
 					else:
 						ArtsBook.reset()
 						_forget_armed = false
-						index = _main_items().find("Change Keys")  # the row is gone now
+						index = _main_items().find("Options")  # the row is gone now
 				"Quit":
 					get_tree().quit()
 		Page.ROUNDS:
 			BattleArena.start(get_tree(), index, false)
+		Page.LOAD:
+			if index >= _load_slots().size():
+				page = Page.MAIN
+				index = _main_items().find("Load Game")
+				_scroll = 0
+			elif PrologueSave.exists(_load_slots()[index]):
+				PrologueSave.load_game(get_tree(), _load_slots()[index])
 		Page.CHAPTERS:
 			if _items()[index] == BACK_ROW:
 				page = Page.NEW_GAME
@@ -306,18 +382,40 @@ func _select() -> void:
 				index = _main_items().find("New Game")
 				_scroll = 0
 		Page.CONTROLS:
-			page = Page.MAIN
-			index = _main_items().find("Controls")
-			_scroll = 0
+			_back()
 		Page.OPTIONS:
-			if _items()[index] == BACK_ROW:
-				page = Page.MAIN
-				index = _main_items().find("Options")
+			var row: String = _items()[index]
+			if row == BACK_ROW:
+				_back()
+			elif index < Settings.GROUPS.size():
+				_group = index
+				page = Page.OPTION_GROUP
+				index = 0
+				_scroll = 0
+			elif row == CONTROLS_ROW:
+				page = Page.OPT_CONTROLS
+				index = 0
 				_scroll = 0
 			else:
-				Settings.change_option(index)
+				Settings.change("debug")
+		Page.OPTION_GROUP:
+			if _items()[index] == BACK_ROW:
+				_back()
+			else:
+				Settings.change(Settings.group_ids(_group)[index])
 				if backdrop:
 					backdrop.apply_screen_filter()
+		Page.OPT_CONTROLS:
+			match _items()[index]:
+				SHOW_CONTROLS:
+					page = Page.CONTROLS
+				KEYS_ROW:
+					page = Page.KEYS
+					index = 0
+					_scroll = 0
+					_key_message = ""
+				_:
+					_back()
 		Page.KEYS:
 			if index >= Keybinds.ACTIONS.size():
 				Keybinds.reset_defaults()
@@ -507,7 +605,7 @@ func _action_of(row_label: String) -> String:
 func _row_height() -> float:
 	if page == Page.KEYS:
 		return 34.0
-	if page == Page.OPTIONS:
+	if _options_page():
 		return 56.0  # a second line: what the option does
 	return ROW_HEIGHT if page == Page.MAIN else 38.0
 
@@ -536,7 +634,7 @@ func _keep_visible() -> void:
 
 
 func _list_rect() -> Rect2:
-	var width := 760.0 if page == Page.ROUNDS or page == Page.KEYS or page == Page.OPTIONS else 600.0
+	var width := 760.0 if page == Page.ROUNDS or page == Page.KEYS or _options_page() else 600.0
 	return Rect2((size.x - width) / 2.0, _list_top(), width, 24.0 + _visible_rows() * _row_height())
 
 
@@ -600,9 +698,9 @@ func _draw() -> void:
 			HudStyle.draw_selection(self, row, GOLD)
 			_text(font, row.position + Vector2(10, baseline), ">", 22, GOLD)
 		var font_size := 22 if page == Page.MAIN else 17
-		if page == Page.OPTIONS:
+		if _options_page():
 			_text(font, row.position + Vector2(36, 24), items[i], 20, Color.WHITE if selected else Color(0.85, 0.85, 0.9))
-			var note := "Back to the title menu" if items[i] == BACK_ROW else Settings.option_note(i)
+			var note := _option_note(i)
 			_text(font, row.position + Vector2(36, 45), note, Settings.fit_size(font, note, row.size.x - 48.0), Color(0.6, 0.62, 0.7))
 		else:
 			_text(font, row.position + Vector2(36, baseline), items[i], font_size, Color.WHITE if selected else Color(0.85, 0.85, 0.9))
@@ -617,6 +715,8 @@ func _draw() -> void:
 				var extras := _extra_keys(action)
 				if extras != "":
 					_text(font, row.position + Vector2(540, baseline), extras, 14, Color(0.55, 0.57, 0.65))
+		if page == Page.LOAD and i < _load_slots().size() and _main_note(items[i]) != "":
+			_text(font, row.position + Vector2(row.size.x - 250.0, baseline), _main_note(items[i]), 14, Color(0.6, 0.62, 0.7))
 		if page == Page.MAIN and _main_note(items[i]) != "":
 			var note_color := Color(1.0, 0.6, 0.45) if items[i] == FORGET_ROW and _forget_armed else Color(0.6, 0.62, 0.7)
 			_text(font, row.position + Vector2(220, 27), _main_note(items[i]), 15, note_color)
@@ -628,7 +728,7 @@ func _draw() -> void:
 	if _scroll + shown < items.size():
 		var y := list.end.y - 20.0
 		draw_colored_polygon(PackedVector2Array([Vector2(arrow_x, y), Vector2(arrow_x + 14, y), Vector2(arrow_x + 7, y + 10)]), GOLD)
-	var hint := Keybinds.fill("{up} / {down}: choose     {confirm} / Enter: %s" % ("change" if page == Page.OPTIONS else "select"))
+	var hint := Keybinds.fill("{up} / {down}: choose     {confirm} / Enter: %s" % ("change" if page == Page.OPTION_GROUP else "select"))
 	if page != Page.MAIN:
 		hint += Keybinds.fill("     {cancel} / Backspace / Esc: back")
 	if page == Page.KEYS and _capturing >= 0:

@@ -40,7 +40,15 @@ func spot(n: String) -> Vector3:
 func walk_to(p: Vector3, facing := 0.0) -> void:
 	f.leader.place(p, facing)
 	f.place_party(p, facing)
+## (6 Dec) How close any two of the party came in the bag scene.
+var closest_in_scene := INF
 func watch() -> void:
+	if step == 2 and f.in_scene:
+		for i in f.party.size():
+			for j in range(i + 1, f.party.size()):
+				var a: Vector3 = f.party[i].global_position
+				var b: Vector3 = f.party[j].global_position
+				closest_in_scene = minf(closest_in_scene, Vector2(a.x - b.x, a.z - b.z).length())
 	if f.talk_ui.remark and f.talk_ui.text != "" and (remarks_seen.is_empty() or remarks_seen.back()[1] != f.talk_ui.text):
 		remarks_seen.append([f.talk_ui.speaker, f.talk_ui.text])
 	if f.talk_ui.waiting:
@@ -103,17 +111,31 @@ func _process(d) -> bool:
 		1:
 			if not remarked("Or the way into them") and t < 16.0: return false
 			check(remarked("someone cut these") and remarked("opened up recently"), "the party sees the stone's been cut, and opened recently")
-			var pack := talkable(decor()._the_body)
-			check(pack != null and String(pack.get_meta("examine")) == "Look", "the backpack by the rubble can be looked at")
-			f._talk_to(pack)
+			# Walking up to the dead hunter's pack starts the scene (Thiago,
+			# 5 Dec: a scene, and a jingle as the bag's picked up).
+			check(decor()._pack != null and decor()._bag != null and decor()._bag.visible, "the pack by the rubble, the marble bag beside it")
+			walk_to(decor()._pack.global_position + Vector3(-1.8, 0, 0))
+			# (Behind Wyr, not all on one spot as a teleport leaves them.)
+			f.party[1].place(f.leader.global_position + Vector3(-1.0, 0, 0.7), 0.0)
+			f.party[2].place(f.leader.global_position + Vector3(-1.0, 0, -0.7), 0.0)
 			step = 2
 			t = 0.0
 		2:
+			if not f.in_scene and not FieldState.flag("marble_bag") and t < 12.0: return false
 			if f.in_scene or t < 0.3: return false
+			check(not decor()._bag.visible and Sfx.recent.has("item_get"), "the bag's picked up, and the jingle plays")
+			check(said("Got the Bottomless Marble Bag."), "told in the text box (6 Dec), waiting for a press")
+			# (Thiago, 5 Dec) Albert picks it up first, in hand as he talks
+			# about taking a marble out, then hands it to Wyr.
+			check(closest_in_scene > 0.5, "nobody walks through anybody in the scene (closest %.2f m)" % closest_in_scene)
+			check(decor().bag_picked_by == "albert" and decor().bag_held_for_line, "Albert picks it up and holds it for his line, then hands it to Wyr")
+			var al_line := lines_seen.find(lines_seen.filter(func(l): return String(l[1]).contains("still full"))[0])
+			var bag_line := lines_seen.find(lines_seen.filter(func(l): return String(l[1]).contains("bag of marbles"))[0])
+			check(bag_line >= 0 and al_line == bag_line + 1, "his line comes right after Merlowe spots the bag")
 			check(said("someone under the rocks") and said("can't tell much from a hand"), "someone under the rubble; they can't tell who from a hand")
 			check(FieldState.flag("marble_bag") and said("still full"), "the Bottomless Marble Bag")
 			check(FieldState.tools.is_empty(), "not of use yet (it comes up in the puzzle room)")
-			check(talkable(decor()._the_body) == null, "and nothing more to look at there")
+			check(decor()._pack != null and not f.in_scene, "and the scene's over")
 			f.go_to(R + "mine2_hall.tscn", "from_south")
 			step = 3
 			t = 0.0
@@ -174,6 +196,17 @@ func _process(d) -> bool:
 			var nav := FieldNav.build(f.room, area)
 			var c := spot("centre")
 			check(nav.grid.get_id_path(nav._cell(c + Vector3(-3, 0, 0)), nav._cell(c + Vector3(9.0, 0, 0))).is_empty(), "nobody walks through the bars to the plates")
+			# (8 Dec) A wire mesh behind the bars: a marble rolled straight
+			# between two posts meets it.
+			var gap_ray := f.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+					f.room.to_global(c + Vector3(0.0, 0.06, 0.0)), f.room.to_global(c + Vector3(5.0, 0.06, 0.0))))
+			check(not gap_ray.is_empty() and String(gap_ray["collider"].name) == "BarsMesh", "a mesh behind the bars stops a marble between them")
+			# (8 Dec) And a grate over the groove all the way round: the funnel's
+			# the only way in.
+			var grates: Array = f.room.find_children("GrooveGrate*", "", true, false)
+			var funnel_at: Vector3 = f.room.to_global(c + Mine2Decor.GROOVE[0])
+			check(grates.size() == Mine2Decor.GROOVE.size() - 1 and grates.all(func(g): return Vector2(g.global_position.x - funnel_at.x, g.global_position.z - funnel_at.z).length() > 0.5),
+				"a grate over every stretch of the groove, the funnel left open (%d)" % grates.size())
 			check(nav.grid.get_id_path(nav._cell(c + Vector3(1.5, 0, 5.0)), nav._cell(c + Vector3(6.5, 0, 5.0))).is_empty(), "or through the hole")
 			check(not get_nodes_in_group("marble_plate").any(func(p): return (p.global_position - (f.room.global_position + c + Vector3(-4, 0, -6))).length() < 1.0), "the plate on our side isn't a marble's")
 			# Standing a little off the line to the hole, facing east.
@@ -182,12 +215,15 @@ func _process(d) -> bool:
 			t = 0.0
 		80:
 			if t < 0.6 or f.in_scene: return false
-			if not remarked("A marble might"):
+			if not said("A marble might"):
 				if t < 8.0: return false
-			check(remarked("A marble might"), "the party sees the plates are out of reach (but not for a marble)")
+			check(said("A marble might"), "the party sees the plates are out of reach (but not for a marble)")
+			# (Thiago, 5 Dec) A small scene: the camera to the hole and round
+			# the groove, then back.
+			check(decor().groove_tour_done and not f.in_scene and not f.camera.shot_on, "a small scene: the camera follows the groove round the floor, then back to the party")
 			if not FieldState.tools.has("marble_bag") or f.tools._panel.text == "":
 				if t < 25.0: return false
-			check(FieldState.tools == ["marble_bag"] and f.tools.held() == "marble_bag" and remarked("never runs out"), "then the bag comes up: now it's a tool, in hand")
+			check(FieldState.tools == ["marble_bag"] and f.tools.held() == "marble_bag" and said("never runs out"), "then the bag comes up: now it's a tool, in hand")
 			check(f.tools._panel.visible and f.tools._panel.text.contains("Marble Bag") and f.tools._panel.text.begins_with(Keybinds.fill("{tool}")), "the tool panel shows the bag and its button (%s)" % f.tools._panel.text)
 			# Use Tool (the button itself), held: the aim line.
 			var ev := InputEventAction.new()
@@ -252,7 +288,7 @@ func _process(d) -> bool:
 			t = 0.0
 		9:
 			if t < 1.5 or f.changing: return false
-			check(talkable(decor()._the_body) == null, "the backpack's been looked through")
+			check(decor()._bag == null and not f.in_scene, "the bag's gone from beside the pack, and no scene again")
 			print("FAILS: ", fails)
 			quit()
 			return true

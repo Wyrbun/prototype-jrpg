@@ -8,7 +8,8 @@ extends Node
 ## - Blinking now and then.
 ## - Turning the head to look at someone or something (look_at_point).
 ## - When `idle`: glancing about and small fidgets now and then (shifting
-##   weight, a hand to the gear...), at random so a crowd isn't in step.
+##   weight, a hand to the gear, IdlePoses...), at random so a crowd isn't
+##   in step.
 ##   Not while working, walking or playing another gesture.
 ##
 ## `subtle` (Wyr): every expression is faint, and the brows and mouth stay
@@ -34,6 +35,11 @@ var subtle := false
 var idle := true
 ## Never turns the head (someone lying down, out cold: Tamsin).
 var still_head := false
+## How far the head turns to look at something (degrees either way): less
+## for someone who can't turn round (the wounded soldier, Thiago 5 Dec).
+var max_turn := 65.0
+## Eyes shut (and kept shut) until it's false again.
+var eyes_closed := false
 var expression := "neutral"
 var head: Node3D
 var eyes: Array[MeshInstance3D] = []
@@ -102,7 +108,7 @@ func look_at_point(p: Vector3) -> void:
 	var yaw := rad_to_deg(atan2(-local.x, -local.z))
 	var flat := Vector2(local.x, local.z).length()
 	var pitch := rad_to_deg(atan2(local.y - eye_h, maxf(flat, 0.1)))
-	_look_want = Vector2(clampf(yaw, -65.0, 65.0), clampf(pitch, -25.0, 20.0))
+	_look_want = Vector2(clampf(yaw, -max_turn, max_turn), clampf(pitch, -25.0, 20.0))
 	_glance_in = _rng.randf_range(4.0, 8.0)  # hold it a while before glancing about
 
 
@@ -237,7 +243,7 @@ func _process(delta: float) -> void:
 		_blink_in = _rng.randf_range(2.5, 5.5)
 	elif _blink > 0.0:
 		_blink = maxf(_blink - delta / 0.14, 0.0)
-	var shut := sin(_blink * PI) if _blink > 0.0 else 0.0
+	var shut := 1.0 if eyes_closed else (sin(_blink * PI) if _blink > 0.0 else 0.0)
 	for i in eyes.size():
 		var rest: Array = _eye_rest[i]
 		var sc: Vector3 = rest[1]
@@ -269,6 +275,8 @@ func _process(delta: float) -> void:
 func _idle_life(delta: float) -> void:
 	var busy := fighter.has_meta("busy") or (fighter.anim and (fighter.anim.speed_override > 0.05 or not fighter.anim._seq.is_empty()))
 	_glance_in -= delta
+	if _glance_in <= 0.0 and IdlePoses.lying(fighter):
+		_glance_in = _rng.randf_range(3.0, 7.0)  # (lying down: no glancing about)
 	if _glance_in <= 0.0:
 		_glance_in = _rng.randf_range(3.0, 7.0)
 		if _look_want != Vector2.ZERO and _rng.randf() < 0.6:
@@ -278,5 +286,8 @@ func _idle_life(delta: float) -> void:
 	_fidget_in -= delta
 	if _fidget_in <= 0.0:
 		_fidget_in = _rng.randf_range(5.0, 11.0)
-		if not busy and fighter.anim:
-			fighter.anim.play_sequence(Actor.FIDGETS[_rng.randi() % Actor.FIDGETS.size()])
+		# Sitting or kneeling: only the hand ones; holding a broken arm, none
+		# (it'd let go of it).
+		if not busy and fighter.anim and not fighter.has_meta("holding_arm"):
+			var low := fighter.has_meta("seated") or fighter.has_meta("kneeling")
+			IdlePoses.play_random(fighter, _rng, low)

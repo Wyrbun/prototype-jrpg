@@ -213,12 +213,36 @@ func blend_to_stand(seconds: float) -> void:
 	var goal := {}
 	for i in range(_moved.size() - 1, -1, -1):  # the torso first: the limbs hang off it
 		var entry: Array = _moved[i]
-		var parent: Node = entry[1]
-		var base: Transform3D = goal[parent] if goal.has(parent) else (parent as Node3D).global_transform
-		goal[entry[0]] = base * (entry[2] as Transform3D)
+		var parent: Node3D = entry[1]
+		goal[entry[0]] = _goal_of(parent, goal) * (entry[2] as Transform3D)
+	# The torso eases on its own; every other part eases in the torso's
+	# frame, so the limbs stay on it the whole way up.
+	var torso_part: Node3D = _moved[_moved.size() - 1][0]
+	var torso_from := torso_part.global_transform
+	var torso_to: Transform3D = goal[torso_part]
 	for entry in _moved:
-		_blend_from.append((entry[0] as Node3D).global_transform)
-		_blend_to.append(goal[entry[0]])
+		var part: Node3D = entry[0]
+		if part == torso_part:
+			_blend_from.append(torso_from)
+			_blend_to.append(torso_to)
+		else:
+			_blend_from.append(torso_from.affine_inverse() * part.global_transform)
+			_blend_to.append(torso_to.affine_inverse() * (goal[part] as Transform3D))
+
+
+## Where `node` will be once standing: its own goal if it was moved, else
+## its place on the nearest moved part above it (the head and arms hang off
+## the Chest, which rides on the torso; the knees and elbows ride on their
+## limbs), else where it is now.
+func _goal_of(node: Node3D, goal: Dictionary) -> Transform3D:
+	if goal.has(node):
+		return goal[node]
+	var above := node.get_parent() as Node3D
+	while above != null and not goal.has(above):
+		above = above.get_parent() as Node3D
+	if above == null:
+		return node.global_transform
+	return goal[above] * (above.global_transform.affine_inverse() * node.global_transform)
 
 
 func _process(delta: float) -> void:
@@ -226,9 +250,14 @@ func _process(delta: float) -> void:
 		return
 	_blend_t = minf(_blend_t + delta / _blend_len, 1.0)
 	var k := _blend_t * _blend_t * (3.0 - 2.0 * _blend_t)
+	var last := _moved.size() - 1
+	var torso_now := (_blend_from[last] as Transform3D).interpolate_with(_blend_to[last], k)
 	for i in _moved.size():
 		var part: Node3D = _moved[i][0]
-		part.global_transform = (_blend_from[i] as Transform3D).interpolate_with(_blend_to[i], k)
+		if i == last:
+			part.global_transform = torso_now
+		else:
+			part.global_transform = torso_now * (_blend_from[i] as Transform3D).interpolate_with(_blend_to[i], k)
 
 
 ## Every part back on the fighter at its standing place; the rig is gone.

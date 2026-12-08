@@ -169,9 +169,9 @@ static func attacks(class_id: String) -> Array[Dictionary]:
 				_attack("Bash", 10, [0.5], 0.5, 0.15, BLUE, "Party max AP +5 (+10 Perfect); each Bash in a row hits harder",
 						{"rally": 5.0, "flurry": 0.1, "flurry_max": 0.9}),
 				_attack("Holy Light", 20, [1.2], 1.0, 0.16, Color(1.0, 0.95, 0.7), "Long range, breaks Defense",
-						{"effect": Effect.BREAK, "reach": 9.0}),
+						{"effect": Effect.BREAK, "reach": 9.0, "magic": 1.0}),
 				_attack("Divine Barrier", 20, [1.0], 1.5, 0.18, GOLD, "Barrier to allies near you; Perfect: bigger",
-						{"barrier": 0.10, "barrier_radius": 4.0, "perfect_barrier": 0.15, "perfect_barrier_radius": 5.5,
+						{"magic": 1.0, "barrier": 0.10, "barrier_radius": 4.0, "perfect_barrier": 0.15, "perfect_barrier_radius": 5.5,
 						"timing": TimingType.HOLD, "hold_start": 0.35, "times": [0.85]}),
 			]
 		"assassin":
@@ -209,6 +209,8 @@ static func attacks(class_id: String) -> Array[Dictionary]:
 		for move in list:
 			move["timing"] = TimingType.CODE
 			move["code"] = spell_code([move["name"]])
+	for move in list:
+		move["class"] = class_id  # (its damage type: magic_share)
 	return list
 
 
@@ -405,6 +407,8 @@ static func arts(class_id: String) -> Array[Dictionary]:
 			# follows the bar's order (see battle_arena._parse_combo).
 			art["timing"] = TimingType.CODE
 			art["code"] = spell_code(art["recipe"])
+	for art in list:
+		art["class"] = class_id  # (its damage type: magic_share)
 	return list
 
 
@@ -453,11 +457,92 @@ static func _inherit(list: Array[Dictionary], basics: Array[Dictionary]) -> void
 			art["burn_turns"] = int(art["burn_turns"])
 
 
+## How much of a move's damage is magic (Thiago, 6 Dec): 0 pure physical
+## (Strength, cut by Defence), 1 pure magic (Magic, cut by Resistance), in
+## between mixed. What makes contact decides it: steel, fists, arrows,
+## bodies are physical; energy, elements, light are magic. A move's own
+## "magic" if it has one; an Art: the average of its moves; anything with an
+## element, and the Mage's spells, magic; the rest physical (the Knight, the
+## Archer's arrows, the Assassin, the Monk, the Cleric's Bash).
+static func magic_share(class_id: String, move: Dictionary) -> float:
+	if move.has("magic"):
+		return clampf(float(move["magic"]), 0.0, 1.0)
+	if move.has("element") or class_id == "mage":
+		return 1.0
+	if move.has("recipe"):
+		var by_name := {}
+		for m in attacks(class_id):
+			by_name[m["name"]] = m
+		var total := 0.0
+		var parts := 0
+		for part in move["recipe"]:
+			if by_name.has(part):
+				total += magic_share(class_id, by_name[part])
+				parts += 1
+		return total / parts if parts > 0 else 0.0
+	return 0.0
+
+
+## "Physical", "Magical", or "Mixed: 70% physical, 30% magic".
+static func damage_type(share: float) -> String:
+	if share <= 0.001:
+		return "Physical"
+	if share >= 0.999:
+		return "Magical"
+	return "Mixed: %d%% physical, %d%% magic" % [roundi((1.0 - share) * 100.0), roundi(share * 100.0)]
+
+
 static func _art(recipe: Array, art_name: String, hits: Array, duration: float, window: float,
 		color: Color, desc: String, extra: Dictionary = {}) -> Dictionary:
 	var art := _attack(art_name, 0, hits, duration, window, color, desc, extra)
 	art["recipe"] = recipe
 	return art
+
+
+## A fighter's Abilities: their class's, plus any the Skill Paths gave them
+## (SkillPaths.equip: "extra_skills").
+static func skills_of(fighter: Combatant) -> Array[Dictionary]:
+	var list := skills(fighter.class_id)
+	for skill_name in fighter.get_meta("extra_skills", []):
+		var extra := path_skill(String(skill_name))
+		if not extra.is_empty():
+			list.append(extra)
+	# Skill Paths that change an Ability (Thiago, 7 Dec).
+	for k in list.size():
+		var skill := list[k]
+		match String(skill["name"]):
+			"Brace":
+				if SkillPaths.has(fighter, "guardians_poise"):
+					skill = skill.duplicate()
+					skill["cost"] = GUARDIANS_POISE_COST
+			"Light Heal":
+				if SkillPaths.has(fighter, "warm_hands"):
+					skill = skill.duplicate()
+					skill["heal"] = WARM_HANDS_HEAL
+					skill["desc"] = "Heal %d%% of max HP" % roundi(WARM_HANDS_HEAL * 100.0)
+			"Taunt":
+				if SkillPaths.has(fighter, "watchful"):
+					skill = skill.duplicate()
+					skill["turns"] = int(skill["turns"]) + 1
+					skill["desc"] = "Enemies nearby target you, %d turns; you guard allies near you" % int(skill["turns"])
+		list[k] = skill
+	return list
+## Guardian's Poise: Brace's cost. Warm Hands: Light Heal's share.
+const GUARDIANS_POISE_COST := 10
+const WARM_HANDS_HEAL := 0.25
+
+
+## The Abilities the Skill Paths give (Thiago, 5 Dec). Only Rampart is
+## reachable in the Prologue; the others are listed on the paths for later.
+static func path_skill(skill_name: String) -> Dictionary:
+	match skill_name:
+		"Rampart":
+			return _skill("Rampart", 35, Target.SELF, BLUE, "Plant your shield: allies behind you take 30% less damage, 2 turns", {"turns": 2})
+		"Blade Oath":
+			return _skill("Blade Oath", 30, Target.SELF, GOLD, "This turn, your next Art costs 10 AP less and can't be Countered")
+		"Rally":
+			return _skill("Rally", 30, Target.NONE, GREEN, "Allies within 6 m get 10 more AP on their next turn", {"radius": 6.0})
+	return {}
 
 
 static func skills(class_id: String) -> Array[Dictionary]:

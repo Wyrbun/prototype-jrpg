@@ -1,9 +1,9 @@
 extends SceneTree
 # Weapons put away (Thiago): outside dungeons (the Outskirts camp) Wyr's
 # sword is sheathed at the hip and the staffs are on the others' backs;
-# in a dungeon room they're out again; no swinging at the camp. Albert
+# in a dungeon room too (drawn for a fight or a swing, Thiago 5 Dec); no swinging at the camp. Albert
 # holds a spellbook and Merlowe a short staff (not the class's long
-# staffs), carried at their hips when put away. In cutscenes: soldiers
+# staffs), carried at his hip and across her back when put away. In cutscenes: soldiers
 # carry a sheathed sword, guards on duty a spear, Albert his book and
 # Merlowe her short staff at their hips, Wyr's sword sheathed in the bus. Also the field's faster run, with Sneak (Shift) a walk.
 var f: FieldScene
@@ -42,7 +42,7 @@ func _process(d) -> bool:
 			var book := f.party[1].figure.get_node("Body").find_child("WeapR", true, false) as Node3D
 			var short := f.party[2].figure.get_node("Body").find_child("WeapR", true, false) as Node3D
 			check(String(book.get_meta("carry", "")) == "book" and String(short.get_meta("carry", "")) == "short_staff", "Albert has a spellbook, Merlowe a short staff")
-			check(put_away(f.party[1].figure) and put_away(f.party[2].figure) and book.position.is_equal_approx(Npc.BOOK_STOWED[0]) and short.position.is_equal_approx(Npc.SHORT_STAFF_AT_HIP[0]), "put away at their hips")
+			check(put_away(f.party[1].figure) and put_away(f.party[2].figure) and book.position.is_equal_approx(Npc.BOOK_STOWED[0]) and short.position.is_equal_approx(Actor.SHORT_STAFF_ON_BACK[0]), "put away: Albert's book at his hip, Merlowe's staff across her back (Thiago, 5 Dec)")
 			f.swing()
 			check(f.leader.swing_left <= 0.0, "no swinging a sheathed sword at the camp")
 			check(f.leader.walk_speed > 6.0 and f.leader.walk_speed * FieldScene.SNEAK_SHARE < 2.6, "a faster run (%.1f m/s); Sneak walks (%.1f m/s)" % [f.leader.walk_speed, f.leader.walk_speed * FieldScene.SNEAK_SHARE])
@@ -55,8 +55,11 @@ func _process(d) -> bool:
 		1:
 			if t < 2.0: return false
 			check(f.room.dungeon, "the test hall stands in for a dungeon room")
-			check(not put_away(f.party[0].figure) and not put_away(f.party[1].figure) and not put_away(f.party[2].figure), "in a dungeon everyone's weapon is out again")
-			check(f.party[0].figure.anim.joints.has("WeapR"), "and Wyr's sword moves with the hand again")
+			# (Thiago, 5 Dec) Away while exploring, dungeons too: drawn for a
+			# fight or a swing (see _sheathe).
+			check(put_away(f.party[0].figure) and put_away(f.party[1].figure) and put_away(f.party[2].figure), "in a dungeon too, weapons stay away while exploring")
+			Actor.sheathe(f.party[0].figure, false)
+			check(f.party[0].figure.anim.joints.has("WeapR"), "drawn, Wyr's sword moves with the hand again")
 			var ev := InputEventAction.new()
 			ev.action = "confirm"
 			ev.pressed = true

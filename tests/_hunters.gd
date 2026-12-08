@@ -5,7 +5,7 @@ extends SceneTree
 # back), then a set fight: no escaping, Albert and Merlowe hold back, their
 # one attack each always misses, they keep their distance, they never
 # fall; before Aurora no areas on the ground and a plain Command Bar with
-# only Wyr's turn. Waiting ~12 s of timeline: they realise ("none"). One
+# only Wyr's turn. Wyr stepping into their lamplight: they realise ("none"). One
 # small hit: they give up ("small"). A big hit: "big". No Victory screen:
 # straight back to the field, the right lines, then the door and the
 # "something"; afterwards Gritt and Vessa can be talked to.
@@ -20,6 +20,8 @@ var enemy_hp: Array = []
 var areas_seen := false
 var bar_simple := true
 var timer_at_end := 0.0
+var still_at_14 := false
+var lamp_walked := false
 var party_hurt := false
 var enemies_hurt := false
 var misses := 0
@@ -45,10 +47,21 @@ func next():
 	t = 0.0
 func decor() -> Mine2Decor:
 	return f.room.get_node("Decor") as Mine2Decor
+var group_faced := false
 func said(part: String) -> bool:
 	return lines_seen.any(func(l): return String(l[1]).contains(part))
 func advance_lines() -> void:
 	if f and is_instance_valid(f) and f.talk_ui.waiting:
+		if f.talk_ui.text.contains("It's back") and lines_seen.is_empty():
+			# Everyone in view of everyone: each of the party faces the
+			# group, a talking distance away, nobody on top of anyone.
+			var dec = f.room.get_node("Decor")
+			var mid: Vector3 = (dec.gritt.global_position + dec.vessa.global_position + dec.tamsin.global_position) / 3.0
+			var ok := true
+			for w in f.party:
+				var d: float = Vector2(w.global_position.x - mid.x, w.global_position.z - mid.z).length()
+				ok = ok and facing_toward(w.figure, mid) > 0.7 and d > 1.4 and d < 4.5
+			group_faced = ok
 		lines_seen.append([f.talk_ui.speaker, f.talk_ui.text])
 		f.talk_ui.advance()
 func facing_toward(c: Node3D, at: Vector3) -> float:
@@ -91,6 +104,10 @@ func battle_tick() -> void:
 	for i in b.enemies.size():
 		if i < enemy_hp.size() and b.enemies[i].hp < int(enemy_hp[i]):
 			enemies_hurt = true
+func away() -> void:
+	var c: Vector3 = decor().to_global(decor()._at("centre"))
+	f.leader.place(c + Vector3(6.0, 0, 0), -PI / 2.0)
+	f.place_party(c + Vector3(6.0, 0, 0), -PI / 2.0)
 func start_battle_checks() -> void:
 	hp_before = b.party.map(func(m): return m.hp)
 	enemy_hp = b.enemies.map(func(e): return e.hp)
@@ -127,6 +144,7 @@ func _process(d) -> bool:
 			b = find(BattleArena)
 			if b == null or t < 0.8: return false
 			check(said("it's back") and said("Behind me") and said("stay back"), "Gritt panics, Vessa draws, Merlowe tells Albert to stay back")
+			check(group_faced, "the party lines up facing all three before the first line (6 Dec)")
 			var fight: FieldFight = b.field_director.fight
 			check(fight.kind == "hunters" and fight.allies_hold and not fight.can_escape and not fight.aurora, "then the set fight: no escaping, the soldiers hold back, before Aurora")
 			check(b.enemies.size() == 2 and b.enemies[0].display_name == "Gritt" and b.enemies[1].display_name == "Vessa", "Gritt and Vessa fight (%s)" % [b.enemies.map(func(e): return e.display_name)])
@@ -139,6 +157,14 @@ func _process(d) -> bool:
 			next()
 		3:
 			battle_tick()
+			# No timer (Thiago, 5 Dec): well past 12 s away from the lamp,
+			# still fighting; then Wyr steps into the lamplight.
+			if is_instance_valid(b) and b.field_director and b.field_director.fight.hunters_result == "" and not lamp_walked:
+				if b.field_director.hunters_time > 14.0:
+					still_at_14 = true
+					var dec := b.find_child("Decor", true, false) as Mine2Decor
+					b.party[0].global_position = dec.hunters_lamp() + Vector3(1.2, 0, 0)
+					lamp_walked = true
 			if find(FieldScene) == null:
 				if is_instance_valid(b):
 					timer_at_end = b.field_director.hunters_time
@@ -148,19 +174,21 @@ func _process(d) -> bool:
 			check(not party_hurt and enemy_turns >= 1, "they attack (%d turns), and every attack misses" % enemy_turns)
 			check(not enemies_hurt, "Albert and Merlowe hold back")
 			check(bar_simple, "the plain bar the whole fight")
-			check(FieldState.flag("hunters_none") and timer_at_end >= 11.5, "nobody hit them: after about 12 s they stop (%.1f s)" % timer_at_end)
+			check(still_at_14 and FieldState.flag("hunters_none"), "nobody hit them: no timer (still going at 14 s); stepping into their lamplight, they stop")
 			next()
 		4:
 			if t < 1.0 or f.changing: return false
 			if (f.in_scene or not FieldState.flag("hunters_talked")) and t < 30.0: return false
-			check(in_fight_lines.any(func(l): return String(l).contains("You're not it")), "in the fight, as dialogue: \"You're not it\"; then the field (no Victory screen)")
+			check(in_fight_lines.any(func(l): return String(l).contains("you're not it")), "in the fight, as dialogue: \"you're not it\"; then the field (no Victory screen)")
 			check(said("only saw it for a moment") and said("right by that door") and said("No handle, no lock"), "then the something, Tamsin, and the door")
 			var dec := decor()
 			check(dec.gritt.is_in_group("talkable") and dec.vessa.is_in_group("talkable"), "afterwards they can be talked to")
+			check(Actor.is_sheathed(dec.gritt) and Actor.is_sheathed(dec.vessa), "and their weapons are put away (8 Dec)")
 			# A small hit, this time.
 			for n in ["hunters_none", "hunters_small", "hunters_big", "hunters_fought", "hunters_talked"]:
 				FieldState.set_flag(n, false)
 			lines_seen.clear()
+			away()  # (out of the lamplight first)
 			f.start_set_fight(dec.hunters_fight(), {"kind": "hunters", "allies_hold": true})
 			next()
 		5:
@@ -183,6 +211,7 @@ func _process(d) -> bool:
 			for n in ["hunters_none", "hunters_small", "hunters_big", "hunters_fought", "hunters_talked"]:
 				FieldState.set_flag(n, false)
 			lines_seen.clear()
+			away()
 			f.start_set_fight(decor().hunters_fight(), {"kind": "hunters", "allies_hold": true})
 			next()
 		8:

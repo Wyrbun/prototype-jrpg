@@ -28,6 +28,7 @@ size = Vector3(0.8, 3, 3.2)
 [node name="CompoundStairs" type="Node3D"]
 script = ExtResource("1_room")
 room_name = "Abandoned Subterranean Compound"
+sub_name = "Stairwell"
 battle_area = Rect2(-16, -1.5, 16, 3)
 camera_yaw = 0
 camera_pitch = 48

@@ -18,8 +18,18 @@ class PreviewBody extends MeshInstance3D:
 
 ## The fight (for its move timing: BattleArena._plan_slot).
 var arena: BattleArena = null
+## Which Arts book to read ("" the Boss Rush's, "prologue." the field's).
+var book := ""
+## Pouch counts for the Items rows when there's no fight (the field menu).
+var pouch := {}
 var members: Array = []
 var member_index := 0
+## Members that can't be picked here (greyed tabs): the Prologue's Albert
+## and Merlowe, who aren't played (Thiago, 5 Dec).
+var locked: Array = []
+## Dresses a member's model for the preview (func(fighter, member index)):
+## the field gives Wyr their current look. Unset: the scene as it is.
+var dress: Callable
 ## Rows of the list: {"header": text} or {"move": dict, "kind": "attack"/"art"/"ability"}.
 var rows: Array = []
 var index := 0
@@ -33,6 +43,15 @@ var _caster: PreviewBody
 var _target: PreviewBody
 var _ally: PreviewBody
 var _floor: MeshInstance3D
+## The real models in the preview (Thiago, 5 Dec): the member, an ally for
+## Abilities, and a training dummy as the target. The PreviewBodies stay as
+## their anchors (the effects read them); the models ride on them.
+var _caster_model: Combatant = null
+var _caster_for := ""
+var _ally_model: Combatant = null
+var _ally_for := ""
+var _dummy: Node3D = null
+var _cam: Camera3D = null
 ## The move playing in the preview, as the fight would plan it.
 var _entry: Dictionary = {}
 var _loop_t := 0.0
@@ -71,6 +90,8 @@ var _counters_broken := 0
 
 
 func _ready() -> void:
+	MenuRepeat.ensure(self)  # (hold a direction: the cursor keeps going)
+	MenuRepeat.allow(self, func(): return is_visible_in_tree())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS  # runs while the fight is paused
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -81,6 +102,8 @@ func _ready() -> void:
 func open(party: Array) -> void:
 	members = party.duplicate()
 	member_index = clampi(member_index, 0, maxi(members.size() - 1, 0))
+	if locked.has(member_index):
+		member_index = _next_member(member_index, 1)
 	visible = true
 	_container.visible = true
 	_fill_rows()
@@ -95,6 +118,17 @@ func close() -> void:
 
 # --- The list -----------------------------------------------------------------
 
+## The next member that can be picked, round the tabs (itself if none).
+func _next_member(from: int, direction: int) -> int:
+	var n := maxi(members.size(), 1)
+	var i := from
+	for _k in n:
+		i = (i + direction + n) % n
+		if not locked.has(i):
+			return i
+	return from
+
+
 func _member() -> Combatant:
 	return members[member_index] if member_index < members.size() else null
 
@@ -107,7 +141,10 @@ func _fill_rows() -> void:
 	rows.append({"header": "ATTACKS"})
 	for move in Moves.attacks(m.class_id):
 		rows.append({"move": move, "kind": "attack"})
+	var was := ArtsBook.book
+	ArtsBook.book = book
 	var found: Array = Moves.arts(m.class_id).filter(func(art): return ArtsBook.known(m.class_id, art["name"]))
+	ArtsBook.book = was
 	# An Art costs what its moves cost.
 	var attack_costs := {}
 	for move in Moves.attacks(m.class_id):
@@ -124,13 +161,14 @@ func _fill_rows() -> void:
 	for art in found:
 		rows.append({"move": art, "kind": "art"})
 	rows.append({"header": "ABILITIES"})
-	for skill in Moves.skills(m.class_id):
+	for skill in Moves.skills_of(m):
 		rows.append({"move": skill, "kind": "ability"})
 	# Items: the same for everyone (one Ability or one item per turn).
 	rows.append({"header": "ITEMS  (one per turn, instead of an Ability)"})
 	for item_name in Items.ORDER:
 		var item := Items.info(item_name)
-		item["cost_text"] = "x%d" % int(arena.pouch.get(item_name, 0)) if arena != null else "item"
+		var have: Dictionary = arena.pouch if arena != null and not arena.pouch.is_empty() else pouch
+		item["cost_text"] = "x%d" % int(have.get(item_name, 0))
 		rows.append({"move": item, "kind": "ability"})
 	index = 0
 	_scroll = 0
@@ -184,11 +222,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		_step(1)
 		_play_selected()
 	elif event.is_action_pressed("move_left") or event.is_action_pressed("ui_left"):
-		member_index = (member_index - 1 + members.size()) % maxi(members.size(), 1)
-		_fill_rows()
+		var was := member_index
+		member_index = _next_member(member_index, -1)
+		if member_index != was:
+			_fill_rows()
 	elif event.is_action_pressed("move_right") or event.is_action_pressed("ui_right"):
-		member_index = (member_index + 1) % maxi(members.size(), 1)
-		_fill_rows()
+		var was := member_index
+		member_index = _next_member(member_index, 1)
+		if member_index != was:
+			_fill_rows()
 	elif event.is_action_pressed("menu") or event.is_action_pressed("cancel") or event.is_action_pressed("ui_cancel"):
 		close()
 	elif not (event is InputEventKey):
@@ -248,9 +290,13 @@ func _draw() -> void:
 		var tab := Rect2(x, p.position.y + 58, w, 30)
 		if i == member_index:
 			HudStyle.draw_selection(self, tab, GOLD)
-		_text(font, name, tab.position + Vector2(12, 21), 18, Color.WHITE if i == member_index else Color(0.65, 0.67, 0.75))
+		var tab_color := Color.WHITE if i == member_index else Color(0.65, 0.67, 0.75)
+		if locked.has(i):
+			tab_color = Color(0.38, 0.39, 0.45)  # not played here: greyed
+		_text(font, name, tab.position + Vector2(12, 21), 18, tab_color)
 		x += w + 6.0
-	_text(font, Keybinds.fill("{left} / {right}: character"), Vector2(x + 14, p.position.y + 79), 14, Color(0.6, 0.62, 0.7))
+	if members.size() - locked.size() > 1:
+		_text(font, Keybinds.fill("{left} / {right}: character"), Vector2(x + 14, p.position.y + 79), 14, Color(0.6, 0.62, 0.7))
 	# The list.
 	var list := _list_rect()
 	for k in range(_scroll, mini(rows.size(), _scroll + _visible_rows())):
@@ -289,7 +335,7 @@ func _draw() -> void:
 				_text(font, wrapped, Vector2(pr.position.x, y + 14), 15, Color(0.85, 0.86, 0.9))
 				y += 19.0
 	var drill := "Tab: Counter drill %s" % ("ON" if counter_drill else "off")
-	var hint := "{up} / {down}: move     {left} / {right}: character     {confirm}: practice an attack     " + drill + "     Esc / {cancel}: back"
+	var hint := "{up} / {down}: move     " + ("{left} / {right}: character     " if members.size() - locked.size() > 1 else "") + "{confirm}: practice an attack     " + drill + "     Esc / {cancel}: back"
 	if practice:
 		hint = "PRACTICE: {confirm} to press / hold / tap like in a fight" + ("   WASD: type the code" if not _entry.is_empty() and int(_entry["timing"]) == Moves.TimingType.CODE else "") + "     " + drill + "     Esc / {cancel}: stop practising"
 	_text(font, Keybinds.fill(hint), Vector2(p.position.x + 20, p.end.y - 12), 15, Color(0.6, 0.6, 0.65) if not practice else Color(0.5, 0.95, 0.55))
@@ -432,6 +478,7 @@ func _build_preview() -> void:
 	_world.add_child(floor_mesh)
 	_floor = floor_mesh
 	var cam := Camera3D.new()
+	_cam = cam
 	_world.add_child(cam)
 	cam.position = Vector3(0.4, 3.4, 4.6)
 	cam.look_at(Vector3(0.4, 0.6, -0.4), Vector3.UP)
@@ -460,6 +507,129 @@ func _body(color: Color, box: bool) -> PreviewBody:
 	return b
 
 
+## The member's own model on the caster, another member's on the ally, and
+## the training dummy on the target (built once each, rebuilt when the
+## member changes).
+func _place_models(m: Combatant) -> void:
+	var key := "%d:%s" % [member_index, m.scene_file_path]
+	if _caster_for != key:
+		_caster_for = key
+		if _caster_model:
+			_caster_model.free()
+		_caster_model = _model(m, member_index, _caster)
+	var other := -1
+	for k in members.size():
+		if k != member_index:
+			other = k
+			break
+	var ally_key := "%d" % other
+	if _ally_for != ally_key:
+		_ally_for = ally_key
+		if _ally_model:
+			_ally_model.free()
+		_ally_model = _model(members[other], other, _ally) if other >= 0 else null
+	if _ally_model:
+		var to := _target.global_position
+		to.y = _ally_model.global_position.y
+		_ally_model.look_at(to, Vector3.UP)
+	if _dummy == null:
+		_dummy = training_dummy()
+		_target.add_child(_dummy)
+		_dummy.position = Vector3(0, -_target.position.y, 0)
+		_target.mesh = null
+		_target.body_radius = 0.45
+	if _caster_model and _caster_model.anim:
+		_caster_model.anim.reset()
+
+
+## A fighter's model riding on an anchor (its capsule hidden), or null if
+## the member has no scene to copy (the capsule stays).
+func _model(m: Combatant, i: int, anchor: PreviewBody) -> Combatant:
+	if m == null or m.scene_file_path == "":
+		return null
+	var fighter := (load(m.scene_file_path) as PackedScene).instantiate() as Combatant
+	if fighter == null:
+		return null
+	anchor.add_child(fighter)
+	fighter.remove_from_group("combatants")
+	var label := fighter.get_node_or_null("NameLabel") as Node3D
+	if label:
+		label.visible = false
+	fighter.hide_reach = true
+	fighter.update_reach_ring(false, false)
+	if dress.is_valid():
+		dress.call(fighter, i)
+	fighter.position = Vector3(0, -anchor.position.y, 0)
+	anchor.mesh = null
+	return fighter
+
+
+## The preview's target (Thiago, 5 Dec): a plain training dummy, a straw
+## body and head on a post, with a crossbar for arms. Muted colours.
+static func training_dummy() -> Node3D:
+	var root := Node3D.new()
+	root.name = "TrainingDummy"
+	var wood := Color(0.42, 0.33, 0.24)
+	var straw := Color(0.72, 0.64, 0.42)
+	var cloth := Color(0.52, 0.45, 0.38)
+	var parts := [
+		# [mesh, size / [radius, height], position, colour]
+		["cyl", [0.05, 0.95], Vector3(0, 0.475, 0), wood],          # the post
+		["box", Vector3(0.5, 0.06, 0.5), Vector3(0, 0.03, 0), wood],  # its foot
+		["cyl", [0.26, 0.7], Vector3(0, 1.05, 0), straw],           # the body
+		["cyl", [0.27, 0.08], Vector3(0, 1.2, 0), cloth],           # a strap
+		["cyl", [0.27, 0.08], Vector3(0, 0.88, 0), cloth],
+		["box", Vector3(1.0, 0.08, 0.08), Vector3(0, 1.22, 0), wood],  # the arms
+		["sphere", 0.17, Vector3(0, 1.55, 0), straw],               # the head
+	]
+	var sway := Node3D.new()
+	sway.name = "Sway"
+	root.add_child(sway)
+	for part in parts:
+		var mi := MeshInstance3D.new()
+		match String(part[0]):
+			"cyl":
+				var c := CylinderMesh.new()
+				c.top_radius = part[1][0]
+				c.bottom_radius = part[1][0]
+				c.height = part[1][1]
+				c.radial_segments = 8
+				mi.mesh = c
+			"box":
+				var b := BoxMesh.new()
+				b.size = part[1]
+				mi.mesh = b
+			"sphere":
+				var sp := SphereMesh.new()
+				sp.radius = part[1]
+				sp.height = part[1] * 2.0
+				sp.radial_segments = 8
+				sp.rings = 4
+				mi.mesh = sp
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = part[3]
+		mat.roughness = 0.95
+		mi.material_override = mat
+		mi.position = part[2]
+		# The foot stays put; the rest sways when hit.
+		(root if part[2].y < 0.1 else sway).add_child(mi)
+	return root
+
+
+## The dummy rocks back from a hit and settles.
+func _dummy_hit(heavy: bool) -> void:
+	if _dummy == null:
+		return
+	var sway := _dummy.get_node("Sway") as Node3D
+	var away := (_target.global_position - _caster.global_position) * Vector3(1, 0, 1)
+	var axis := Vector3.UP.cross(away.normalized())
+	var lean := deg_to_rad(16.0 if heavy else 9.0)
+	var tw := create_tween()
+	tw.tween_property(sway, "quaternion", Quaternion(axis.normalized() if axis.length() > 0.01 else Vector3.RIGHT, lean), 0.06)
+	tw.tween_property(sway, "quaternion", Quaternion(axis.normalized() if axis.length() > 0.01 else Vector3.RIGHT, -lean * 0.4), 0.22)
+	tw.tween_property(sway, "quaternion", Quaternion.IDENTITY, 0.3)
+
+
 func _play_selected() -> void:
 	practice = false
 	_stance = false
@@ -484,8 +654,19 @@ func _play_selected() -> void:
 	var away := Vector3(-1.0, 0.0, 0.45).normalized()
 	_caster.position = Vector3(_target.position.x, 0.75, _target.position.z) + away * (reach + _target.body_radius + _caster.body_radius)
 	_caster.look_at(Vector3(_target.position.x, 0.75, _target.position.z), Vector3.UP)
-	_ally.position = _caster.position + Vector3(-0.4, 0, -1.6)
-	_ally.visible = rows[index]["kind"] == "ability"
+	_ally.position = _caster.position + Vector3(-1.4, 0, -0.9)
+	# The ally stands by only for Abilities that can land on someone else
+	# (Thiago, 6 Dec: Light Heal is Wyr's own, it showed on Albert).
+	_ally.visible = rows[index]["kind"] == "ability" and _reaches_ally(rows[index].get("move", {}))
+	_place_models(m)
+	# Framed on the two of them (real models are smaller than the old stand-ins).
+	if _cam:
+		var mid := (_caster.position + _target.position) * 0.5
+		mid.y = 0.0
+		var gap := Vector2(_caster.position.x - _target.position.x, _caster.position.z - _target.position.z).length()
+		var back := 2.6 + gap * 0.55
+		_cam.position = mid + Vector3(0.2, back * 0.62, back)
+		_cam.look_at(mid + Vector3(0, 0.75, 0), Vector3.UP)
 	if rows[index]["kind"] != "ability" and arena != null:
 		# The fight's own timing for this member (block length, hits, boxes).
 		var saved := arena.controlled
@@ -542,6 +723,11 @@ func _tick_preview(delta: float) -> void:
 				and not _fired.has("r%d" % h) and _loop_t >= hit_t - arena.timing_ring_lead and _loop_t < hit_t:
 			_fired["r%d" % h] = true
 			_rings[h] = SpellFx.timing_ring(_world, _target, hit_t - _loop_t, _window(), arena.timing_ring_lead)
+		# The model winds up for each hit and swings on it, as in a fight.
+		var before: float = duration * float(times[h - 1]) if h > 0 else 0.0
+		if _caster_model and _caster_model.anim and not _fired.has("w%d" % h) and _loop_t >= before and _loop_t < hit_t:
+			_fired["w%d" % h] = true
+			_caster_model.anim.anticipate(move, h, _target, hit_t - _loop_t)
 		var lead := SpellFx.approach_lead(_caster, move)
 		if lead > 0.0 and not _fired.has("a%d" % h) and _loop_t >= hit_t - lead:
 			_fired["a%d" % h] = true
@@ -561,6 +747,9 @@ func _tick_preview(delta: float) -> void:
 				perfect = _land_practice_hit(h)
 			elif perfect and _rings.has(h):
 				SpellFx.timing_ring_done(_rings[h], true)
+			if _caster_model and _caster_model.anim and not _caster_model.anim.play_move(move, h, _target):
+				_caster_model.anim.play("attack", move)
+			_dummy_hit(perfect or float(hits[h]) >= 2.0)
 			SpellFx.impact(_world, _caster, _target, move, perfect)
 			if perfect:
 				_flash_left = 0.4
@@ -574,11 +763,19 @@ func _tick_preview(delta: float) -> void:
 
 ## A rough look for each Ability: heals, shields, moves, buffs.
 func _ability_fx(skill: Dictionary) -> void:
+	if _caster_model and _caster_model.anim:
+		_caster_model.anim.play("item" if skill.get("item", false) else "cast", skill)
 	var text := ("%s %s" % [skill["name"], skill.get("desc", "")]).to_lower()
 	var color: Color = skill.get("color", GOLD)
 	if text.contains("heal") or text.contains("cure") or text.contains("hp"):
-		SpellFx.heal(_world, _ally)
-		SpellFx.heal(_world, _caster)
+		# On whoever it lands on: the user's own heal on them, an ally's on
+		# the ally, a party heal on both.
+		var target := int(skill.get("target", Moves.Target.SELF))
+		var party_wide := text.contains("allies") or text.contains("party") or text.contains("everyone")
+		if target == Moves.Target.SELF or party_wide or skill.get("item", false):
+			SpellFx.heal(_world, _caster)
+		if _reaches_ally(skill) or party_wide:
+			SpellFx.heal(_world, _ally)
 	elif text.contains("shield") or text.contains("barrier") or text.contains("cloak") or text.contains("guard"):
 		SpellFx.shield(_world, _caster)
 	elif text.contains("teleport") or text.contains("step") or text.contains("dash") or text.contains("vanish"):
@@ -591,6 +788,19 @@ func _ability_fx(skill: Dictionary) -> void:
 	else:
 		SpellFx.ring(_world, Vector3(_caster.position.x, 0, _caster.position.z), color, 1.8)
 		SpellFx.sparks(_world, _caster.position + Vector3(0, 0.5, 0), color, 16)
+
+
+## Whether an Ability can land on someone else (the ally's shown for it).
+func _reaches_ally(skill: Dictionary) -> bool:
+	# (Items: shown on the one using them, Thiago 6 Dec: a Potion on Albert
+	# read as if it were his.)
+	if skill.is_empty() or skill.get("item", false):
+		return false
+	var target := int(skill.get("target", Moves.Target.SELF))
+	if target in [Moves.Target.ALLY, Moves.Target.OTHER_ALLY, Moves.Target.DOWNED_ALLY]:
+		return true
+	var text := ("%s %s" % [skill.get("name", ""), skill.get("desc", "")]).to_lower()
+	return text.contains("allies") or text.contains("party") or text.contains("everyone") or skill.get("choose_element", false)
 
 
 ## Effects still flying from the last move go when the selection changes.

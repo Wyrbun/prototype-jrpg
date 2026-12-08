@@ -40,6 +40,9 @@ var remark := false
 ## balloon with no name, no blips, and only while they're on screen.
 var small := false
 var anchor_lift := 0.6
+## The line whose form was settled, and whether it's a balloon.
+var _form_line := ""
+var _form_balloon := false
 var camera: Camera3D = null
 var _pop := 1.0
 const BALLOON_BG := Color(0.05, 0.05, 0.07, 0.9)
@@ -239,7 +242,10 @@ func _draw() -> void:
 	if bar_h > 0.5:
 		draw_rect(Rect2(0, 0, size.x, bar_h), Color.BLACK)
 		draw_rect(Rect2(0, size.y - bar_h, size.x, bar_h), Color.BLACK)
-	if text != "" and _balloon(font):
+	# A line keeps the form it opened in (Thiago, 6 Dec: a camera sweep
+	# turned the bottom words into a balloon halfway through).
+	_draw_form_check()
+	if text != "" and _form_balloon and _balloon(font):
 		pass
 	elif text != "":
 		var font_size := int(clampf(size.y * 0.026, 15.0, 28.0))
@@ -305,21 +311,65 @@ func _draw() -> void:
 			draw_arc(c, 8.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(skip_held / SKIP_HOLD, 0.0, 1.0), 24, TEXT_COLOR, 2.5)
 
 
+## How quickly a balloon catches up with its speaker (higher: closer).
+const TIP_FOLLOW := 9.0
+var _tip_at := Vector2.INF
+var _tip_ms := 0
+var _tip_line := ""
+
+
 ## The line in a speech balloon over the anchor's head (popping up, a
 ## tail down to them; kept on screen). False if there's no anchor on
 ## screen (then the bottom subtitles show it).
-func _balloon(font: Font) -> bool:
+## A new line: settles its form (a balloon or the bottom bar) for good.
+func _draw_form_check() -> void:
+	if text != _form_line:
+		_form_line = text
+		_form_balloon = _balloon_fits()
+
+
+## Whether the line can open as a balloon now: someone to hang it on, in
+## front of the camera.
+func _balloon_fits() -> bool:
 	if anchor == null or not is_instance_valid(anchor) or not anchor.is_inside_tree() or camera == null:
 		return false
 	var head := anchor.global_position + Vector3(0, anchor_lift, 0)
 	if camera.is_position_behind(head):
 		return false
+	if small:
+		return true  # (small talk is a balloon or nothing)
+	# Well out of frame as the line opens: the bottom bar, the whole line.
 	var tip := camera.unproject_position(head)
+	var view := camera.get_viewport().get_visible_rect()
+	return view.grow(view.size.x * 0.1).has_point(tip)
+
+
+func _balloon(font: Font) -> bool:
+	if anchor == null or not is_instance_valid(anchor) or not anchor.is_inside_tree() or camera == null:
+		return false
+	var head := anchor.global_position + Vector3(0, anchor_lift, 0)
+	var behind := camera.is_position_behind(head)
+	if behind and (_tip_at == Vector2.INF or _tip_line != text):
+		return false
+	# (Behind the camera now, mid-line: it stays a balloon where it was.)
+	var tip := _tip_at if behind else camera.unproject_position(head)
+	# (Thiago, 5 Dec: hard to read with people running.) The balloon
+	# follows its speaker smoothly, not every bob of a running stride, and
+	# sits on whole pixels, so the words don't shimmer.
+	var now := Time.get_ticks_msec()
+	if _tip_line != text or _tip_at == Vector2.INF or tip.distance_to(_tip_at) > 160.0:
+		_tip_at = tip
+	else:
+		var dt := clampf((now - _tip_ms) / 1000.0, 0.0, 0.1)
+		_tip_at = _tip_at.lerp(tip, 1.0 - exp(-dt * TIP_FOLLOW))
+	_tip_ms = now
+	_tip_line = text
+	tip = _tip_at.round()
 	if small and (tip.x < 0.0 or tip.x > size.x or tip.y < 0.0 or tip.y > size.y):
 		return true  # small talk off screen: not shown
 	# Just out of frame: the balloon stays at the edge, its tail towards them.
 	tip = Vector2(clampf(tip.x, 30.0, size.x - 30.0), clampf(tip.y, size.y * BAR_SHARE * bars + 60.0, size.y - 30.0))
-	var fs := int(clampf(size.y * 0.022, 14.0, 24.0) * (0.8 if small else 1.0))
+	var fs := int(clampf(size.y * 0.022, 14.0, 24.0) * (0.9 if small else 1.0))
 	var pad := fs * 0.8
 	var width := minf(size.x * 0.34, 460.0)
 	var lines := _wrap_words(font, width, fs)
@@ -336,6 +386,7 @@ func _balloon(font: Font) -> bool:
 	var bar_h := size.y * BAR_SHARE * bars
 	box.position.x = clampf(tip.x - box.size.x / 2.0, 12.0, size.x - box.size.x - 12.0)
 	box.position.y = clampf(tip.y - box.size.y - 22.0, bar_h + 10.0, size.y - bar_h - box.size.y - 10.0)
+	box.position = box.position.round()
 	# It pops: grows from the tail's tip, a little past full size and back.
 	var k := _pop
 	var s := 1.0 + sin(k * PI) * 0.08 if k < 1.0 else 1.0
@@ -343,8 +394,10 @@ func _balloon(font: Font) -> bool:
 	draw_set_transform(tip * (1.0 - s), 0.0, Vector2(s, s))
 	var foot := clampf(tip.x, box.position.x + 18.0, box.end.x - 18.0)
 	var tail := PackedVector2Array([Vector2(foot - 10.0, box.end.y - 1.0), Vector2(foot + 10.0, box.end.y - 1.0), Vector2(tip.x, minf(tip.y - 4.0, box.end.y + 18.0))])
-	var bg := Color(BALLOON_BG, 0.62) if small else BALLOON_BG
-	var edge := Color(BALLOON_EDGE, 0.45) if small else BALLOON_EDGE
+	# (Small talk a touch lighter than a scene's lines, but solid enough to
+	# read over a moving room.)
+	var bg := Color(BALLOON_BG, 0.86) if small else BALLOON_BG
+	var edge := Color(BALLOON_EDGE, 0.6) if small else BALLOON_EDGE
 	draw_rect(box, bg)
 	draw_colored_polygon(tail, bg)
 	draw_rect(box, edge, false, 1.5)

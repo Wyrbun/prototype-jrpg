@@ -87,3 +87,30 @@ static func reset_prologue() -> void:
 		if section.begins_with("prologue."):
 			_file.erase_section(section)
 	_file.save(PATH)
+
+
+## The Prologue's book (its sections, "prologue.<class>" and their hints):
+## for a Prologue save.
+static func prologue_book() -> Dictionary:
+	var out := {}
+	for section in _load().get_sections():
+		if section.begins_with("prologue."):
+			var keys := {}
+			for key in _file.get_section_keys(section):
+				keys[key] = _file.get_value(section, key)
+			out[section] = keys
+	return out
+
+
+## Puts a saved Prologue book back (loading a Prologue save); the Boss
+## Rush's book is kept.
+static func set_prologue_book(saved: Dictionary) -> void:
+	for section in _load().get_sections():
+		if section.begins_with("prologue."):
+			_file.erase_section(section)
+	for section in saved:
+		if not String(section).begins_with("prologue."):
+			continue
+		for key in saved[section]:
+			_file.set_value(section, key, saved[section][key])
+	_file.save(PATH)

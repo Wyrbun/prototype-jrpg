@@ -31,7 +31,7 @@ func _initialize():
 	FieldScene.start_party = FieldScene.PROLOGUE_PARTY
 	change_scene_to_file(FieldScene.SCENE)
 const SHOTS := {"back in the mine": "slab_open", "open doors, too": "door", "smell coal": "shaft", "Wyr! You're alive": "reunion",
-	"She's called Aurora": "aurora_told", "Sit down, Wyr": "night", "voice in your head": "captain", "I'll be here": "last"}
+	"She's called Aurora": "aurora_told", "Sit down, Wyr": "night", "voice in your head": "captain", "Tomorrow awaits us": "last"}
 func save(n: String) -> void:
 	if saved.has(n): return
 	saved[n] = true
@@ -117,7 +117,7 @@ func _process(d) -> bool:
 			if not title: return false
 			check(said("Glad you made it") and said("Their medic says I'll be fine"), "the hunters at the camp (sent there)")
 			check(said("Soldier.") and said("voice in your head") and said("tell me everything again"), "the Captain's word")
-			check(said("I'll be here"), "Aurora, last")
+			check(said("Tomorrow awaits us"), "Aurora, last")
 			check(FieldState.flag("prologue_over"), "the Prologue's over")
 			check(true, "End of the Prologue, then the title screen")
 			print("FAILS: ", fails)

@@ -8,6 +8,9 @@ class_name MoveInfo
 const SKILL_TEXT := {
 	"Light Heal": ["Heals you for 20% of your max HP."],
 	"Brace": ["You take half damage from every hit.", "Lasts 2 of your turns."],
+	"Rampart": ["Plants your shield the way you face: allies in the 120° cone behind you take 30% less damage.", "Lasts 2 of your turns. (Skill Paths: Bulwark)"],
+	"Blade Oath": ["Your next Art this turn costs 10 AP less, and enemies in a Counter stance can't counter it.", "This turn only. (Skill Paths: Edge)"],
+	"Rally": ["Allies within 6 m get 10 more AP when their next turn starts.", "Not Wyr: allies only. (Skill Paths: Oath)"],
 	"Shield Bash": ["Rush next to an enemy up to 9 m away (it must be in sight).",
 			"Your next turn starts a third of the way along the timeline, like Wait."],
 	"Taunt": ["Every enemy within 6 m targets you for 3 of your turns.",
@@ -99,6 +102,12 @@ static func _attack_lines(move: Dictionary) -> PackedStringArray:
 		out.append("Damage: %sx your attack." % _num(total))
 	else:
 		out.append("Damage: %d hits, %sx your attack in all." % [hits.size(), _num(total)])
+	# Physical, magical or mixed (Thiago, 6 Dec): what Defence or Resistance cut.
+	if move.has("class"):
+		var share := Moves.magic_share(String(move["class"]), move)
+		var kind := Moves.damage_type(share)
+		var which := "Strength; Defence cuts it" if share <= 0.001 else ("Magic; Resistance cuts it" if share >= 0.999 else "Strength and Magic; Defence and Resistance cut their parts")
+		out.append("%s (%s)." % [kind, which])
 	# How to play it
 	match int(move.get("timing", Moves.TimingType.PRESS)):
 		Moves.TimingType.HOLD:

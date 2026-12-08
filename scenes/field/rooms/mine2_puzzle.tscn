@@ -19,6 +19,7 @@ size = Vector3(5.672, 3, 0.8)
 [node name="Mine2Puzzle" type="Node3D"]
 script = ExtResource("1_room")
 room_name = "Geldast's Coal Mines"
+sub_name = "Floor 2: Plate Chamber"
 battle_area = Rect2(-27.9, -14.6, 43.0, 29.1)
 camera_yaw = 0
 camera_pitch = 60

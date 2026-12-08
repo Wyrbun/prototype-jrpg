@@ -4,8 +4,8 @@ extends RefCounted
 ## party and their HP, the item pouch, experience, the enemies beaten
 ## (they stay gone until the party uses a save point), and where a lost
 ## fight sends the party (the last save point, or the dungeon's entrance).
-## Static, so the field and the battle scenes share it. (Saving to disk
-## comes with save points.)
+## Static, so the field and the battle scenes share it. Saved to disk by
+## PrologueSave (the terminals' slots and the Quick Save).
 
 ## Party members (scene paths), in order: the leader first.
 static var party: Array = []
@@ -21,8 +21,25 @@ static var hp: Array = []
 static var pouch := {}
 ## Story flags: things that have happened ("camp_arrival", "pouch_given"...).
 static var flags := {}
-## Experience earned so far (no levels yet).
+## Experience earned so far, shared by the party (PartyLevels: the level).
 static var experience := 0
+## Credits, the currency (nothing gives any yet: the field menu shows 0).
+static var credits := 0
+## How much AP each member can spend in a turn (same order as party);
+## -1 = their class's own (combo_limit in the fighter scene). Abilities
+## will raise it later (Thiago, 1 Dec).
+static var ap: Array = []
+## Wyr's Skill Paths: the nodes (and fork sides) taken (SkillPaths).
+## Only the leader has paths in the Prologue (Thiago, 5 Dec).
+static var skills: Array = []
+## Equipment (Thiago, 6 Dec): Wyr's equipped gear ({"weapon", "armour",
+## "accessory": [ids]}) and everything owned (item ids, Equipment.ITEMS).
+## Only the leader equips anything in the Prologue.
+static var equipped := {}
+static var owned: Array = []
+## The Skill Paths window has been opened before (its long opening
+## animation plays only the first time).
+static var skills_seen := false
 ## Enemies beaten: "room path:enemy name" -> true.
 static var beaten := {}
 ## Where a lost fight sends the party.
@@ -44,6 +61,8 @@ const START_POUCH := {"Potion": 3, "Ether": 2, "Revive": 1}
 
 static func new_game(members: Array, room: String, entry: String) -> void:
 	FieldScene.music_hold = ""
+	PrologueSave.play_time = 0.0
+	PrologueSave.place = {}
 	if members == FieldScene.PROLOGUE_PARTY:
 		ArtsBook.reset_prologue()
 	party = members.duplicate()
@@ -51,11 +70,18 @@ static func new_game(members: Array, room: String, entry: String) -> void:
 	looks = FieldScene.PROLOGUE_LOOKS.duplicate() if prologue else []
 	names = FieldScene.PROLOGUE_NAMES.duplicate() if prologue else []
 	hp = []
+	ap = []
 	for m in party:
 		hp.append(-1)
+		ap.append(-1)
 	pouch = START_POUCH.duplicate()
 	flags = {}
 	experience = 0
+	credits = 0
+	skills = SkillPaths.start_taken("knight") if prologue else []
+	skills_seen = false
+	equipped = Equipment.START_EQUIPPED.duplicate(true) if prologue else {}
+	owned = Equipment.START_OWNED.duplicate() if prologue else []
 	beaten = {}
 	respawn_room = room
 	respawn_entry = entry
@@ -88,6 +114,99 @@ static func keep_party(keep: int) -> void:
 	looks = looks.slice(0, keep)
 	names = names.slice(0, keep)
 	hp = hp.slice(0, keep)
+	ap = ap.slice(0, keep)
+
+
+## A member's stats at the party's level, with the Skill Paths' bonuses
+## for the leader ({} for a class without PartyStats).
+static func stats_of(i: int, class_id: String) -> Dictionary:
+	if not PartyStats.has(class_id):
+		return {}
+	var st := PartyStats.at(class_id, PartyLevels.now())
+	if i == 0 and SkillPaths.has_paths(class_id):
+		var b := SkillPaths.bonuses(class_id, skills)
+		for key in ["str", "mag", "def", "res", "luck"]:
+			st[key] = int(st[key]) + int(b[key])
+		st["spd"] = snappedf(float(st["spd"]) + float(b["spd"]), 0.1)
+		st["hp"] = roundi(float(st["hp"]) * (1.0 + float(b["hp_pct"])))
+		st["ap"] = float(st["ap"]) + float(b["ap"])
+	if i == 0 and not equipped.is_empty():
+		# Equipment (flat, after the paths' share of HP).
+		var e := Equipment.bonuses(equipped)
+		for key in ["str", "mag", "def", "res", "luck", "hp"]:
+			st[key] = int(st[key]) + int(e[key])
+		st["spd"] = snappedf(float(st["spd"]) + float(e["spd"]), 0.1)
+		st["ap"] = float(st["ap"]) + float(e["ap"])
+	return st
+
+
+## Wyr's accessory slots now (the Skill Paths' Accessory Slot nodes).
+static func accessory_slots() -> int:
+	return Equipment.accessory_slots("knight", skills)
+
+
+## Puts an owned item on (an accessory: into slot `k`). Returns false if it
+## can't be worn there.
+static func equip(id: String, k := 0) -> bool:
+	var it := Equipment.item(id)
+	if it.is_empty() or not owned.has(id):
+		return false
+	var slot := String(it["slot"])
+	if slot == "accessory":
+		if k < 0 or k >= accessory_slots():
+			return false
+		var acc: Array = equipped.get("accessory", []).duplicate()
+		acc.erase(id)  # (from another slot: moved)
+		while acc.size() <= k:
+			acc.append("")
+		acc[k] = id
+		equipped["accessory"] = acc
+	else:
+		equipped[slot] = id
+	return true
+
+
+## Takes an accessory off (weapons and armour are swapped, not removed).
+static func unequip_accessory(k: int) -> void:
+	var acc: Array = equipped.get("accessory", []).duplicate()
+	if k < acc.size():
+		acc[k] = ""
+	equipped["accessory"] = acc
+
+
+## Accessories in slots that are gone (a Skill Path refunded) come off.
+static func fit_accessories() -> void:
+	var acc: Array = equipped.get("accessory", [])
+	if acc.size() > accessory_slots():
+		equipped["accessory"] = acc.slice(0, accessory_slots())
+
+
+static func gain_item(id: String) -> void:
+	if not owned.has(id):
+		owned.append(id)
+
+
+## Skill Points the leader has left to spend.
+static func skill_points_left() -> int:
+	var cid := "knight"
+	return SkillPaths.earned(PartyLevels.now(), flags) - SkillPaths.spent(cid, skills)
+
+
+## A member's AP per turn: their own, or the class's (from the scene).
+static func ap_per_turn(i: int, fighter: Combatant) -> int:
+	if i < ap.size() and int(ap[i]) >= 0:
+		return int(ap[i])
+	if PartyStats.has(fighter.class_id):
+		return int(stats_of(i, fighter.class_id)["ap"])
+	return int(fighter.combo_limit)
+
+
+## A member's max HP at the party's level (base: the fighter scene's).
+## i: their place in the party (the leader gets the Skill Paths' HP).
+static func max_hp(fighter: Combatant, i := -1) -> int:
+	if PartyStats.has(fighter.class_id):
+		return int(stats_of(i, fighter.class_id)["hp"])
+	return PartyLevels.max_hp(fighter.max_hp, PartyLevels.now())
 
 
 static func flag(name: String) -> bool:

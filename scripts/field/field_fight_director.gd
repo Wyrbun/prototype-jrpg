@@ -39,15 +39,14 @@ const MUSIC := "battle"
 const BOSS_MUSIC := "living_armor"
 const FADE_IN := 0.45
 ## The treasure hunters' fight (Thiago, 22-23 Nov): any damage and they
-## give up (HUNTERS_GRACE later, so a combo counts as one); about
-## HUNTERS_WAIT seconds of the timeline running without a hit, and they
-## realise the party isn't what attacked them. "Too much": a hit of
-## HUNTERS_BIG of their HP or more, or one after HUNTERS_LATE seconds (they
-## were about to stop).
-const HUNTERS_WAIT := 12.0
+## give up (HUNTERS_GRACE later, so a combo counts as one). Without a hit,
+## they realise the party isn't what attacked them when Wyr steps into
+## their lamp's light, within HUNTERS_LAMP metres of it (Thiago, 5 Dec: it
+## used to be after 12 s, which looked like the lamp ending it). "Too
+## much": a hit of HUNTERS_BIG of their HP or more.
+const HUNTERS_LAMP := 2.6
 const HUNTERS_GRACE := 0.7
 const HUNTERS_BIG := 0.3
-const HUNTERS_LATE := 9.0
 
 var battle: BattleArena
 var fight: FieldFight
@@ -124,6 +123,9 @@ func build(b: BattleArena, f: FieldFight) -> void:
 	env.background_color = room.background
 	env.ambient_light_color = room.ambient
 	env.ambient_light_energy = room.ambient_energy
+	var sun := battle.get_node_or_null("Sun") as DirectionalLight3D
+	if sun:
+		sun.light_energy = room.sun_energy
 	# Everyone where they stood (on the flat floor, inside the area).
 	battle.party = battle._spawn(encounter.party, battle.get_node("Party"), false)
 	battle.enemies = battle._spawn(encounter.enemies, battle.get_node("Enemies"), true)
@@ -182,9 +184,19 @@ static func _has_music(track: String) -> bool:
 ## After the battle's own set-up: HP, the pouch, AP, the camera.
 func after_ready() -> void:
 	for i in battle.party.size():
+		# The party's level (max HP) and each one's AP per turn.
+		var member: Combatant = battle.party[i]
+		member.max_hp = FieldState.max_hp(member, i)
+		# (Strength, Magic, Defence...; the leader's with the Skill Paths)
+		PartyStats.apply(member, PartyLevels.now(), FieldState.stats_of(i, member.class_id))
+		if i == 0 and SkillPaths.has_paths(member.class_id):
+			SkillPaths.equip(member, FieldState.skills)
+		member.hp = member.max_hp
+		if not member.climbs():
+			member.combo_limit = FieldState.ap_per_turn(i, member)
 		var hp := int(fight.party[i].get("hp", -1))
 		if hp >= 0:
-			battle.party[i].hp = clampi(hp, 1, battle.party[i].max_hp)
+			member.hp = clampi(hp, 1, member.max_hp)
 	battle.pouch = fight.pouch.duplicate()
 	battle.ap = AMBUSH_AP if fight.how == FieldFight.AMBUSH else 0.0
 	battle._cam_yaw = fight.camera_yaw
@@ -255,7 +267,8 @@ func _build_ui() -> void:
 
 func _process(delta: float) -> void:
 	if room and battle.camera:
-		room.cut_away(battle.camera.global_position)
+		var who: Vector3 = battle.controlled.global_position if battle.controlled else Vector3.INF
+		room.cut_away(battle.camera.global_position, who, delta)
 	if not fight.aurora:
 		_hide_areas()
 	if fight.kind == "hunters":
@@ -326,7 +339,7 @@ func allies_hold() -> bool:
 
 
 ## The treasure hunters' fight: ends on the first hit (after a moment), or
-## after HUNTERS_WAIT seconds of the timeline running without one. No
+## when Wyr steps into the hunters' lamplight. No
 ## Victory screen: straight back to the field, where they talk.
 func _tick_hunters(delta: float) -> void:
 	if _finished or fight.hunters_result != "" or _start_hp.is_empty():
@@ -347,9 +360,19 @@ func _tick_hunters(delta: float) -> void:
 	if _first_hit_at >= 0.0:
 		_hunters_grace += delta
 		if _hunters_grace >= HUNTERS_GRACE:
-			_end_hunters("big" if most >= HUNTERS_BIG or _first_hit_at >= HUNTERS_LATE else "small")
-	elif hunters_time >= HUNTERS_WAIT:
+			_end_hunters("big" if most >= HUNTERS_BIG else "small")
+	elif in_lamplight():
 		_end_hunters("none")
+
+
+## Wyr (whoever the party's first is) in the hunters' lamplight.
+func in_lamplight() -> bool:
+	var dec := battle.find_child("Decor", true, false)
+	if dec == null or not dec.has_method("hunters_lamp") or battle.party.is_empty():
+		return false
+	var lamp: Vector3 = dec.call("hunters_lamp")
+	var at: Vector3 = battle.party[0].global_position
+	return Vector2(at.x - lamp.x, at.z - lamp.z).length() <= HUNTERS_LAMP
 
 
 var _hunters_grace := 0.0
@@ -359,7 +382,7 @@ var _hunters_grace := 0.0
 ## fight stops, they say so (as dialogue, in the fight), then back to the
 ## field.
 const HUNTERS_LINES := {
-	"none": [["Vessa", "...Hold on. You're not it.", "vessa"], ["Gritt", "Not it? No, it'd never wait this long. It'd have had us by now.", "gritt"]],
+	"none": [["Vessa", "...Hold on. In the light... you're not it.", "vessa"], ["Gritt", "Not it? No... it'd never walk into a lamp like that. It'd have had us by now.", "gritt"]],
 	"small": [["Gritt", "Ow! Alright, alright, we give up!", "gritt"], ["Vessa", "Gritt. Look at them. That thing never held back like that.", "vessa"]],
 	"big": [["Gritt", "Hey! We were giving up! Was that really necessary?", "gritt"], ["Vessa", "...They're not it, Gritt. Just jumpy, like us.", "vessa"]],
 }
@@ -514,6 +537,13 @@ func show_result() -> void:
 	_panel.won = won
 	_panel.experience = fight.experience
 	_panel.total_experience = FieldState.experience + fight.experience
+	_panel.level_before = PartyLevels.level(FieldState.experience)
+	_panel.level_after = PartyLevels.level(FieldState.experience + fight.experience)
+	# What went up, for each member (Thiago, 5 Dec).
+	for m in battle.party:
+		var g := PartyStats.gains(m.class_id, _panel.level_before, _panel.level_after)
+		if not g.is_empty():
+			_panel.gains.append([m.display_name, g])
 	_panel.drops = fight.drops
 	_panel.respawn_note = "Back to the last save point." if FieldState.respawn_room != "" else ""
 	battle.get_node("UI").add_child(_panel)
@@ -702,10 +732,17 @@ func _grab_and_throw(wyr: Combatant, boss: Combatant, to: Vector3) -> void:
 	_claw_fingers(claw, CLAW_SHUT, 0.12)
 	if wyr.anim:
 		wyr.anim.play("hit_heavy")
+		# Pinned in its grip: arms pressed in, elbows bent; legs dangling,
+		# knees loose (CLAW_KEYS: all let go after the throw).
 		wyr.anim.extra["ArmL"] = Vector3(-20, 0, 25)
+		wyr.anim.extra["ForearmL"] = Vector3(-45, 0, 0)
 		wyr.anim.extra["ArmR"] = Vector3(-20, 0, -25)
+		wyr.anim.extra["ForearmR"] = Vector3(-45, 0, 0)
 		wyr.anim.extra["LegL"] = Vector3(15, 0, 0)
+		wyr.anim.extra["ShinL"] = Vector3(28, 0, 0)
 		wyr.anim.extra["LegR"] = Vector3(-10, 0, 0)
+		wyr.anim.extra["ShinR"] = Vector3(18, 0, 0)
+		wyr.anim.extra["Head"] = Vector3(-10, 0, 0)
 	await get_tree().create_timer(0.12).timeout
 	# Held in the claw from here: Wyr goes where the hand goes.
 	var hold := func():
@@ -755,7 +792,7 @@ func _grab_and_throw(wyr: Combatant, boss: Combatant, to: Vector3) -> void:
 	Sfx.play("hit_blunt")
 	Sfx.play("land_thrown")
 	if wyr.anim:
-		for part in ["ArmL", "ArmR", "LegL", "LegR"]:
+		for part in CLAW_KEYS:
 			wyr.anim.extra.erase(part)
 	var drop := create_tween()
 	drop.tween_property(wyr, "global_position", hit, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -857,6 +894,10 @@ func _the_turn() -> void:
 	var to := Vector3(side * (half.x - 0.9), 0.0, clampf(wyr.global_position.z, -half.y + 2.0, half.y - 2.0))
 	await _grab_and_throw(wyr, boss, to)
 	battle._knock_down(wyr, null)
+	# Down and staying down until Aurora's space and after (Thiago, 6 Dec:
+	# Wyr got up, then lay down again for the vision); the helmet scene
+	# stands them up.
+	wyr.set_meta("knocked", KEPT_DOWN)
 	# The old panel on the wall by Wyr's hand wakes: a soft blue light.
 	var panel := Props.box(battle, Vector3(0.06, 0.55, 0.7), Vector3(side * (half.x - 0.12), 0.55, to.z), Color(0.2, 0.22, 0.24))
 	var screen := Props.box(panel, Vector3(0.02, 0.3, 0.45), Vector3(-side * 0.03, 0.05, 0), Color(0.08, 0.1, 0.12))
@@ -874,10 +915,12 @@ func _the_turn() -> void:
 	lit.albedo_color = AuroraVision.LIGHT.darkened(0.2)
 	screen.material_override = lit
 	await glow.finished
-	var white := create_tween()
-	_fade.color = Color(0.75, 0.9, 1.0, 0.0)
-	white.tween_property(_fade, "color:a", 1.0, 0.6)
-	await white.finished
+	# Into the dark, Wyr still down (Thiago, 5 Dec: no flash over the
+	# screen; the light comes in Aurora's space itself).
+	var dark := create_tween()
+	_fade.color = Color(0, 0, 0, 0.0)
+	dark.tween_property(_fade, "color:a", 1.0, 0.9)
+	await dark.finished
 	# Aurora's space.
 	_glitch_off()
 	var hidden := []
@@ -893,15 +936,19 @@ func _the_turn() -> void:
 	out.tween_property(_fade, "color:a", 0.0, 0.8)
 	await vision.play()
 	var back := create_tween()
-	_fade.color = Color(0.75, 0.9, 1.0, 0.0)
+	_fade.color = Color(0, 0, 0, 0.0)
 	back.tween_property(_fade, "color:a", 1.0, 0.5)
 	await back.finished
 	vision.queue_free()
 	vision = null
+	panel.queue_free()
+	# Back by the wall, Aurora on their arm: the helmet off, the sword out
+	# (Thiago, 30 Nov: right before the fight proper, silent), then
+	# everything back and the boss music.
+	await _helmet_scene(wyr, boss)
 	for n in hidden:
 		n.visible = true
 	battle.camera.make_current()
-	panel.queue_free()
 	for label in [battle.warning_label, battle.turn_label]:
 		if label:
 			label.visible = true
@@ -912,6 +959,127 @@ func _the_turn() -> void:
 	_fade.color = Color(0, 0, 0, 0)
 	haywire_turning = false
 	battle.tutorial_pause = false
+
+
+## After Aurora's vision, before the second part (Thiago, 30 Nov): Wyr's
+## back on their feet by the wall, turned to the machine, Aurora's bracer on
+## the arm and the eyes blue; up out of the white on their face, the
+## cracked helmet comes off and is tossed away, the sword drawn (HelmetOff).
+## Silent. A camera of its own; the caller hands back to the fight's.
+## The second part: enraged below this share of its HP.
+const HAYWIRE_ENRAGE := 0.5
+## Seconds "knocked" that never run out in time: Wyr held down after the
+## throw until the helmet scene stands them up.
+const KEPT_DOWN := 9999.0
+func _helmet_scene(wyr: Combatant, boss: Combatant) -> void:
+	if wyr.has_meta("knocked"):
+		wyr.remove_meta("knocked")
+	_was_knocked = false  # (stood up here: no struggling up again after)
+	wyr.unlimp()
+	if wyr.anim:
+		for key in HURT_KEYS + CLAW_KEYS:
+			wyr.anim.extra.erase(key)
+		wyr.anim.snap_extra()
+	# The sword away before the scene opens (Thiago, 6 Dec: it was still in
+	# hand as the shot came up).
+	Actor.sheathe(wyr)
+	var to_boss := boss.global_position - wyr.global_position
+	to_boss.y = 0.0
+	if to_boss.length() > 0.01:
+		wyr.rotation.y = atan2(-to_boss.x, -to_boss.z)
+	WyrGear.aurora_arm(wyr)
+	if FieldState.flag("helmet_off"):
+		return  # (already off: nothing to show)
+	var cam := Camera3D.new()
+	cam.name = "HelmetCamera"
+	cam.fov = 50.0
+	battle.add_child(cam)
+	var shot := HelmetOff.face_shot(wyr)
+	cam.look_at_from_position(shot[0], shot[1])
+	cam.make_current()
+	# (No ring at their feet; names only show while choosing a target.)
+	wyr.in_cutscene = true
+	wyr.update_reach_ring(false, false)
+	var up := create_tween()
+	up.tween_property(_fade, "color:a", 0.0, 0.9)
+	await up.finished
+	_fade.color = Color(0, 0, 0, 0)
+	# Tossed to Wyr's right, a little ahead, kept off the walls.
+	var land := HelmetOff.toss_spot(wyr)
+	var half: Vector2 = fight.area.size / 2.0 - Vector2(0.5, 0.5)
+	land.x = clampf(land.x, -half.x, half.x)
+	land.z = clampf(land.z, -half.y, half.y)
+	await HelmetOff.play(wyr, land, battle)
+	# Then the camera turns round from Wyr to the machine, which rears up
+	# into an attack, roaring; the fight's on (Thiago, 30 Nov).
+	await _turn_to_boss(cam, wyr, boss)
+	await get_tree().create_timer(0.3).timeout
+	wyr.in_cutscene = false
+	cam.queue_free()
+
+
+## The camera, where it is, turns round (a pan, over a second) from Wyr's
+## face to the machine, the boss music coming in as it turns; a step back
+## and up as it goes so the machine fits; then it rears into an attack pose
+## with a roar, held a moment.
+func _turn_to_boss(cam: Camera3D, wyr: Combatant, boss: Combatant) -> void:
+	if not (is_instance_valid(cam) and is_instance_valid(boss)):
+		return
+	var from_look := -cam.global_basis.z
+	var to_boss := boss.global_position + Vector3(0, BOSS_LOOK_H, 0) - cam.global_position
+	var yaw0 := atan2(-from_look.x, -from_look.z)
+	var yaw1 := atan2(-to_boss.x, -to_boss.z)
+	var pitch0 := asin(clampf(from_look.normalized().y, -1.0, 1.0))
+	var pitch1 := asin(clampf(to_boss.normalized().y, -1.0, 1.0))
+	# (Turning the way that keeps Wyr's side of the frame: the shorter way.)
+	var turn := wrapf(yaw1 - yaw0, -PI, PI)
+	var start := cam.global_position
+	var flat := Vector3(to_boss.x, 0, to_boss.z).normalized()
+	var end := start - flat * 0.6 + Vector3(0, 0.5, 0)
+	Sfx.music(BOSS_MUSIC)  # (as the camera turns to it: Thiago, 30 Nov)
+	var pan := create_tween()
+	pan.tween_method(func(k: float):
+		if not is_instance_valid(cam):
+			return
+		var yaw := yaw0 + turn * k
+		var pitch := lerpf(pitch0, pitch1, k)
+		var dir := Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
+		var pos := start.lerp(end, k)
+		cam.look_at_from_position(pos, pos + dir), 0.0, 1.0, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await pan.finished
+	# Facing Wyr, it rears up and swings back into an attack, roaring.
+	var to_wyr := wyr.global_position - boss.global_position
+	to_wyr.y = 0.0
+	if to_wyr.length() > 0.01:
+		boss.basis = Basis(Vector3.UP, atan2(-to_wyr.x, -to_wyr.z))
+	if boss.anim:
+		boss.anim.play_sequence(BOSS_REAR)
+	for tone in [[55.0, 0.9, -2.0], [83.0, 0.7, -8.0]]:
+		var p := AudioStreamPlayer.new()
+		p.stream = MineDecor.tone(tone[0], tone[1])
+		p.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+		var percent := Settings.sound_volume() * Settings.master_volume() / 100.0
+		p.volume_db = float(tone[2]) + linear_to_db(maxf(percent, 0.01) / 100.0)
+		battle.add_child(p)
+		p.play()
+		p.finished.connect(p.queue_free)
+	await get_tree().create_timer(float(BOSS_REAR["impact"])).timeout
+	Sfx.play("hit_heavy", -3.0, 0.7)  # (down into the crouch)
+	await get_tree().create_timer(0.9).timeout
+
+
+## How high on the machine the turned camera looks (m).
+const BOSS_LOOK_H := 1.8
+## The machine squaring up: rearing back with its arms flung up and wide,
+## then dropping forward into a crouch, arms out to strike, held.
+const BOSS_REAR := {"len": 2.0, "impact": 0.8, "keys": [
+	[0.45, {"ArmR": Vector3(-150, 0, 35), "ArmL": Vector3(-150, 0, -35), "lean": Vector3(-9, 0, 0), "Head": Vector3(-18, 0, 0),
+			"step": Vector3(0, 0.12, 0.1), "LegL": Vector3(-8, 0, 0), "LegR": Vector3(6, 0, 0)}],
+	[0.8, {"ArmR": Vector3(-70, 0, 18), "ArmL": Vector3(-70, 0, -18), "lean": Vector3(13, 0, 0), "Head": Vector3(10, 0, 0),
+			"step": Vector3(0, -0.16, -0.3), "LegL": Vector3(-26, 0, 0), "LegR": Vector3(16, 0, 0)}],
+	[1.6, {"ArmR": Vector3(-68, 0, 18), "ArmL": Vector3(-68, 0, -18), "lean": Vector3(12, 0, 0), "Head": Vector3(8, 0, 0),
+			"step": Vector3(0, -0.15, -0.3), "LegL": Vector3(-25, 0, 0), "LegR": Vector3(15, 0, 0)}],
+]}
 
 
 ## With Aurora: everything back (the full Command Bar, the areas on the
@@ -942,6 +1110,9 @@ func _part_two(from_turn: bool) -> void:
 		boss.skills = moves
 	boss.cannot_fall = false
 	boss.hp = boss.max_hp
+	# Enraged below half its HP in this part (Thiago, 6 Dec): quicker
+	# wind-ups, and moves back to back.
+	boss.enrage_below = HAYWIRE_ENRAGE
 	if from_turn:
 		Sfx.music(BOSS_MUSIC)
 	if from_turn:
@@ -1071,6 +1242,8 @@ func _lost_retry() -> void:
 ## down, Wyr struggles back up: on one knee, swaying, a push up that sags,
 ## then up; no moving meanwhile.
 const HURT_KEYS := ["step", "LegR", "LegL", "ArmL", "ArmR"]
+## Wyr's pose held in the claw (_grab_and_throw).
+const CLAW_KEYS := ["ArmL", "ForearmL", "ArmR", "ForearmR", "LegL", "ShinL", "LegR", "ShinR", "Head"]
 const STRUGGLE := 2.4
 var _struggle := 0.0
 var _was_knocked := false

@@ -25,6 +25,21 @@ of every play-test report.
 
 ---
 
+## 1.1.0: The Prologue
+
+- **New Game: the Prologue**, a short story to play through. Wyr, a young Knight of the Morath Empire, escorts Albert (a fox Arcanist) and Merlowe (a cat Physician) into Geldast's Coal Mines, to the ruins underneath where people have been going missing
+- **Explore:** the army camp, two floors of the mine, and what lies beneath them. Walk, talk, examine things and open chests. The party follows you, spread out where there's room. Stand still for a moment and the party's Level and HP pop up at the top left
+- **Fights where you meet the enemy:** the room becomes the arena. Get the jump on an enemy for an ambush, or get caught off guard. Enemies on the field patrol, see you with their sight cones and give chase
+- **The Bottomless Marble Bag:** throw marbles to stun enemies on the field, distract them with a clack, or solve puzzles
+- **Levels, Skill Paths and equipment:** fights give experience; Wyr spends Skill Points on three Skill Paths (Edge, Bulwark and Oath) for stats, AP and new Abilities. You can change your picks freely, and a yellow "New" by Skills in the menu says when you have points to spend. Weapons, armour and accessories come from chests
+- **Physical and magic damage:** every move and enemy attack has a magic share. Defence cuts physical damage and Resistance cuts magic. The Status page explains every stat with its formula and examples
+- **The field menu:** Item, Equipment, Arts (the Command List), Skills, Status, Save, Quick Save, Load, Options and Quit to title. Holding a direction keeps the cursor moving
+- **Options, tidied into sub-menus:** Display, Sound, Camera, Battle and Controls (the key table and Change Keys, which used to be on the title screen's list)
+- **Saving:** old terminals in the ruins save, restore your HP and set where you start again if you lose
+- **Enemies:** the Defective Sentry (Swipe, Sight Beam, Lurch Charge, Spin Sweep, and the odd malfunction), and a boss
+- **Cutscenes:** they can be skipped (hold Esc). Characters turn, gesture and look around while they talk, and play idle poses when they stand about
+- The Boss Rush, the tutorial and Round Select are still on the title screen
+
 ## 1.0.1: Shield Bash charge, clearer menus, a renderer option
 
 - **Shield Bash is a real charge:** the Knight crouches behind their shield, runs the gap with a dust trail and slams into the enemy. Before, they teleported beside the enemy while their body lunged through it and slid back

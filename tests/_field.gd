@@ -114,10 +114,9 @@ func _process(d) -> bool:
 			Input.parse_input_event(ev)
 		10:
 			if wait(0.1): return false
-			check(f.pause_menu.visible and paused, "Esc opens the pause menu and pauses")
-			check(f.pause_menu.items() == ["Resume", "Options", "Change Keys", "Quit to title"], "the field's rows: %s" % [f.pause_menu.items()])
-			f.pause_menu.close()
-			check(not paused, "Resume unpauses")
+			check(f.field_menu.visible and paused, "Esc opens the field menu and pauses")
+			f.field_menu.close()
+			check(not paused, "closing it unpauses")
 			print("FAILS: ", fails)
 			quit()
 			return true

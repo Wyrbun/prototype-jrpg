@@ -23,6 +23,8 @@ var _age := 0.0
 
 
 func _ready() -> void:
+	MenuRepeat.ensure(self)  # (hold a direction: the cursor keeps going)
+	MenuRepeat.allow(self, func(): return is_visible_in_tree())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 

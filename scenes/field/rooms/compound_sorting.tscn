@@ -23,6 +23,7 @@ size = Vector3(3.2, 3, 0.8)
 [node name="CompoundSorting" type="Node3D"]
 script = ExtResource("1_room")
 room_name = "Abandoned Subterranean Compound"
+sub_name = "Sorting Floor"
 battle_area = Rect2(-9.0, -7.5, 18.0, 15.0)
 background = Color(0.03, 0.03, 0.035, 1)
 ambient = Color(0.5, 0.55, 0.6, 1)

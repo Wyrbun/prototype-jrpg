@@ -598,6 +598,10 @@ var _exec_holding := false
 var _exec_taps := 0
 ## True while a Perfect hit is being applied (Divine Barrier's bigger barrier).
 var _exec_hit_perfect := false
+## Skill Paths: Perfects so far in this combo (Momentum); every timed hit of
+## this block Perfect so far (Unbroken Line).
+var _combo_perfects := 0
+var _slot_flawless := true
 ## Counts down after the last move before the turn ends.
 var _exec_outro := -1.0
 ## Counts down the lead-in before the first move starts.
@@ -1039,6 +1043,8 @@ func _change_round(step: int) -> void:
 	get_tree().reload_current_scene()
 
 func _process(delta: float) -> void:
+	if field_fight != null:
+		PrologueSave.play_time += delta  # (a Prologue fight counts toward play time)
 	_tick_slowmo(delta)
 	_tick_finale(delta)
 	_world_moved = false
@@ -1084,6 +1090,7 @@ func _process(delta: float) -> void:
 	_update_mouths()
 	_update_move_preview()
 	_update_timeline_targets()
+	_update_name_labels()
 	_update_behind_cones()
 	_fade_areas_during_strike()
 	_animate_telegraphs(delta)
@@ -1124,14 +1131,17 @@ func _tick_end_screen(delta: float) -> void:
 func _show_end_screen() -> void:
 	Sfx.stop_music()
 	Sfx.play("victory" if _won() else "defeat")
-	if _won() and not tutorial_mode:
-		# The victory theme, a moment after the jingle.
-		var jingle := load("res://audio/sfx/victory.ogg") as AudioStream
+	if not tutorial_mode:
+		# A moment after the jingle: the victory theme after a win (straight
+		# in), the Round Select theme fading in after a loss (Thiago, 30 Nov:
+		# the results screen used to stay silent after a loss).
+		var won := _won()
+		var jingle := load("res://audio/sfx/%s.ogg" % ("victory" if won else "defeat")) as AudioStream
 		var wait := Timer.new()
 		wait.one_shot = true
 		wait.ignore_time_scale = true
 		wait.wait_time = (jingle.get_length() if jingle else 1.0) + victory_theme_gap
-		wait.timeout.connect(func(): Sfx.music("victory", false))  # straight in, no fade
+		wait.timeout.connect(func(): Sfx.music("victory", false) if won else Sfx.music("round_select"))
 		add_child(wait)
 		wait.start()
 	if _won():
@@ -1596,6 +1606,10 @@ func _party_turn_gains(fighter: Combatant) -> void:
 	# Every turn starts with enough AP for a few attacks.
 	var before := ap
 	ap = minf(ap + turn_start_ap, current_max_ap)
+	if fighter.has_meta("rallied"):
+		fighter.remove_meta("rallied")
+		ap = minf(ap + RALLY_AP, current_max_ap)  # (Rally)
+		_popup(fighter, "RALLY +%d AP" % int(RALLY_AP), Color(0.45, 0.85, 0.45))
 	if ap_meter:
 		ap_meter.gain(ap - before)
 
@@ -1658,6 +1672,9 @@ func _end_turn() -> void:
 		_clear_target_marker()
 	if active != controlled:
 		active.set_highlighted(false)
+	# (Skill Paths: once per turn; Blade Oath lasts this turn only.)
+	active.remove_meta("unbroken_used")
+	active.remove_meta("blade_oath")
 	_send_to_start(active)
 	if _turn_head_start > 0.0:
 		active.timeline_pos += _turn_head_start  # Shield Bash: next turn comes sooner
@@ -1920,7 +1937,7 @@ func _ai_ability(fighter: Combatant) -> bool:
 	var saving := pick not in ["Full Cure", "Healing"]
 	if pick == "Full Cure" and ap < 60.0:
 		pick = "Healing"
-	for skill in Moves.skills(fighter.class_id):
+	for skill in Moves.skills_of(fighter):  # (Skill Paths' changes included)
 		if skill["name"] != pick:
 			continue
 		if float(skill["cost"]) > ap - (reserve * 0.5 if saving else 0.0):
@@ -2356,6 +2373,14 @@ func _enemy_step(enemy: Combatant, delta: float) -> void:
 		return  # a wall boss never moves
 	if enemy.statuses.has("frozen") and enemy.freeze_left > 0.0:
 		return  # Ice Spear: frozen solid
+	if enraged(enemy) and not enemy.has_meta("enrage_shown"):
+		_enrage_cue(enemy)
+	if enemy.has_meta("malfunction"):
+		if enemy.freeze_left > 0.0:
+			return  # sparking, stuck
+		enemy.remove_meta("malfunction")
+	if enemy.has_meta("dashing"):
+		return
 	var target := _enemy_target(enemy)
 	if target == null:
 		return
@@ -2448,6 +2473,12 @@ func _cast_speed(fighter: Combatant) -> float:
 
 func _stagger_slow(def: EnemySkill) -> float:
 	return stagger_cast_speed if def.stagger_bar > 0 else 1.0
+
+
+## Timeline points a second for a Speed, at the default pace (no Haste,
+## no casting): the field menu's Status page explains Speed with it.
+static func timeline_rate(speed: float) -> float:
+	return speed * 1.8 * 0.7  # time_scale x battle_speed (their defaults)
 
 
 ## Real seconds until a fighter reaches the end of the timeline.
@@ -3423,6 +3454,11 @@ func _reveal_skill(enemy: Combatant) -> void:
 		text += "  >  " + def.follow_up.skill_name.to_upper()
 	if enemy.contained:
 		text += " (CONTAINED)"
+	# Magic or mixed (Resistance matters), Thiago 6 Dec; physical says nothing.
+	if def.share() >= 0.999:
+		text += "  -  MAGIC"
+	elif def.share() > 0.001:
+		text += "  -  MIXED"
 	_add_telegraphs(enemy)
 	enemy.show_skill_text(text, def.color())
 	print("%s reveals %s" % [enemy.display_name, def.skill_name])
@@ -3476,6 +3512,7 @@ func _enemy_unleash(enemy: Combatant, reset_timeline: bool) -> void:
 	if enemy.loaded_def.smash_blasts_rocks:
 		_blast_rocks(enemy)
 	if enemy.loaded_def.is_offensive():
+		enemy.set_meta("last_offensive", true)
 		if enemy.loaded_def.aims_exactly() and enemy.cast_target != null and not enemy.cast_target.is_down:
 			enemy.face_toward(enemy.cast_target.global_position - enemy.global_position, 1.0, 1000000.0)
 		var mods := _strike_targets(enemy)
@@ -3484,6 +3521,8 @@ func _enemy_unleash(enemy: Combatant, reset_timeline: bool) -> void:
 			if playtest:
 				playtest.miss(enemy, skill_name)
 			_flash("%s's %s misses!" % [enemy.display_name, skill_name])
+			if enemy.loaded_def.dash:
+				_dash(enemy, enemy.loaded_def, [])
 			_crack_rocks(enemy, enemy.loaded_def)
 			_leave_hazards(enemy)
 			if enemy.loaded_def.follow_up != null and not enemy.loaded_def.push_out:
@@ -3505,6 +3544,10 @@ func _enemy_unleash(enemy: Combatant, reset_timeline: bool) -> void:
 
 ## Clean-up after an Attack or Smash, hit or miss.
 func _finish_enemy_skill(enemy: Combatant, reset_timeline: bool) -> void:
+	if enemy.loaded_def != null and enemy.loaded_def.leaves_rock_seconds > 0.0 and enemy.get_meta("last_offensive", false):
+		for area in enemy.extra_areas:
+			if is_instance_valid(area):
+				_throw_chunk(enemy, area.global_position, enemy.loaded_def)
 	if enemy.attack_range:
 		if enemy.attack_range.top_level:
 			# An arena-aligned area goes back onto its caster.
@@ -3547,8 +3590,107 @@ func _finish_enemy_skill(enemy: Combatant, reset_timeline: bool) -> void:
 		enemy.remove_meta("detonating")
 		_self_destruct(enemy)
 		return
+	var was_offensive: bool = enemy.get_meta("last_offensive", false)
+	enemy.remove_meta("last_offensive")
+	if was_offensive and not enemy.is_down:
+		_after_move(enemy)
 	if reset_timeline:
 		_send_to_start(enemy)
+
+
+## After an enemy's move: a Defective Sentry may malfunction; an enraged
+## enemy may go straight into its next (Thiago, 6 Dec).
+func _after_move(enemy: Combatant) -> void:
+	if enemy.malfunction_chance > 0.0 and randf() < enemy.malfunction_chance:
+		malfunction(enemy)
+		return
+	if enraged(enemy) and not enemy.get_meta("chained", false) and randf() < enemy.enrage_chain \
+			and not enemy.has_meta("follow_up_at"):
+		enemy.set_meta("chained", true)
+		enemy.set_meta("follow_up_at", cast_zone_start)  # straight into the next one
+		_count("enrage_chains")
+		return
+	enemy.set_meta("chained", false)
+
+
+## Sparks and freezes: no moving, its bar stopped (malfunction_seconds).
+func malfunction(enemy: Combatant) -> void:
+	enemy.freeze_left = maxf(enemy.freeze_left, enemy.malfunction_seconds)
+	enemy.set_meta("malfunction", true)
+	_popup(enemy, "MALFUNCTION", Color(0.6, 0.85, 1.0))
+	_flash("%s malfunctions!" % enemy.display_name)
+	Sfx.play("hit_blunt", -8.0, 1.6)
+	SpellFx.enemy_blow(self, enemy, Color(0.55, 0.8, 1.0), 0.9)
+	_count("malfunctions")
+
+
+## The moment it's enraged: steam, a roar, its eye turns red, a word.
+func _enrage_cue(enemy: Combatant) -> void:
+	enemy.set_meta("enrage_shown", true)
+	_popup(enemy, "ENRAGED", Color(1.0, 0.35, 0.25))
+	_flash("%s is enraged! It strikes faster." % enemy.display_name)
+	SpellFx.enemy_blow(self, enemy, Color(0.82, 0.84, 0.86), 2.4)
+	Sfx.play("hit_blunt", -2.0, 0.5)
+	Sfx.play("swing", -6.0, 0.5)
+	var eyes := 0
+	for mesh in enemy.find_children("*", "MeshInstance3D", true, false):
+		var m := (mesh as MeshInstance3D).material_override as ShaderMaterial
+		if m and Color(m.get_shader_parameter("albedo")).is_equal_approx(ENRAGE_EYE_FROM):
+			(mesh as MeshInstance3D).material_override = Figure.material(ENRAGE_EYE_TO)
+			eyes += 1
+	if eyes > 0:
+		# And a red glow from it.
+		var glow := OmniLight3D.new()
+		glow.name = "EnrageGlow"
+		glow.light_color = ENRAGE_EYE_TO
+		glow.light_energy = 1.6
+		glow.omni_range = 3.0
+		enemy.add_child(glow)
+		glow.position = Vector3(0, 2.4, -0.9)
+	enemy.set_meta("enrage_eyes", eyes)
+	_count("enrages")
+const ENRAGE_EYE_FROM := Color(0.95, 0.62, 0.22)  # the Haywire's amber lens
+const ENRAGE_EYE_TO := Color(0.95, 0.22, 0.16)
+
+
+## Whether an enemy is enraged now (enrage_below).
+func enraged(enemy: Combatant) -> bool:
+	return enemy.enrage_below > 0.0 and not enemy.is_down and enemy.hp < enemy.max_hp * enemy.enrage_below
+
+
+## A Lurch Charge: the enemy dashes down its line as it lands. It stops at
+## the far end, short of walls and rocks, and short of anyone it didn't hit
+## (those it hit are thrown out of the way).
+func _dash(enemy: Combatant, def: EnemySkill, hit: Array) -> void:
+	var dir := enemy.flat_forward()
+	var from := enemy.global_position
+	var reach := maxf(def.radius - enemy.body_radius, 0.0)
+	var to := from + dir * reach
+	# Rocks and walls: no further than it can see.
+	var step := 0.2
+	var go := 0.0
+	while go + step <= reach and arena.has_line_of_sight(from, from + dir * (go + step)):
+		go += step
+	to = from + dir * go
+	for member in _standing(party):
+		if member in hit:
+			continue
+		var rel := member.global_position - from
+		rel.y = 0.0
+		var along := rel.dot(dir)
+		var side := (rel - dir * along).length()
+		if along > 0.0 and along < go + enemy.body_radius and side < enemy.body_radius + member.body_radius:
+			go = minf(go, maxf(along - enemy.body_radius - member.body_radius - 0.1, 0.0))
+	to = from + dir * go
+	to.y = from.y
+	enemy.set_meta("dashing", true)
+	var tween := create_tween()
+	tween.tween_property(enemy, "global_position", to, clampf(go / 14.0, 0.08, 0.35)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(func():
+		if is_instance_valid(enemy):
+			enemy.remove_meta("dashing")
+			_keep_in_arena(enemy))
+	_count("dashes")
 
 
 ## Counts down lingering Defense/Counter stances; drops them at zero.
@@ -4361,6 +4503,40 @@ func _land_fall(fall: Dictionary) -> void:
 	_remove_fall(fall)
 
 
+## Scrap Hurl: a chunk of floor flies from the enemy in an arc and stays
+## where it lands as a rock (leaves_rock_seconds), anyone under it pushed
+## out from under it.
+func _throw_chunk(enemy: Combatant, at: Vector3, def: EnemySkill) -> void:
+	var spot := Vector3(at.x, 0.0, at.z)
+	if not _clear_of_enemies(spot, def.leaves_rock_radius):
+		return
+	var rock := ArenaObstacle.new()
+	rock.kind = ArenaObstacle.Kind.ROCK
+	rock.radius = def.leaves_rock_radius
+	arena.add_child(rock)
+	rock.scale = Vector3(1.0, 0.75, 1.0)
+	var from := enemy.global_position + Vector3(0, 2.0, 0)
+	rock.global_position = spot
+	var body: Node3D = null
+	for child in rock.get_children():
+		if child is Node3D:
+			body = child
+			break
+	if body:
+		# (Only the look flies: the rock itself is there from the start.)
+		var start := body.position
+		var tween := create_tween()
+		tween.tween_method(func(k: float):
+			if is_instance_valid(body):
+				var p := (from - spot).lerp(Vector3.ZERO, k)
+				body.position = start + p + Vector3(0, sin(k * PI) * 1.6, 0), 0.0, 1.0, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_callback(func(): Sfx.play("hit_blunt", -4.0, 0.8))
+	_debris.append({"rock": rock, "time_left": def.leaves_rock_seconds, "age": 0.0})
+	for c in _standing(party):
+		_keep_in_arena(c)
+	_count("chunks")
+
+
 ## Golem Smash revealed: a rock inside its area gets a blast circle.
 func _mark_rock_blast(enemy: Combatant, rock: Node3D) -> void:
 	if not is_instance_valid(rock) or enemy.attack_range == null:
@@ -4907,6 +5083,7 @@ func _choose_enemy_skill(enemy: Combatant) -> EnemySkill:
 				if float(piece.get("age", 0.0)) >= skill.rock_settle_seconds:
 					settled += 1
 			score = score * 0.5 if _debris.is_empty() else score + skill.rock_clear_weight * settled
+		score *= _situation_factor(enemy, skill, target, members)
 		score *= _tactics_factor(enemy, skill)
 		if skill == enemy.last_skill:
 			# Repeats get less likely the longer the streak runs.
@@ -4922,6 +5099,29 @@ func _choose_enemy_skill(enemy: Combatant) -> EnemySkill:
 		if roll <= 0.0:
 			return pool[i]
 	return pool[pool.size() - 1]
+
+
+## min_gap / max_gap / min_reached (Thiago, 6 Dec): out of its situation, a
+## skill is hardly ever picked (a Sight Beam at someone close, a Spin Sweep
+## with only one of you in reach).
+func _situation_factor(enemy: Combatant, skill: EnemySkill, target: Combatant, members: Array) -> float:
+	var factor := 1.0
+	if target != null:
+		var gap := enemy.gap_to(target)
+		if skill.min_gap > 0.0 and gap < skill.min_gap:
+			factor *= 0.05
+		if skill.max_gap > 0.0 and gap > skill.max_gap:
+			factor *= 0.05
+	if skill.min_reached > 0:
+		var reached := 0
+		for member in members:
+			if _skill_reaches(enemy, skill, member):
+				reached += 1
+		if reached < skill.min_reached:
+			factor *= 0.05
+		else:
+			factor *= 2.0  # surrounded: it likes it
+	return factor
 
 
 ## A skill with sure_below_hp the enemy has reached (by HP) and not used yet:
@@ -5170,6 +5370,8 @@ func _begin_strike(enemy: Combatant, mods: Dictionary, reset_timeline: bool, win
 	s.targets = targets
 	s.hits_left = (s.def.hits - 1) if hits_left < 0 else hits_left
 	s.windup = s.def.windup if windup < 0.0 else windup
+	if enraged(enemy):
+		s.windup *= enemy.enrage_windup  # (Thiago, 6 Dec: quicker when enraged)
 	if s.def.is_mechanic():
 		s.windup = minf(s.windup, unavoidable_impact_seconds)  # nothing to react to: a short beat, then it lands
 	s.time_left = s.windup
@@ -5323,6 +5525,8 @@ func _resolve_strike() -> void:
 	var lines: PackedStringArray = []
 	var parried := false
 	s.enemy.animate("attack")
+	if s.def.dash and s.hits_left <= 0:
+		_dash(s.enemy, s.def, s.targets)
 	var parry_missed := false
 	var final_hit := s.hits_left <= 0
 	var thrown: Array[Combatant] = []
@@ -5391,7 +5595,7 @@ func _resolve_strike() -> void:
 				lines.append("%s is caught in the overlap: down to 1 HP!" % target.display_name)
 		elif (s.reaction == Reaction.DEFEND or (s.parry_defends and not can_parry)) and can_block:
 			_count("defends")
-			var share := defend_share_vs_smash if s.skill == Skills.Kind.SMASH else defend_share_vs_attack
+			var share := defend_share(target, s.skill == Skills.Kind.SMASH)
 			var taken := _hurt(target, ceili(damage * share), true, "%s: %s" % [s.enemy.display_name, skill_name], s.enemy, skill_name)
 			if playtest:
 				playtest.defended(s.enemy, skill_name)
@@ -5472,6 +5676,8 @@ func _resolve_strike() -> void:
 			s.enemy.timeline_penalty += stagger_push
 			lines.append("%s is knocked back" % s.enemy.display_name)
 		lines.append(_grow_max_ap(parry_max_ap_gain, s.targets[0]))
+		for target in s.targets:
+			_path_parry(target)
 		for target in s.targets:
 			if target.climbs() and target.statuses.has("provoking") and not target.is_down:
 				lines.append(_give_token(target, "Rush", "Provoke Parry"))
@@ -5585,6 +5791,105 @@ func _max_ap_at_risk() -> bool:
 	return false
 
 
+## A healing skill: its share of the target's max HP, plus (Thiago, 5 Dec)
+## the healer's Magic x the share x 4, when they have Magic of their own
+## (the Prologue party; the Boss Rush heals as before).
+static func heal_amount(healer: Combatant, who: Combatant, share: float) -> int:
+	var bonus := healer.magic * share * 4.0 if healer != null and healer.magic >= 0 else 0.0
+	return ceili(who.max_hp * share + bonus)
+
+
+## Luck's extra on a Perfect hit: 1% of the damage per point (Luck 5: +5%).
+const LUCK_PERFECT := 0.01
+
+
+static func luck_perfect_bonus(attacker: Combatant) -> float:
+	if attacker == null:
+		return 0.0
+	# (Skill Paths, Keen Edge: Perfects do 10% more on top.)
+	return attacker.luck * LUCK_PERFECT + (KEEN_EDGE_BONUS if SkillPaths.has(attacker, "keen_edge") else 0.0)
+
+
+## Skill Paths' numbers for the nodes the Prologue can reach (Thiago, 5 Dec).
+const KEEN_EDGE_BONUS := 0.10
+const IRON_BRACE_RADIUS := 3.0
+const IRON_BRACE_SHARE := 0.75
+const UNSHAKEN_SMASH_SHARE := 0.25
+const RAMPART_SHARE := 0.7
+const RAMPART_HALF_ANGLE := 60.0
+const RENT_BONUS := 0.05
+const RENT_MAX := 3
+const RENT_TURNS := 2
+const FOLLOW_THROUGH_OFF := 5
+const WIDE_GUARD_RADIUS := 4.5
+const COVER_RADIUS := 2.0
+const GUARDING_LIGHT_SHARE := 0.5
+# (The rest of the paths, 7 Dec.)
+const SHIELD_WALL_PLUS := 0.20
+const MARTYRS_CALL_STEP := 3.0
+const MARTYRS_CALL_MAX := 30.0
+const HOLDFAST_HALT := 0.8
+const PROVOKING_BLOW_TURNS := 2
+const UNYIELDING_ABOVE := 0.25
+const LAST_BASTION_SHARE := 0.5
+const MOMENTUM_STEP := 0.05
+const MOMENTUM_MAX := 0.40
+const EXECUTIONER_BELOW := 0.30
+const EXECUTIONER_BONUS := 0.30
+const SUNDER_SHARE := 0.25
+const BLADE_OATH_OFF := 10
+const UNBROKEN_LINE_AP := 20.0
+const HEAVY_HAND_PUSH := 6.0
+const CLEAN_CUTS_HIT := 0.6
+const RELENTLESS_HEAD_START := 25.0
+const RALLY_AP := 10.0
+const VIGIL_RADIUS := 3.0
+const VIGIL_SHARE := 0.10
+const BANNER_EXTRA := 2.0
+const SECOND_OATH_SHARE := 0.5
+const SWORN_SHIELD_RADIUS := 3.0
+const SWORN_SHIELD_SHARE := 0.85
+
+
+## A spell (Magic powers it, Resistance cuts it): the Mage's attacks and
+## anything with an element; the rest are weapon hits (Strength, Defence).
+## (Mostly magic, for the few places that still ask yes or no.)
+static func spell_move(attacker: Combatant, move: Dictionary) -> bool:
+	return move_share(attacker, move) >= 0.5
+
+
+## How much of a party move's damage is magic (Moves.magic_share), Enchant's
+## part not counted.
+static func move_share(attacker: Combatant, move: Dictionary) -> float:
+	return Moves.magic_share(attacker.class_id if attacker != null else "", move)
+
+
+## Enchant's part of a hit (Thiago, 6 Dec): 30% of a physical hit becomes
+## magic, powered by the enchanter's Magic (the Skill Paths may raise it).
+const ENCHANT_SHARE := 0.3
+
+
+## The damage of a party hit, `mult` its multiplier: the physical part
+## (Strength, cut by Defence), the magic part (Magic, cut by Resistance)
+## and Enchant's part (the enchanter's Magic, cut by Resistance), added up.
+## One part alone works out just as it did (no rounding drift).
+static func hit_damage(attacker: Combatant, target: Combatant, move: Dictionary, mult: float) -> int:
+	var share := move_share(attacker, move)
+	var enchanter: Combatant = move.get("_enchanter", null)
+	var ench := minf(float(move.get("_enchant_share", 0.0)), 1.0 - share) if enchanter != null else 0.0
+	if ench <= 0.0:
+		if share <= 0.0 or share >= 1.0:
+			return target.mitigate(ceili(attacker.power(share >= 1.0) * mult), share >= 1.0)
+	var phys := attacker.power(false) * mult * (1.0 - share - ench)
+	var own_magic := attacker.power(true) * mult * share
+	# (No stats on the enchanter (the Boss Rush): the hit's own power.)
+	var ench_power := enchanter.power(true) if enchanter != null and enchanter.magic >= 0 else attacker.power(true)
+	var ench_magic := ench_power * mult * ench
+	var phys_after := phys * 50.0 / (50.0 + target.defence) if target.defence > 0 else phys
+	var mag_after := (own_magic + ench_magic) * 50.0 / (50.0 + target.resistance) if target.resistance > 0 else own_magic + ench_magic
+	return maxi(ceili(phys_after + mag_after), 1)
+
+
 ## A party member loses HP, recorded for the play-test report.
 ## Returns the HP actually lost (after barriers and shields).
 func _hurt(member: Combatant, amount: int, recoverable: bool, source: String,
@@ -5592,7 +5897,14 @@ func _hurt(member: Combatant, amount: int, recoverable: bool, source: String,
 	var was_down := member.is_down
 	if enemy != null and enemy.boss and boss_damage_mult != 1.0:
 		amount = ceili(amount * boss_damage_mult)
+	# Defence / Resistance (the Prologue party; 0 elsewhere).
+	var skill: EnemySkill = enemy.loaded_def if enemy != null else null
+	amount = member.mitigate_share(amount, skill.share() if skill != null else 0.0)
+	amount = _path_guard(member, amount)
+	amount = _path_last_stands(member, amount)
 	var taken := member.take_damage(amount, recoverable)
+	if taken > 0 and enemy != null and member.statuses.has("guarding") and SkillPaths.has(member, "martyrs_call"):
+		_martyrs_call(member)
 	if taken > 0 and member.team == Combatant.Team.PARTY:
 		member.animate("hit_heavy" if taken >= member.max_hp * 0.2 or (enemy != null and _strong_blow(enemy)) else "hit")
 	if playtest:
@@ -5605,6 +5917,133 @@ func _hurt(member: Combatant, amount: int, recoverable: bool, source: String,
 		# (Defended damage is recoverable: a Defend keeps you on your feet.)
 		_knock_down(member, enemy)
 	return taken
+
+
+## How much of a hit a Defend lets through (Skill Paths, Unshaken: 25% of
+## a Smash instead of 60%).
+func defend_share(target: Combatant, smash: bool) -> float:
+	if not smash:
+		return defend_share_vs_attack
+	if SkillPaths.has(target, "unshaken"):
+		return minf(defend_share_vs_smash, UNSHAKEN_SMASH_SHARE)
+	return defend_share_vs_smash
+
+
+## Skill Paths: a guard's protection on an ally being hit. Iron Brace: a
+## Braced guard cuts it 25% for allies within 3 m. Rampart: allies in the
+## 120° cone behind the planted shield take 30% less.
+func _path_guard(member: Combatant, amount: int) -> int:
+	if member.team != Combatant.Team.PARTY or amount <= 0:
+		return amount
+	var share := 1.0
+	for guard in _standing(party):
+		if guard == member:
+			continue
+		var gap := Vector2(member.global_position.x - guard.global_position.x, member.global_position.z - guard.global_position.z)
+		if guard.statuses.has("brace") and SkillPaths.has(guard, "iron_brace") and gap.length() <= IRON_BRACE_RADIUS:
+			share *= IRON_BRACE_SHARE
+		if guard.statuses.has("rampart") and rampart_covers(guard, member.global_position):
+			share *= RAMPART_SHARE
+		if SkillPaths.has(guard, "sworn_shield") and gap.length() <= SWORN_SHIELD_RADIUS:
+			share *= SWORN_SHIELD_SHARE  # (Sworn Shield: always)
+	return maxi(ceili(amount * share), 1) if share < 1.0 else amount
+
+
+## Skill Paths, a hit that would knock someone down (to 0 HP). Unyielding:
+## Wyr, above 25% HP, is left at 1 HP instead (once a fight). Last Bastion:
+## Wyr steps in for an ally and takes the hit at half damage (once a
+## fight). Returns what the one hit now takes.
+func _path_last_stands(member: Combatant, amount: int) -> int:
+	if member.team != Combatant.Team.PARTY or amount < member.hp + member.shield or member.is_down:
+		return amount
+	if SkillPaths.has(member, "unyielding") and not member.get_meta("unyielding_used", false) \
+			and member.hp > member.max_hp * UNYIELDING_ABOVE:
+		member.set_meta("unyielding_used", true)
+		_popup(member, "UNYIELDING", Color(0.75, 0.85, 1.0))
+		_flash("%s won't go down! (Unyielding)" % member.display_name)
+		_count("unyielding")
+		return maxi(member.hp + member.shield - 1, 0)
+	for guard in _standing(party):
+		if guard == member or not SkillPaths.has(guard, "last_bastion") or guard.get_meta("last_bastion_used", false):
+			continue
+		guard.set_meta("last_bastion_used", true)
+		var spot := _spot_next_to(member, guard)
+		SpellFx.streak(self, guard.global_position, spot, Color(0.6, 0.8, 1.0))
+		guard.global_position = spot
+		_keep_in_arena(guard)
+		var half := ceili(amount * LAST_BASTION_SHARE)
+		var took := guard.take_damage(half, false)
+		guard.animate("hit_heavy")
+		_popup(guard, str(took), Color(1.0, 0.6, 0.4))
+		_popup(guard, "LAST BASTION", Color(0.6, 0.8, 1.0))
+		_flash("%s steps in and takes the hit for %s (Last Bastion)" % [guard.display_name, member.display_name])
+		_count("last_bastion")
+		if guard.is_down:
+			_start_ragdoll(guard, null)
+		return 0
+	return amount
+
+
+## Skill Paths after a Parry: Retaliate (Braced: the next Slash costs 0
+## AP) and Battle Rhythm (the next combo's first hit is Perfect by
+## itself). Once per turn each.
+func _path_parry(member: Combatant) -> void:
+	if member.is_down or member.team != Combatant.Team.PARTY:
+		return
+	if SkillPaths.has(member, "retaliate") and member.statuses.has("brace") and not member.has_meta("retaliate_ready"):
+		member.set_meta("retaliate_ready", true)
+		_popup(member, "RETALIATE", Color(1.0, 0.75, 0.4))
+	if SkillPaths.has(member, "battle_rhythm") and not member.has_meta("rhythm_ready"):
+		member.set_meta("rhythm_ready", true)
+		_popup(member, "IN RHYTHM", Color(1.0, 0.85, 0.3))
+
+
+## Vigil: Light Heal lifts downed allies within 3 m back up at 10% HP,
+## once a fight each. Returns a note for the message.
+func _vigil(user: Combatant) -> String:
+	var lifted: Array[Combatant] = []
+	for member in party:
+		if member == user or not member.is_down or member.get_meta("fell", false) or member.get_meta("vigil_used", false):
+			continue
+		if member.global_position.distance_to(user.global_position) > VIGIL_RADIUS:
+			continue
+		member.set_meta("vigil_used", true)
+		_revive(member, VIGIL_SHARE)
+		_count("vigil")
+		lifted.append(member)
+	return "; %s back up (Vigil)" % _names(lifted) if not lifted.is_empty() else ""
+
+
+## Banner: while a fighter with it is standing, each Perfect raises max AP
+## by 2 more.
+func _banner_extra() -> float:
+	for member in _standing(party):
+		if SkillPaths.has(member, "banner"):
+			return BANNER_EXTRA
+	return 0.0
+
+
+## Martyr's Call: while Taunt's guard is up, each strike on Wyr raises the
+## party's max AP by 3, at most +30 per Taunt.
+func _martyrs_call(member: Combatant) -> void:
+	var got := float(member.get_meta("martyrs_call_gain", 0.0))
+	if got >= MARTYRS_CALL_MAX:
+		return
+	var step := minf(MARTYRS_CALL_STEP, MARTYRS_CALL_MAX - got)
+	member.set_meta("martyrs_call_gain", got + step)
+	_flash(_grow_max_ap(step, member))
+	_count("martyrs_call")
+
+
+## Whether a spot is behind a planted Rampart (the cone at the guard's back,
+## from the way they faced when they planted it).
+func rampart_covers(guard: Combatant, at: Vector3) -> bool:
+	var facing: Vector3 = guard.get_meta("rampart_facing", guard.flat_forward())
+	var to := at - guard.global_position
+	to.y = 0.0
+	if to.length() < 0.05:
+		return false
+	return to.normalized().dot(-facing) >= cos(deg_to_rad(RAMPART_HALF_ANGLE))
 
 
 # --- Ragdolls ----------------------------------------------------------------
@@ -5809,9 +6248,15 @@ func _covered(target: Combatant, reaction: String) -> bool:
 	if target.can_parry if reaction == "parry" else target.can_block:
 		return true
 	for guard in _standing(party):
-		if guard != target and guard.statuses.has("guarding") \
-				and (guard.can_parry if reaction == "parry" else guard.can_block) \
-				and guard.global_position.distance_to(target.global_position) <= guard_radius:
+		if guard == target or not (guard.can_parry if reaction == "parry" else guard.can_block):
+			continue
+		var gap := guard.global_position.distance_to(target.global_position)
+		# (Skill Paths: Wide Guard widens Taunt's guard; Cover guards a
+		# close ally without it.)
+		var radius := WIDE_GUARD_RADIUS if SkillPaths.has(guard, "wide_guard") else guard_radius
+		if guard.statuses.has("guarding") and gap <= radius:
+			return true
+		if SkillPaths.has(guard, "cover") and gap <= COVER_RADIUS:
 			return true
 	return false
 
@@ -5863,6 +6308,9 @@ func _true_sight_up() -> bool:
 
 ## Shoves a fighter straight away from a point, stopping at walls and rocks.
 func _knock_away(fighter: Combatant, from: Vector3, meters: float) -> void:
+	if fighter.team == Combatant.Team.PARTY and fighter.statuses.has("brace") and SkillPaths.has(fighter, "bedrock"):
+		_popup(fighter, "BEDROCK", Color(0.75, 0.7, 0.6))
+		return  # (Skill Paths: Braced, Wyr can't be knocked back)
 	if fighter.anchored:
 		return
 	meters *= fighter.knockback_taken  # Gust Sprites are light
@@ -6949,7 +7397,7 @@ func _stagger_answer(move: Dictionary, target: Combatant) -> Array:
 	var total := 0.0
 	for h in move["hits"]:
 		total += float(h)
-	var estimate := controlled.attack_power * total * (stagger_heavy_mult if heavy_move(move) else 1.0)
+	var estimate := controlled.power(spell_move(controlled, move)) * total * (stagger_heavy_mult if heavy_move(move) else 1.0)
 	var need := target.stagger_need(def)
 	var left := need - target.stagger_fill
 	if estimate >= left:
@@ -6985,6 +7433,12 @@ func _apply_flurry() -> void:
 ## What adding this move would cost now.
 func _next_cost(index: int) -> float:
 	var cost := float(_moves[index]["cost"])
+	if _follow_through_on() and _moves[index]["name"] == "Thrust" and not battle_menu.combo.is_empty() \
+			and _moves[battle_menu.combo[-1]]["name"] == "Slash":
+		cost -= FOLLOW_THROUGH_OFF
+	if controlled != null and controlled.has_meta("retaliate_ready") and _moves[index]["name"] == "Slash" \
+			and not battle_menu.combo.any(func(k): return _moves[k]["name"] == "Slash"):
+		cost = 0.0  # (Retaliate: the first Slash is free)
 	if controlled != null and controlled.class_id == "mage" and _moves[index]["name"] == "Fire":
 		var ices := 0
 		for k in battle_menu.combo:
@@ -7177,7 +7631,53 @@ func _parse_combo(with_unknown: bool) -> Array:
 		groups.append({"start": i, "length": length, "move": move})
 		i += length
 	_apply_ice_discount(groups, names)
+	_apply_follow_through(groups, names)
+	_apply_path_discounts(groups)
 	return groups
+
+
+## Skill Paths: Retaliate makes the bar's first Slash free; Blade Oath
+## takes 10 off its first Art (and that Art can't be Countered).
+func _apply_path_discounts(groups: Array) -> void:
+	if controlled == null:
+		return
+	var free_slash := controlled.has_meta("retaliate_ready")
+	var oath := controlled.has_meta("blade_oath")
+	for group in groups:
+		var move: Dictionary = group["move"]
+		if free_slash and String(move["name"]) == "Slash" and not move.has("recipe"):
+			move = move.duplicate(true)
+			move["cost"] = 0
+			move["_retaliate"] = true
+			group["move"] = move
+			free_slash = false
+		elif oath and move.has("recipe"):
+			move = move.duplicate(true)
+			move["cost"] = maxi(int(move["cost"]) - BLADE_OATH_OFF, 0)
+			move["_blade_oath"] = true
+			group["move"] = move
+			oath = false
+
+
+func _follow_through_on() -> bool:
+	return controlled != null and SkillPaths.has(controlled, "follow_through")
+
+
+## Skill Paths, Follow Through: each Thrust straight after a Slash on the
+## bar costs FOLLOW_THROUGH_OFF less (an Art with that pair inside, Lunge,
+## too: it costs what its moves cost).
+func _apply_follow_through(groups: Array, names: Array) -> void:
+	if not _follow_through_on():
+		return
+	for group in groups:
+		var off := 0
+		for j in range(int(group["start"]), int(group["start"]) + int(group["length"])):
+			if j > 0 and names[j] == "Thrust" and names[j - 1] == "Slash":
+				off += FOLLOW_THROUGH_OFF
+		if off > 0:
+			var move: Dictionary = (group["move"] as Dictionary).duplicate(true)
+			move["cost"] = int(move["cost"]) - off
+			group["move"] = move
 
 
 ## A recipe on the bar: in its order, or in any order (the Mage's elements).
@@ -7650,6 +8150,8 @@ func _plan_slot(move: Dictionary) -> Dictionary:
 			agility_hit = hits.size() - 1
 			hits.insert(hits.size() - 1, float(hits[0]) * agility_hit_share)
 			times.insert(times.size() - 1, (before + last) / 2.0)
+	if String(move["name"]) == "Double Slash" and times.is_empty() and SkillPaths.has(controlled, "clean_cuts"):
+		hits.append(CLEAN_CUTS_HIT)  # (Clean Cuts: a third, lighter hit)
 	if move.get("random_timing", false) and hits.size() == 1:
 		# Assassin: the hit comes at a random moment. The first move of a
 		# combo always lands in the middle or late part, so the opener is
@@ -7736,6 +8238,12 @@ func _execute_combo() -> void:
 	_exec_reveal_left = 0.0
 	battle_menu.reveal_name = ""
 	_pending_reveals.clear()
+	_combo_perfects = 0
+	for entry in _plan:
+		if entry["move"].get("_retaliate", false):
+			_exec_attacker.remove_meta("retaliate_ready")  # (spent: the free Slash)
+		if entry["move"].get("_blade_oath", false):
+			_exec_attacker.remove_meta("blade_oath")
 	_start_combo_slot(0)
 	_find_hidden_arts()  # an Art hidden at the very start reveals when the lead-in ends
 	# A short lead-in so the player can get ready for the timing.
@@ -7864,6 +8372,7 @@ func _start_combo_slot(slot: int) -> void:
 	_exec_slot = slot
 	_exec_time = 0.0
 	_exec_hits_done = 0
+	_slot_flawless = true
 	_exec_timings.clear()
 	_exec_timings.resize((_plan[slot]["hits"] as Array).size())
 	_exec_timings.fill(Timing.NONE)
@@ -7967,13 +8476,24 @@ func _update_combo(delta: float) -> void:
 		var multiplier: float = hits[_exec_hits_done]
 		multiplier *= 1.0 + _settle_special_timing(entry, _exec_hits_done)
 		var untimed := _untimed(entry, _exec_hits_done)
+		if _exec_slot == 0 and _exec_hits_done == 0 and _exec_attacker.has_meta("rhythm_ready") \
+				and _exec_timings[0] != Timing.PERFECT:
+			# Battle Rhythm: after a Parry, the opening hit is Perfect by itself.
+			_exec_attacker.remove_meta("rhythm_ready")
+			_exec_timings[0] = Timing.PERFECT
+			battle_menu.slot_results[0][0] = Timing.PERFECT
+			_count("battle_rhythm")
 		var perfect := _exec_timings[_exec_hits_done] == Timing.PERFECT
 		if _exec_timings[_exec_hits_done] == Timing.NONE and not untimed and skipped_hit_max_ap_loss > 0.0 \
 				and int(entry["timing"]) != Moves.TimingType.CODE:  # an unfinished code costs nothing
 			_shrink_max_ap(skipped_hit_max_ap_loss, _exec_attacker)  # opted out of the timing
 		if perfect:
-			multiplier *= 1.0 + perfect_damage_bonus
+			# (Luck: a little more on a Perfect, Thiago, 5 Dec.)
+			multiplier *= 1.0 + perfect_damage_bonus + luck_perfect_bonus(_exec_attacker)
 		multiplier *= 1.0 + _counter_bonus  # after a parried counter
+		if SkillPaths.has(_exec_attacker, "momentum"):
+			# Momentum: each Perfect so far in this combo adds 5%, up to 40%.
+			multiplier *= 1.0 + minf(_combo_perfects * MOMENTUM_STEP, MOMENTUM_MAX)
 		# Monk: the tokens the Art uses up, and Tortoise Special's cash-out.
 		multiplier *= 1.0 + float(_exec_tokens.get("bonus", 0.0))
 		_exec_attacker.play_lunge(entry["move"], _exec_hits_done, _combo_target)
@@ -7996,6 +8516,18 @@ func _update_combo(delta: float) -> void:
 			combo_counter.hit(perfect)
 		_exec_hits_done += 1
 		if perfect:
+			_combo_perfects += 1
+		elif not untimed:
+			_slot_flawless = false
+		if _exec_hits_done == hits.size() and String(entry["move"]["name"]) == "Crusader's Edge" and _slot_flawless \
+				and SkillPaths.has(_exec_attacker, "unbroken_line") and not _exec_attacker.get_meta("unbroken_used", false):
+			# Unbroken Line: every hit of Crusader's Edge Perfect: 20 AP back.
+			_exec_attacker.set_meta("unbroken_used", true)
+			var back_before := ap
+			ap = minf(ap + UNBROKEN_LINE_AP, current_max_ap)
+			_popup(_exec_attacker, "+%d AP" % roundi(ap - back_before), Color(0.45, 0.85, 1.0))
+			_count("unbroken_line")
+		if perfect:
 			_popup(_exec_attacker, "PERFECT!", Color(1.0, 0.85, 0.2))
 			_count("perfects")
 			var kind_name: String = {Moves.TimingType.HOLD: "perfects_hold", Moves.TimingType.TAP: "perfects_tap",
@@ -8003,7 +8535,7 @@ func _update_combo(delta: float) -> void:
 					entry["timing"] if _special_hit(entry, _exec_hits_done - 1) else -1, "")
 			if kind_name != "":
 				_count(kind_name)
-			_flash(_grow_max_ap(perfect_max_ap_gain, _exec_attacker))
+			_flash(_grow_max_ap(perfect_max_ap_gain + _banner_extra(), _exec_attacker))
 		if not keep_going or _game_over:
 			_stop_combo()
 			return
@@ -8034,6 +8566,11 @@ func _update_combo(delta: float) -> void:
 			_exec_outro = 0.4
 			if _flawless_combo():
 				Sfx.play("combo_perfect")
+				if SkillPaths.has(_exec_attacker, "relentless") and not _exec_attacker.is_down:
+					# Relentless: every hit Perfect, the next turn comes sooner.
+					_turn_head_start += RELENTLESS_HEAD_START
+					_popup(_exec_attacker, "RELENTLESS", Color(1.0, 0.85, 0.3))
+					_count("relentless")
 			if combo_counter:
 				combo_counter.finish()
 
@@ -8476,6 +9013,26 @@ func _siphon(attacker: Combatant, move: Dictionary) -> void:
 		SpellFx.sparks(self, attacker.global_position + Vector3(0, 1.0, 0), Color(0.45, 1.0, 0.55), 6)
 
 
+## Skill Paths that change a move as it lands (Thiago, 7 Dec): Heavy Hand
+## (Smash always knocks back, 6 m), Holdfast (Guard Strike halts 0.8 s),
+## Shield Wall+ (its barrier 20%).
+func _path_move(attacker: Combatant, move: Dictionary) -> Dictionary:
+	if attacker.team != Combatant.Team.PARTY:
+		return move
+	var name := String(move["name"])
+	if name == "Smash" and SkillPaths.has(attacker, "heavy_hand"):
+		move = move.duplicate()
+		move["knockback"] = HEAVY_HAND_PUSH
+		move["knockback_unguarded"] = false
+	elif name == "Guard Strike" and SkillPaths.has(attacker, "holdfast"):
+		move = move.duplicate()
+		move["freeze"] = maxf(float(move.get("freeze", 0.0)), HOLDFAST_HALT)
+	elif name == "Shield Wall" and SkillPaths.has(attacker, "shield_wall_plus"):
+		move = move.duplicate()
+		move["barrier"] = maxf(float(move["barrier"]), SHIELD_WALL_PLUS)
+	return move
+
+
 ## An ally's hit under Enchant: the move with the element's light effect
 ## added (a copy; moves that already do more keep theirs).
 func _enchanted(attacker: Combatant, move: Dictionary) -> Dictionary:
@@ -8485,6 +9042,11 @@ func _enchanted(attacker: Combatant, move: Dictionary) -> Dictionary:
 		if not attacker.statuses.has("enchant_" + e):
 			continue
 		var out := move.duplicate()
+		# 30% of a physical hit turns magic, from the enchanter's Magic.
+		var caster = attacker.statuses["enchant_" + e].get("caster", null)
+		if caster is Combatant and is_instance_valid(caster):
+			out["_enchanter"] = caster
+			out["_enchant_share"] = ENCHANT_SHARE
 		match e:
 			"fire":
 				if float(out.get("burn", 0.0)) <= 0.0:
@@ -8764,6 +9326,7 @@ func _stop_combo() -> void:
 func _land_hit(attacker: Combatant, move: Dictionary, multiplier: float, first_hit: bool, last_hit: bool = true) -> bool:
 	if attacker.is_down:
 		return false
+	move = _path_move(attacker, move)
 	move = _enchanted(attacker, move)
 	_siphon(attacker, move)
 	if attacker.team == Combatant.Team.PARTY and _combo_target != null and not _combo_target.is_down:
@@ -8896,14 +9459,14 @@ func _tick_blasts(seconds: float) -> void:
 				continue
 			hit_any = true
 			var mult := float(blast["hit"]) * (1.0 + staggered_bonus if enemy.statuses.has("staggered") else 1.0)
-			var dealt := enemy.take_damage(ceili(attacker.attack_power * mult), false)
+			var dealt := enemy.take_damage(hit_damage(attacker, enemy, move, mult), false)
 			_add_threat(enemy, attacker, dealt)
 			_fill_stagger(attacker, enemy, dealt, move)
 			if playtest:
 				playtest.deal(attacker, dealt)
 			_popup(enemy, str(dealt), Color(1.0, 0.5, 0.15))
 			if float(move.get("burn", 0.0)) > 0.0 and not enemy.is_down:
-				enemy.burn_damage = maxi(enemy.burn_damage if enemy.burn_turns > 0 else 0, ceili(attacker.attack_power * float(move["burn"])))
+				enemy.burn_damage = maxi(enemy.burn_damage if enemy.burn_turns > 0 else 0, ceili(attacker.power(true) * float(move["burn"])))
 				enemy.burn_stacks = maxi(enemy.burn_stacks if enemy.burn_turns > 0 else 1, int(move.get("burn_stacks", 1)))
 				enemy.burn_turns = int(move.get("burn_turns", 2))
 		_count("blasts_hit" if hit_any else "blasts_missed")
@@ -9145,12 +9708,35 @@ func _give_barrier(user: Combatant, move: Dictionary) -> void:
 		share = float(move["perfect_barrier"])
 		radius = float(move.get("perfect_barrier_radius", radius))
 		_popup(user, "BIG BARRIER", Color(0.55, 0.8, 1.0))
+	var shield_wall := String(move["name"]) == "Shield Wall"
 	for ally in _standing(party):
 		if ally.global_position.distance_to(user.global_position) <= radius:
 			var gained := ally.add_shield(ceili(ally.max_hp * share), user)
+			if gained > 0 and shield_wall and SkillPaths.has(user, "lasting_wall"):
+				ally.shield_stacks[-1]["turns"] = LASTING_WALL_TURNS  # (Lasting Wall: until broken)
+			if shield_wall and SkillPaths.has(user, "mending_wall"):
+				var cleared := _clear_one_ailment(ally)
+				if cleared != "":
+					_popup(ally, "CLEARED " + cleared.to_upper(), Color(0.6, 1.0, 0.7))
 			SpellFx.shield(self, ally)
 			if gained > 0:
 				_popup(ally, "+%d BARRIER" % gained, Color(0.55, 0.8, 1.0))
+
+
+const LASTING_WALL_TURNS := 9999
+
+
+## Mending Wall: one ailment off a party member (burning, off balance,
+## chilled or pinned). Returns its name, or "".
+func _clear_one_ailment(member: Combatant) -> String:
+	if member.burn_turns > 0:
+		member.burn_turns = 0
+		return "burn"
+	for status_name in ["off_balance", "chilled", "pinned"]:
+		if member.statuses.has(status_name):
+			member.statuses.erase(status_name)
+			return String(status_name).replace("_", " ")
+	return ""
 
 
 ## Blessed Strike / Divine Judgment: heals allies near the user (or the whole
@@ -9234,6 +9820,10 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 	var move_name: String = move["name"]
 
 	if target.stance == Skills.Kind.COUNTER and _menu_mode == BattleMenu.Mode.EXECUTING \
+			and attacker == _exec_attacker and _counter_from == null and move.get("_blade_oath", false):
+		_popup(target, "NO COUNTER (BLADE OATH)", Color(1.0, 0.85, 0.4))
+		_count("blade_oath_uncountered")
+	elif target.stance == Skills.Kind.COUNTER and _menu_mode == BattleMenu.Mode.EXECUTING \
 			and attacker == _exec_attacker and _counter_from == null:
 		# The blow is caught and the counter-swing comes: parry it with the
 		# hit key (_judge_timing) or take it (_update_combo).
@@ -9323,10 +9913,18 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 		multiplier *= 1.0 + exposed_bonus  # Archer's Exposing Shot
 	if target.statuses.has("staggered"):
 		multiplier *= 1.0 + staggered_bonus
-	var damage := ceili(attacker.attack_power * multiplier)
+	if target.statuses.has("rent"):
+		multiplier *= 1.0 + RENT_BONUS * int(target.get_meta("rent_stacks", 0))  # (Rending Thrust)
+	if SkillPaths.has(attacker, "executioner") and target.team == Combatant.Team.ENEMY \
+			and target.hp < target.max_hp * EXECUTIONER_BELOW:
+		multiplier *= 1.0 + EXECUTIONER_BONUS  # (Executioner)
+	var damage := hit_damage(attacker, target, move, multiplier)
 	var dealt := target.take_damage(damage, false)
 	_add_threat(target, attacker, dealt)
 	if _fill_stagger(attacker, target, dealt, move):
+		note = "Staggered!"
+	elif SkillPaths.has(attacker, "sunder") and String(move["name"]) in ["Smash", "Crusader's Edge"] \
+			and not move.get("_not_last", false) and _sunder(target):
 		note = "Staggered!"
 	if playtest:
 		playtest.deal(attacker, dealt)
@@ -9335,6 +9933,14 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 	var is_smash: bool = move["kind"] == Skills.Kind.SMASH
 	_popup(target, str(damage), Color(1.0, 0.7, 0.3) if is_smash else Color.WHITE)
 	_apply_mark_effects(attacker, target, move, behind)
+	if move["name"] == "Thrust" and SkillPaths.has(attacker, "rending_thrust") and not target.is_down \
+			and target.team == Combatant.Team.ENEMY:
+		# Skill Paths, Rending Thrust: Rent, stacking up to 3, for 2 of its turns.
+		var stacks := int(target.get_meta("rent_stacks", 0)) if target.statuses.has("rent") else 0
+		stacks = mini(stacks + 1, RENT_MAX)
+		target.set_meta("rent_stacks", stacks)
+		target.add_status("rent", RENT_TURNS, target)
+		_popup(target, "RENT x%d" % stacks, Color(0.85, 0.5, 0.45))
 
 	var ritual := target.loaded_def
 	if ritual != null and ritual.special == EnemySkill.Special.HEAL_ALLIES and not target.is_down \
@@ -9389,7 +9995,7 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 		# Fire: burns each time it acts, for burn_turns of its actions (refreshed, not stacked).
 		if target.burn_turns <= 0:
 			_popup(target, "BURNING", Color(1.0, 0.5, 0.2))
-		target.burn_damage = maxi(target.burn_damage if target.burn_turns > 0 else 0, ceili(attacker.attack_power * float(move["burn"])))
+		target.burn_damage = maxi(target.burn_damage if target.burn_turns > 0 else 0, ceili(attacker.power(true) * float(move["burn"])))
 		# Fireball / Inferno: Burn x2 / x3 (each tick that many times over).
 		var stacks := int(move.get("burn_stacks", 1))
 		target.burn_stacks = maxi(target.burn_stacks if target.burn_turns > 0 else 1, stacks)
@@ -9432,7 +10038,7 @@ func _resolve_combo_hit(attacker: Combatant, target: Combatant, move: Dictionary
 		# each more shield blow adds a turn, up to aggro_max_turns (a Taunt of
 		# his own is never shortened). Once per move, however many hits.
 		var held: Dictionary = target.statuses.get("taunt", {})
-		var turns := 1
+		var turns := PROVOKING_BLOW_TURNS if String(move["name"]) == "Guard Strike" and SkillPaths.has(attacker, "provoking_blow") else 1
 		if held.get("caster") == attacker:
 			turns = maxi(int(held.get("turns", 0)), mini(int(held.get("turns", 0)) + 1, aggro_max_turns))
 		else:
@@ -9482,6 +10088,21 @@ func _fill_stagger(attacker: Combatant, target: Combatant, dealt: int, move: Dic
 			_popup(target, "NOT HEAD-ON", Color(0.7, 0.7, 0.75))
 		return false
 	target.stagger_fill += dealt * (stagger_heavy_mult if heavy_move(move) else 1.0) * float(move.get("stagger_mult", 1.0))
+	if target.stagger_fill < target.stagger_need(def):
+		return false
+	_stagger(target)
+	return true
+
+
+## Sunder: Smash and Crusader's Edge fill 25% of a Stagger bar on top.
+## True if that Staggers it.
+func _sunder(target: Combatant) -> bool:
+	var def := target.loaded_def
+	if def == null or def.stagger_bar <= 0 or target.is_down or stagger_off:
+		return false
+	target.stagger_fill += target.stagger_need(def) * SUNDER_SHARE
+	_popup(target, "SUNDER", Color(1.0, 0.7, 0.35))
+	_count("sunders")
 	if target.stagger_fill < target.stagger_need(def):
 		return false
 	_stagger(target)
@@ -9626,6 +10247,24 @@ func _can_play_on(fighter: Combatant, target: Combatant) -> bool:
 	return false
 
 
+## Skill Paths, Guarding Light: Light Heal also heals the standing ally
+## with the lowest share of HP (not Wyr) by half as much.
+func _guarding_light(user: Combatant, amount: int) -> void:
+	var lowest: Combatant = null
+	for ally in _standing(party):
+		if ally == user or ally.hp >= ally.max_hp:
+			continue
+		if lowest == null or float(ally.hp) / ally.max_hp < float(lowest.hp) / lowest.max_hp:
+			lowest = ally
+	if lowest == null or amount <= 0:
+		return
+	var healed := lowest.heal(amount)
+	if healed > 0:
+		SpellFx.heal(self, lowest)
+		_popup(lowest, "+%d" % healed, Color(0.45, 0.95, 0.5))
+		_count_amount("hp_healed", healed)
+
+
 func _affordable(move: Dictionary) -> bool:
 	var cost := float(move["cost"]) * (2.0 if controlled.statuses.has("arcane_cost") else 1.0)
 	return cost <= minf(_pool(controlled), controlled.combo_limit)
@@ -9634,7 +10273,7 @@ func _affordable(move: Dictionary) -> bool:
 # --- Skills (Abilities) ----------------------------------------------------
 
 func _open_skills() -> void:
-	_skills = Moves.skills(controlled.class_id)
+	_skills = Moves.skills_of(controlled)
 	var usable: Array[bool] = []
 	var notes: PackedStringArray = []
 	for skill in _skills:
@@ -9700,6 +10339,13 @@ func _use_item(item: Dictionary, user: Combatant, target: Combatant) -> String:
 			Sfx.play_later("hp_number", 0.4)
 			_count_amount("hp_healed", healed)
 			_popup(who, "+%d" % healed, Color(0.45, 0.95, 0.5))
+			if who != user and SkillPaths.has(user, "second_oath") and not user.is_down:
+				# Second Oath: a Potion given to an ally heals the giver by half.
+				var own := user.heal(ceili(healed * SECOND_OATH_SHARE))
+				if own > 0:
+					SpellFx.heal(self, user)
+					_popup(user, "+%d" % own, Color(0.45, 0.95, 0.5))
+					_count("second_oath")
 			return "%s uses a Potion: %s recovers %d HP" % [user.display_name, who.display_name, healed]
 		Items.ETHER:
 			var before := ap
@@ -9858,6 +10504,23 @@ func _update_target_marker(delta: float) -> void:
 		battle_menu.target_prompt = label + Keybinds.fill("   ({up} / {down} to change)")
 
 
+## Floating names (Thiago, 30 Nov: they cluttered the screen): hidden, but
+## for whoever the target marker's on while choosing (an Art, an Ability or
+## an item's target, which enemy to go after, the ally a spot snaps to).
+func _update_name_labels() -> void:
+	var named: Combatant = null
+	if _menu_mode == BattleMenu.Mode.TARGET and _target_marker != null and not _pending_skill.is_empty():
+		if _pending_skill.get("target", -1) == Moves.Target.POINT:
+			named = _snap_ally
+		elif not _target_choices.is_empty():
+			named = _target_choices[clampi(_target_index, 0, _target_choices.size() - 1)]
+	for c in party + enemies:
+		if is_instance_valid(c):
+			var label := c.get_node_or_null("NameLabel") as Label3D
+			if label:
+				label.visible = c == named
+
+
 ## Teleport: Tab puts the marker on the next ally (any distance).
 func _snap_marker_to_ally() -> void:
 	var allies := _standing(party)
@@ -9986,7 +10649,10 @@ func _use_skill(skill: Dictionary, target: Combatant, point: Vector3) -> void:
 	match "" if skill.get("item", false) else String(skill["name"]):
 		"Light Heal", "Healing", "Full Cure":
 			var who := target if target != null else user
-			var healed := who.heal(ceili(who.max_hp * float(skill["heal"])))
+			var healed := who.heal(heal_amount(user, who, float(skill["heal"])))
+			if skill["name"] == "Light Heal" and SkillPaths.has(user, "guarding_light"):
+				_guarding_light(user, ceili(heal_amount(user, who, float(skill["heal"])) * GUARDING_LIGHT_SHARE))
+			var vigil_note := _vigil(user) if skill["name"] == "Light Heal" and SkillPaths.has(user, "vigil") else ""
 			if user.class_id == "cleric" and who != user:
 				SpellFx.beam(self, SpellFx.staff_top(user), who.global_position + Vector3(0, 1.0, 0), SpellFx.HOLY_GREEN, 0.1)
 			if skill["name"] == "Full Cure":
@@ -9997,7 +10663,7 @@ func _use_skill(skill: Dictionary, target: Combatant, point: Vector3) -> void:
 				Sfx.play_later("hp_number", 0.35)
 			_count_amount("hp_healed", healed)
 			_popup(who, "+%d" % healed, Color(0.45, 0.95, 0.5))
-			message += ": %s recovers %d HP" % [who.display_name, healed]
+			message += ": %s recovers %d HP" % [who.display_name, healed] + vigil_note
 		"Lifeline":
 			# Cleric: dash beside an ally (out of any area she stood in), both heal.
 			var from := user.global_position
@@ -10010,7 +10676,7 @@ func _use_skill(skill: Dictionary, target: Combatant, point: Vector3) -> void:
 				SpellFx.dust(self, user, -dir.normalized(), minf(dir.length(), 3.0))
 			var total := 0
 			for who in [user, target]:
-				var healed: int = who.heal(ceili(who.max_hp * float(skill["heal"])))
+				var healed: int = who.heal(heal_amount(user, who, float(skill["heal"])))
 				if healed > 0:
 					SpellFx.heal(self, who)
 					Sfx.play("heal_spell")
@@ -10022,6 +10688,42 @@ func _use_skill(skill: Dictionary, target: Combatant, point: Vector3) -> void:
 		"Brace", "Agility":
 			user.add_status(String(skill["name"]).to_lower(), turns, user)
 			_popup(user, String(skill["name"]).to_upper(), skill["color"])
+			if skill["name"] == "Brace" and SkillPaths.has(user, "shared_brace"):
+				# Shared Brace: the nearest ally is Braced too.
+				var nearest: Combatant = null
+				for ally in _standing(party):
+					if ally != user and (nearest == null or ally.global_position.distance_to(user.global_position) < nearest.global_position.distance_to(user.global_position)):
+						nearest = ally
+				if nearest != null:
+					nearest.add_status("brace", turns, user)
+					_popup(nearest, "BRACE", skill["color"])
+					message += "; %s is Braced too" % nearest.display_name
+		"Blade Oath":
+			user.set_meta("blade_oath", true)
+			_popup(user, "BLADE OATH", skill["color"])
+			SpellFx.rings_up(self, user, skill["color"])
+			message += ": the next Art this turn costs %d less and can't be Countered" % BLADE_OATH_OFF
+		"Rally":
+			var rallied: Array[Combatant] = []
+			for ally in _standing(party):
+				if ally != user and ally.global_position.distance_to(user.global_position) <= float(skill["radius"]):
+					ally.set_meta("rallied", true)
+					rallied.append(ally)
+					_popup(ally, "RALLIED", skill["color"])
+			SpellFx.ring(self, Vector3(user.global_position.x, 0.05, user.global_position.z), skill["color"], float(skill["radius"]))
+			message += ": " + (_names(rallied) + " get %d more AP next turn" % int(RALLY_AP) if not rallied.is_empty() else "nobody close enough")
+		"Rampart":
+			# Skill Paths: the shield planted the way they face; allies behind
+			# take less (see _path_guard).
+			user.add_status("rampart", turns, user)
+			user.set_meta("rampart_facing", user.flat_forward())
+			_popup(user, "RAMPART", skill["color"])
+			SpellFx.shield(self, user)
+			var behind: Array[Combatant] = []
+			for ally in _standing(party):
+				if ally != user and rampart_covers(user, ally.global_position):
+					behind.append(ally)
+			message += ": " + (_names(behind) + " covered behind the shield" if not behind.is_empty() else "nobody behind the shield yet")
 		"Shield Bash":
 			_shield_bash_charge(user, target)
 			head_start = wait_head_start
@@ -10036,6 +10738,7 @@ func _use_skill(skill: Dictionary, target: Combatant, point: Vector3) -> void:
 			message += ": " + (_names(taunted) + " now target " + user.display_name if not taunted.is_empty() else "nobody is close enough")
 			# While it lasts, his Blocks and Parries also cover allies near him.
 			user.add_status("guarding", turns, user)
+			user.set_meta("martyrs_call_gain", 0.0)  # (Martyr's Call: +30 per Taunt)
 			message += "; allies within %d m share his Block and Parry" % int(guard_radius)
 		"Jump":
 			user.global_position = Vector3(point.x, user.global_position.y, point.z)
@@ -10054,7 +10757,7 @@ func _use_skill(skill: Dictionary, target: Combatant, point: Vector3) -> void:
 			message += ": %s now targets %s" % [target.display_name, user.display_name]
 		"Deep Breath":
 			SpellFx.rings_up(self, user, Color(0.6, 1.0, 0.7))
-			var healed := user.heal(ceili(user.max_hp * float(skill["heal"])))
+			var healed := user.heal(heal_amount(user, user, float(skill["heal"])))
 			if healed > 0:
 				SpellFx.heal(self, user)
 				Sfx.play("heal_spell")
@@ -10336,7 +11039,7 @@ func _camera_input(event: InputEvent) -> bool:
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_cam_distance = minf(_cam_distance * 1.1, camera_max_distance)
 			return true
-	if event.is_action_pressed("camera_reset"):
+	if event.is_action_pressed("camera_reset") or FieldCamera._double_right(event):
 		_cam_yaw = 0.0
 		_cam_pitch = _cam_start_pitch
 		_cam_distance = camera_distance

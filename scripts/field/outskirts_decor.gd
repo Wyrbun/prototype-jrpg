@@ -31,6 +31,21 @@ const SOLDIER_SPOTS := {
 ## The plane's door (camp side), the transport's door, the road out.
 const BARRACKS_DOOR := Vector3(9.3, 0, -1.6)
 const BUS_DOOR := Vector3(8.6, 0, 12.5)
+## The door's hinge on the fuselage (its own space), and how far it swings
+## open (out, towards the camp).
+const DOOR_HINGE := Vector3(-1.5, 0.55, -0.2)
+## The door's strips, from the sill (above the step) up round the hull.
+const DOOR_SILL := 0.55
+const DOOR_STRIP := 0.2
+const DOOR_STRIPS := 8
+
+
+## A point on the hull's camp side at height `y` (its own space), `r` from
+## its middle line.
+static func hull_side(y: float, r: float) -> Vector3:
+	var dy := y - 1.6
+	return Vector3(-sqrt(maxf(r * r - dy * dy, 0.0)), y, 0)
+const DOOR_OPEN_DEG := -100.0
 const ROAD_OUT := Vector3(8.6, 0, 26.0)
 ## Where the party is stopped on its way to the mine (the guards), and
 ## where the quartermaster calls them (heading north past him).
@@ -53,6 +68,7 @@ var busy := false
 var nav: FieldNav
 const NAV_AREA := Rect2(-19.5, -16.0, 39.0, 46.0)
 var barracks: Node3D
+var door: Node3D
 var pullers: Array[Combatant] = []
 
 
@@ -191,6 +207,10 @@ func _mine_mouth() -> void:
 	cut.operation = CSGShape3D.OPERATION_SUBTRACTION
 	cut.size = Vector3(4.0, 6.2, 16.0)
 	cut.position = Vector3(0, 0.05, -22.5)
+	# The faces the cut leaves (the passage's walls and floor) take its
+	# material: without one they were plain white under the doorway
+	# (Thiago, 5 Dec). Dark earth, like the way down.
+	cut.material = Figure.material(Color(0.16, 0.14, 0.12))
 	heap.add_child(cut)
 	# Plank walls: inside the mouth, and a short wing either side flaring
 	# out towards the camp, lower as the ground comes up to meet them.
@@ -217,6 +237,12 @@ func _mine_mouth() -> void:
 	ramp.material = Figure.material(Color(0.2, 0.18, 0.16))
 	ramp.add_to_group("ramp")
 	add_child(ramp)
+	# The ramp is in the "ramp" group, so the room hides it at start-up (it's
+	# only there to walk on): the floor you see going down is its own box,
+	# the same slope, no collision. Without it the doorway's floor showed
+	# the bare cut, white (Thiago, 5 Dec).
+	var way_down := Props.box(self, Vector3(3.9, 0.4, 7.2), ramp.position, Color(0.2, 0.18, 0.16), Vector3(-16, 0, 0))
+	way_down.name = "MineFloor"
 	Props.box(self, Vector3(3.8, 6.0, 0.4), Vector3(0, 0.6, -20.8), dark)
 	Props.box(self, Vector3(3.8, 0.3, 4.0), Vector3(0, 1.2, -19.6), dark, Vector3(-16, 0, 0))
 	# Ties and rails running down into it.
@@ -356,15 +382,79 @@ func _barracks() -> void:
 	Props.cyl(barracks, 1.62, 1.62, 0.12, Vector3(0, 1.6, 3.78), Color(0.25, 0.24, 0.24), Vector3(90, 0, 0), 10)
 	for k in 5:
 		Props.box(barracks, Vector3(0.08, 0.36, 0.4), Vector3(1.58, 2.1, -2.6 + k * 1.3), Props.WINDOW)
-		Props.box(barracks, Vector3(0.08, 0.36, 0.4), Vector3(-1.58, 2.1, -2.6 + k * 1.3), Props.WINDOW)
-	# The door in the midsection, on the camp's side.
-	Props.box(barracks, Vector3(0.1, 1.7, 1.0), Vector3(-1.6, 1.2, 0.3), Color(0.15, 0.12, 0.1))
+		# (None over the door, on the camp's side: Thiago, 6 Dec.)
+		if absf(-2.6 + k * 1.3 - DOOR_HINGE.z - 0.5) > 0.75:
+			var w := Props.box(barracks, Vector3(0.08, 0.36, 0.4), Vector3(-1.58, 2.1, -2.6 + k * 1.3), Props.WINDOW)
+			w.name = "WindowCamp%d" % k
+	# The doorway in the midsection, on the camp's side (dark inside), and
+	# its door: a metal panel hinged at one side, shut unless someone's
+	# going through (Thiago, 6 Dec).
+	# Both follow the curve of the hull (Thiago, 6 Dec: a flat door hung off
+	# it), in strips from the sill up.
+	door = Node3D.new()
+	door.name = "BarracksDoor"
+	barracks.add_child(door)
+	door.position = DOOR_HINGE
+	for k in DOOR_STRIPS:
+		var y := DOOR_SILL + (k + 0.5) * DOOR_STRIP
+		var on := hull_side(y, 1.55)
+		var tilt := -rad_to_deg(asin((y - 1.6) / 1.55))
+		Props.box(barracks, Vector3(0.06, DOOR_STRIP + 0.05, 1.04), Vector3(on.x, y, 0.3), Color(0.15, 0.12, 0.1), Vector3(0, 0, tilt))
+		var out := hull_side(y, 1.61) - DOOR_HINGE
+		var edge := k == 0 or k == DOOR_STRIPS - 1
+		Props.box(door, Vector3(0.05, DOOR_STRIP + 0.045, 0.98), Vector3(out.x, out.y, 0.49), hull.darkened(0.22 if edge else 0.14), Vector3(0, 0, tilt))
+		if k == DOOR_STRIPS / 2:
+			var grip := hull_side(y, 1.66) - DOOR_HINGE
+			Props.box(door, Vector3(0.05, 0.05, 0.16), Vector3(grip.x, grip.y, 0.86), Color(0.25, 0.24, 0.24), Vector3(0, 0, tilt))
 	# A tarp over the broken end, and a wooden step.
 	Props.box(barracks, Vector3(3.3, 3.1, 0.06), Vector3(0, 1.6, 3.86), Npc.EMPIRE_BLUE.darkened(0.3))
-	Props.box(barracks, Vector3(0.8, 0.25, 1.0), Vector3(-2.1, 0.12, 0.3), Color(0.38, 0.28, 0.18))
+	Props.box(barracks, Vector3(0.75, 0.32, 1.0), Vector3(-1.52, 0.16, 0.3), Color(0.38, 0.28, 0.18))
 	if not arrival:
 		# Along the fuselage (it lies east-west).
 		_solid(Vector3(7.8, 3.2, 3.3), BARRACKS_AT + Vector3(0, 1.6, 0))
+
+
+## The barracks door: opens (swinging out, towards the camp) or shuts.
+## Returns the tween (await it, or not).
+func door_open(open := true) -> Tween:
+	if door == null or not is_instance_valid(door):
+		return null
+	var want := DOOR_OPEN_DEG if open else 0.0
+	if is_equal_approx(door.rotation_degrees.y, want):
+		return null
+	Sfx.play("door_open" if open else "door_close", -10.0)
+	var t := door.create_tween()
+	t.tween_property(door, "rotation_degrees:y", want, 0.45 if open else 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT if open else Tween.EASE_IN)
+	return t
+
+
+## Someone going in through the barracks door: it opens as they reach it,
+## they step inside (fading in the dark), and it shuts behind them.
+func _go_in(c: Combatant, speed: float) -> void:
+	if not is_instance_valid(c):
+		return
+	await door_open(true)
+	if not is_instance_valid(c) or not is_inside_tree():
+		return
+	c.rotation.y = 0.0
+	c.set_meta("through_door", true)  # (into the fuselage, on purpose)
+	Actor.walk(c, BARRACKS_DOOR + Vector3(0, 0, -0.9), 0.9 / speed)
+	await Actor.fade(c, 0.0, 0.8).finished
+	if is_instance_valid(c):
+		c.visible = false
+	if is_inside_tree():
+		await door_open(false)
+
+
+## Someone coming out of the barracks: the door opens, they step out of
+## the dark, and it shuts behind them.
+func _come_out(c: Combatant) -> void:
+	await door_open(true)
+	if is_instance_valid(c):
+		Actor.fade(c, 1.0, 0.5)
+	await get_tree().create_timer(1.2).timeout
+	if is_inside_tree():
+		door_open(false)
 
 
 func _soldier(key: String, seed: int, keep := {}) -> Combatant:
@@ -517,7 +607,10 @@ func _arrival() -> void:
 	captain.name = "Captain"
 	captain.visible = false
 	# The driver comes out of the plane and goes to the cab.
-	Actor.fade(driver, 1.0, 0.6)
+	driver.visible = false  # (in the dark, until the door opens)
+	await _come_out(driver)
+	if not is_inside_tree():
+		return
 	_driver_walk()
 	# The Captain gets off and walks slowly to the plane.
 	await get_tree().create_timer(1.6).timeout
@@ -545,10 +638,7 @@ func _captain_walk() -> void:
 	await _walk_path(captain, path, 1.0, func(): _salutes(saluted))
 	if not is_instance_valid(captain):
 		return
-	captain.rotation.y = 0.0
-	await Actor.fade(captain, 0.0, 0.8).finished
-	if is_instance_valid(captain):
-		captain.visible = false
+	await _go_in(captain, 1.0)
 
 
 ## Soldiers near the passing Captain stop and salute (once); not those on
@@ -625,7 +715,7 @@ func _pouch_scene() -> void:
 	await field.say("Quartermaster", "Then you'll want one of these. A field pouch: potions for cuts and burns, ethers for when a caster's running on fumes, and a revive draught. Pray you don't need that last one.", "quartermaster", qm)
 	await field.say("Quartermaster", "Use what you must down there. When it runs low, come back up and find me. I'll fill it again.", "quartermaster", qm, "happy")
 	await field.say("Merlowe", "That's generous of you.", "merlowe", field.party[2].figure, "happy")
-	await field.say("Quartermaster", "Generous? It's army stock. Bring yourselves back in one piece and we'll call it even.", "quartermaster", qm, "happy")
+	await field.say("Quartermaster", "Nothin' to it! Bring yourselves back in one piece and we'll call it even.", "quartermaster", qm, "happy")
 	await field.scene_end()
 	# Back to his crates.
 	if is_instance_valid(qm):
@@ -641,9 +731,11 @@ func _briefing_scene() -> void:
 	FieldState.set_flag("mine_briefing")
 	var gw: Combatant = soldiers["guard_w"]
 	var ge: Combatant = soldiers["guard_e"]
-	await field.scene_begin()
+	await field.scene_begin(true, false)
 	# They're already in front of the mouth: they just turn to the party
-	# (Thiago, 23 Nov: no stepping out and back in).
+	# (Thiago, 23 Nov: no stepping out and back in), who line up facing them
+	# (6 Dec).
+	await field.face_group([gw, ge], 2.4)
 	_guards_face_party(gw, ge)
 	var mid := Vector3(0, 0, -12.4)
 	var group := [gw.global_position, ge.global_position] + field.party_points()
@@ -722,27 +814,68 @@ func _wounded_arrive() -> void:
 	helper.name = "Helper"
 	wounded = Npc.make(self, Npc.soldier_look(45, {"hat": "none", "wounded": true}), Vector3(8.4, 0, 24.2), PI)
 	wounded.name = "Wounded"
+	_hurt(wounded)
 	for c in [helper, wounded]:
 		Actor.fade(c, 1.0, 1.2)
-	# A limp: leaning on the helper, who has an arm round him.
-	Actor._when_ready(wounded, func():
-		if wounded.anim:
-			wounded.anim.extra["lean"] = Vector3(6, 0, 10)
-			wounded.anim.extra["Head"] = Vector3(14, 0, 0))
-	Actor._when_ready(helper, func():
-		if helper.anim:
-			helper.anim.extra["ArmL"] = Vector3(-20, 0, 70))
+	# A limp: leaning on the helper (on his right), an arm over the helper's
+	# shoulders; the helper's arm round his back (Thiago, 29 Nov: the arms
+	# bend round each other now).
+	Actor._when_ready(wounded, func(): _limping(wounded, true))
+	Actor._when_ready(helper, func(): _propping(helper, true))
 	_walk_path(helper, [Vector3(8.5, 0, 13.0)], 0.95)
 	await _walk_path(wounded, [Vector3(7.7, 0, 13.2)], 0.95)
 	if not is_instance_valid(wounded):
 		return
-	if helper.anim:
-		helper.anim.extra.erase("ArmL")
-	wounded.anim.extra.erase("lean")
+	_propping(helper, false)
+	_limping(wounded, false)
 	Actor.sit(wounded, true, 0.28)  # down on the ground
 	wounded.add_to_group("talkable")
 	helper.add_to_group("talkable")
 	_set_lines()
+
+
+## Hurt: he doesn't turn round to talk, only his head, and not far (Thiago,
+## 5 Dec).
+const HURT_TURN := 35.0
+
+
+func _hurt(c: Combatant) -> void:
+	c.set_meta("no_turn", true)
+	var face := Face.of(c)
+	if face:
+		face.max_turn = HURT_TURN
+	else:
+		c.ready.connect(func(): _hurt(c), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+
+
+## The wounded one limping (the helper's on his right as they walk in):
+## leaning right onto the helper, his right arm over the helper's
+## shoulders, the left hand pressed to his side, favouring the left leg;
+## or not.
+func _limping(c: Combatant, on: bool) -> void:
+	if not (is_instance_valid(c) and c.anim):
+		return
+	var pose := {"lean": Vector3(6, 0, -8), "Head": Vector3(14, 0, 0), "Chest": Vector3(6, 0, -4),
+			"ArmR": Vector3(-35, 0, 70), "ForearmR": Vector3(-45, 0, 0), "ArmL": Vector3(-22, 0, 14), "ForearmL": Vector3(-65, 0, 0),
+			"ShinL": Vector3(16, 0, 0), "LegL": Vector3(-6, 0, 0)}
+	for key in pose:
+		if on:
+			c.anim.extra[key] = pose[key]
+		else:
+			c.anim.extra.erase(key)
+
+
+## The helper propping him up: his left arm round the wounded one's back
+## (who's on his left), the elbow bent round; or not.
+func _propping(c: Combatant, on: bool) -> void:
+	if not (is_instance_valid(c) and c.anim):
+		return
+	var pose := {"ArmL": Vector3(-25, 0, -68), "ForearmL": Vector3(-65, 0, 0), "Chest": Vector3(0, 0, -4)}
+	for key in pose:
+		if on:
+			c.anim.extra[key] = pose[key]
+		else:
+			c.anim.extra.erase(key)
 
 
 ## Everyone not on duty (or busy) runs to the two; two of them go on out
@@ -795,16 +928,17 @@ func _to_the_fire() -> void:
 			c.set_meta("chatting", true)
 	for c in [wounded, helper]:
 		c.set_meta("to_seat", true)  # sitting on the logs (they're solid)
-	# The wounded gets up, leaning on the other again.
+	# The wounded gets up, leaning on the other again, who walks him to his
+	# log and helps him sit before taking his own (Thiago, 5 Dec: he used to
+	# limp over alone, leaning on nobody).
 	Actor.sit(wounded, false)
-	if wounded.anim:
-		wounded.anim.extra["lean"] = Vector3(6, 0, 10)
+	_help_to_seat()
 	var walks := []
-	for pair in [[wounded, "wounded", 0.8], [helper, "helper", 0.8], [f2, "fire_2", 0.9], [f3, "fire_3", 1.0]]:
+	for pair in [[f2, "fire_2", 0.9], [f3, "fire_3", 1.0]]:
 		if is_instance_valid(pair[0]):
 			walks.append(pair)
 			_walk_path(pair[0], [FIRE_SEATS[pair[1]][0]], pair[2])
-	# Each sits or settles once there.
+	# Each settles once there.
 	for pair in walks:
 		_settle_at_fire(pair[0], pair[1])
 	# They talk it over where you can see them (you may be up by the mine,
@@ -829,6 +963,56 @@ func _to_the_fire() -> void:
 	_set_lines()
 
 
+## The helper at the wounded one's right, propping him up, all the way to
+## the south log; he turns him to the fire and lowers him onto it, then
+## goes round to the west log and sits.
+const HELPER_SIDE := 0.55
+
+
+func _help_to_seat() -> void:
+	if not (is_instance_valid(wounded) and is_instance_valid(helper)):
+		return
+	_limping(wounded, true)
+	_propping(helper, true)
+	_walk_path(wounded, [FIRE_SEATS["wounded"][0]], 0.8)
+	var seat: Vector3 = FIRE_SEATS["wounded"][0]
+	while is_inside_tree() and is_instance_valid(wounded) and is_instance_valid(helper) and wounded.position.distance_to(seat) > 0.1:
+		_beside(helper, wounded)
+		await get_tree().process_frame
+	if not (is_inside_tree() and is_instance_valid(wounded) and is_instance_valid(helper)):
+		return
+	# Round to face the fire together, then down onto the log.
+	var face_fire: float = FIRE_SEATS["wounded"][1]
+	var turn := create_tween()
+	turn.tween_property(wounded, "rotation:y", wounded.rotation.y + wrapf(face_fire - wounded.rotation.y, -PI, PI), 0.5)
+	while turn.is_running():
+		_beside(helper, wounded)
+		await get_tree().process_frame
+	_beside(helper, wounded)
+	Actor.crouch(helper)
+	await get_tree().create_timer(0.35).timeout
+	if not (is_instance_valid(wounded) and is_instance_valid(helper)):
+		return
+	_limping(wounded, false)
+	Actor.sit(wounded, true, 0.32)  # on the log
+	await get_tree().create_timer(0.5).timeout
+	if not is_instance_valid(helper):
+		return
+	Actor.crouch(helper, false)
+	_propping(helper, false)
+	# (Round behind the log, not through the fire.)
+	var own: Vector3 = FIRE_SEATS["helper"][0]
+	await _walk_path(helper, [Vector3(own.x, 0, seat.z + 0.9), own], 0.9)
+	_settle_at_fire(helper, "helper")
+
+
+## Someone at another's right side, facing the same way (walking with him).
+func _beside(c: Combatant, other: Combatant) -> void:
+	var y := other.rotation.y
+	c.position = other.position + Vector3(cos(y), 0, -sin(y)) * HELPER_SIDE
+	c.rotation.y = y
+
+
 func _settle_at_fire(c: Combatant, key: String) -> void:
 	var seat: Vector3 = FIRE_SEATS[key][0]
 	while is_instance_valid(c) and c.position.distance_to(seat) > 0.1:
@@ -836,9 +1020,7 @@ func _settle_at_fire(c: Combatant, key: String) -> void:
 	if not is_instance_valid(c):
 		return
 	c.rotation.y = FIRE_SEATS[key][1]
-	if c.anim:
-		c.anim.extra.erase("lean")
-		c.anim.extra.erase("ArmL")
+	_limping(c, false)
 	if key == "wounded" or key == "helper":
 		Actor.sit(c, true, 0.32)  # on the log
 
@@ -849,6 +1031,7 @@ func _after_attack_positions() -> void:
 	if wounded == null:
 		helper = Npc.make(self, Npc.soldier_look(44), FIRE_SEATS["helper"][0], FIRE_SEATS["helper"][1])
 		wounded = Npc.make(self, Npc.soldier_look(45, {"hat": "none", "wounded": true}), FIRE_SEATS["wounded"][0], FIRE_SEATS["wounded"][1])
+		_hurt(wounded)
 		Actor.sit(wounded, true, 0.32)
 		Actor.sit(helper, true, 0.32)
 		for c in [helper, wounded]:
@@ -1096,12 +1279,11 @@ func _night_ending() -> void:
 	if hunters:
 		gritt = Actor.make(self, Mine2Decor.GRITT_SCENE, Vector3(-2.3, 0, 0.7), PI / 2.0)
 		vessa = Actor.make(self, Mine2Decor.VESSA_SCENE, Vector3(-2.2, 0, 2.5), PI / 2.0)
-		tamsin = Npc.make(self, {"species": "mole", "outfit": "overalls", "hat": "goggles", "height": 0.85,
+		tamsin = Npc.make(self, {"species": "mole", "outfit": "overalls", "hat": "goggles", "height": 0.85, "bandage": true,
 				"build": "stout", "cloth": Color(0.42, 0.36, 0.28), "cloth2": Color(0.3, 0.32, 0.3)}, Vector3(-2.0, 0, 1.6), PI / 2.0)
 		Actor.sit(tamsin, true, 0.32)
 		Actor.sheathe(gritt)
 		Actor.sheathe(vessa)
-		Props.box(tamsin, Vector3(0.36, 0.06, 0.34), Vector3(0, 1.32, 0), Color(0.85, 0.83, 0.78))  # (a bandage)
 		var guard := Npc.make(self, Npc.soldier_look(33, {"hat": "helmet", "tool": "spear"}), Vector3(-0.9, 0, 1.6), PI / 2.0)
 		guard.name = "HuntersGuard"
 	f.camera.hold_shot(Vector3(-2.4, 3.2, -5.6), Vector3(-3.9, 0.8, 1.0), 0.0)
@@ -1114,6 +1296,9 @@ func _night_ending() -> void:
 		await f.say("Tamsin", "You're the one who sent us here? ...Thank you. Their medic says I'll be fine.", "tamsin", tamsin)
 	# The Captain, from the plane.
 	var captain_npc := Npc.make(self, Cast.CAPTAIN, BARRACKS_DOOR, PI / 2.0)
+	captain_npc.visible = false  # (in the dark, until the door opens)
+	_come_out(captain_npc)
+	await get_tree().create_timer(0.5).timeout
 	f.face_toward(wyr, captain_npc.global_position)
 	await Actor.walk(captain_npc, WYR_AT + Vector3(1.6, 0, -0.6), 4.0).finished
 	f.face_toward(captain_npc, wyr.global_position)
@@ -1121,17 +1306,17 @@ func _night_ending() -> void:
 	f.frame([wyr.global_position, captain_npc.global_position], 0.8, Vector3(0.2, 0, 1))
 	await f.say("Captain", "Soldier.", "captain", captain_npc, "stern")
 	await f.say("Wyr", "Captain.", "wyr", wyr)
-	await f.say("Captain", "Those two told me what you did down there. You got them out, and you came back.", "captain", captain_npc)
+	await f.say("Captain", "Those two told me what you did down there. You got them out, and you came back. Excellent work.", "captain", captain_npc)
 	await f.say("Captain", "They also told me about a voice in your head.", "captain", captain_npc, "stern")
 	await f.say("Wyr", "...It's the truth, sir.", "wyr", wyr)
 	await f.say("Captain", "I didn't say it wasn't. Whatever's under that mine isn't finished with us. And we aren't finished with it.", "captain", captain_npc)
 	await f.say("Captain", "Rest. Tomorrow you'll tell me everything again, from the start. Slowly.", "captain", captain_npc)
-	await Actor.walk(captain_npc, BARRACKS_DOOR, 4.0).finished
-	captain_npc.visible = false
+	await Actor.walk(captain_npc, BARRACKS_DOOR + Vector3(0, 0, 0.4), 4.0).finished
+	await _go_in(captain_npc, 1.2)
 	f.camera.hold_shot(Vector3(-1.4, 2.0, 2.6), Vector3(-3.4, 1.1, -0.2), 1.5)
 	f.face_toward(wyr, Vector3(-4.6, 0, 1.6))
 	await get_tree().create_timer(1.6).timeout
-	await f.say("Aurora", "Rest, Wyr. I'll be here.", "aurora", null)
+	await f.say("Aurora", "Rest, Wyr. Tomorrow awaits us.", "aurora", null)
 	await f._fade_to(1.0)
 	f.talk_ui.clear()
 	FieldState.set_flag("prologue_over")

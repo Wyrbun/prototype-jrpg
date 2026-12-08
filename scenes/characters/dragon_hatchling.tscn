@@ -6,6 +6,7 @@
 [sub_resource type="Resource" id="Skill_1"]
 script = ExtResource("2_skill")
 skill_name = "Breath"
+magic_share = 1.0
 uncancellable = true
 kind = 0
 weight = 3
@@ -23,6 +24,7 @@ stagger_bar = 90
 [sub_resource type="Resource" id="Skill_2"]
 script = ExtResource("2_skill")
 skill_name = "Fire Wave"
+magic_share = 1.0
 tip = "Step out of the line once it's revealed, and don't walk through the fire it leaves."
 kind = 1
 weight = 3
@@ -40,6 +42,7 @@ trail_group = "wave"
 [sub_resource type="Resource" id="Skill_3"]
 script = ExtResource("2_skill")
 skill_name = "Burning Spike"
+magic_share = 0.5
 tip = "It can't be dodged: hit the Dragon to break its Stagger bar first."
 kind = 4
 weight = 1
@@ -58,6 +61,7 @@ stagger_bar = 100
 [sub_resource type="Resource" id="Skill_4"]
 script = ExtResource("2_skill")
 skill_name = "Scorch and Breathe"
+magic_share = 1.0
 tip = "Get out of the line, then stack with the others for the Breath."
 kind = 1
 weight = 2
@@ -77,6 +81,7 @@ follow_up_delay = 1.5
 [sub_resource type="Resource" id="Skill_5"]
 script = ExtResource("2_skill")
 skill_name = "Wings of Fire"
+magic_share = 0.5
 tip = "Stand in the gaps between the lines of fire."
 uncancellable = true
 kind = 4

@@ -65,6 +65,7 @@ func _initialize():
 	var world := Node3D.new()
 	root.add_child(world)
 	fig = Actor.make(world, "res://scenes/characters/knight.tscn", Vector3.ZERO, 0.0)
+	fig.set_meta("busy", true)  # (no idle fidgets: they start on a random timer between moves and blend into the next; 7 Dec)
 	queue = [
 		{"n": "cut right to left", "s": MoveAnims.KN_CUT_RL, "dir": -1},
 		{"n": "cut left to right", "s": MoveAnims.KN_CUT_LR, "dir": 1},

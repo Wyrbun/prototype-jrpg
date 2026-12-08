@@ -117,3 +117,12 @@ transport's engine and road (`scripts/ambience.gd`) and the footsteps
 | hatchling_die.wav | artisticdude, RPG Sound Pack: NPC/gutteral beast/mnstr2 |
 | gale_maw.wav | artisticdude, RPG Sound Pack: NPC/gutteral beast/mnstr7 |
 | golem_die.ogg | rubberduck, 80 CC0 RPG SFX: creature_die_01 |
+
+## Made for this project
+
+- **equip.wav, unequip.wav** (6 Dec): the Equipment window's sounds,
+  synthesised (a short slide and two metal clinks, rising to equip,
+  falling to unequip). Script: kept outside the project, regenerable.
+- **door_open.wav, door_close.wav** (6 Dec): the barracks door at the camp,
+  synthesised (a latch and a low metal creak opening; a creak, a dull
+  thump and the latch closing).

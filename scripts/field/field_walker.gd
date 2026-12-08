@@ -50,6 +50,17 @@ var pace := 0.0
 var steer := Vector3.ZERO
 ## Where it faces (radians about Y; 0 = -Z, as fighters do).
 var facing := 0.0
+## Idle poses (IdlePoses) while the party stands still: seconds until the
+## next one (Thiago, 6 Dec). The first comes after IDLE_FIRST, then every
+## IDLE_EVERY; moving, a swing or a scene stops one and starts the count
+## again.
+var idle_in := 0.0
+const IDLE_FIRST := Vector2(6.0, 10.0)
+const IDLE_EVERY := Vector2(9.0, 15.0)
+var _idle_rng := RandomNumberGenerator.new()
+var _was_moving := false
+## Set by the field: whether it's calm enough for one (not in a scene).
+var idle_ok := Callable()
 
 
 static func make(scene: PackedScene, leading: bool) -> FieldWalker:
@@ -73,6 +84,8 @@ static func make(scene: PackedScene, leading: bool) -> FieldWalker:
 
 
 func _ready() -> void:
+	_idle_rng.seed = get_instance_id()
+	idle_in = _idle_rng.randf_range(IDLE_FIRST.x, IDLE_FIRST.y)
 	# Out of a fight: no floating name, no reach ring.
 	var label := figure.get_node_or_null("NameLabel") as Node3D
 	if label:
@@ -128,6 +141,44 @@ var _scripted_speed := 0.0
 
 
 func run_to(point: Vector3, speed := 4.5) -> void:
+	_clear_t = 0.0
+	_clear_from = INF
+	# The way there, round anyone standing in it (Thiago, 6 Dec).
+	_scripted_via.clear()
+	if is_inside_tree():
+		var still: Array = []
+		for o in _others():
+			if not (o is FieldWalker and (o as FieldWalker)._scripted_to != Vector3.INF):
+				var at: Vector3 = (o as Node3D).global_position
+				var off := at - point
+				off.y = 0.0
+				if off.length() < ScenePaths.GAP + 0.1:
+					# Standing where this walk ends: they make room.
+					var away := off.normalized() if off.length() > 0.05 else Vector3(-(point - global_position).z, 0, (point - global_position).x).normalized()
+					at = point + away * (ScenePaths.GAP + 0.35)
+					if o is FieldWalker:
+						(o as FieldWalker).run_to(at, 2.5)
+					elif o is Combatant:
+						Actor.walk(o as Combatant, at, 0.5)
+				still.append(at)
+		var m := {"from": global_position, "points": [point], "speed": speed, "delay": 0.0}
+		var space := get_world_3d().direct_space_state
+		var free := func(p: Vector3) -> bool:
+			var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.8, 0), p + Vector3(0, 0.8, 0), 1)
+			return space.intersect_ray(ray).is_empty()
+		var aside := ScenePaths.plan([m], still, free)
+		var points: Array = m["points"]
+		for k in points.size() - 1:
+			_scripted_via.append(points[k])
+		if not aside.is_empty():
+			# No way round: the one in the way steps aside.
+			var others := _others().filter(func(o): return not (o is FieldWalker and (o as FieldWalker)._scripted_to != Vector3.INF))
+			for a in aside:
+				var o: Node3D = others[a[0]]
+				if o is FieldWalker:
+					(o as FieldWalker).run_to(a[1], 2.5)
+				elif o is Combatant:
+					Actor.walk(o as Combatant, a[1], 0.6)
 	_scripted_to = point
 	_scripted_speed = speed
 	await arrived
@@ -147,11 +198,20 @@ func _physics_process(delta: float) -> void:
 	if _scripted_to != Vector3.INF:
 		var to := _scripted_to - global_position
 		to.y = 0.0
-		if to.length() < 0.15:
+		if not _scripted_via.is_empty():
+			# Round someone first (planned at the start: ScenePaths).
+			var via: Vector3 = _scripted_via[0]
+			var to_via := via - global_position
+			to_via.y = 0.0
+			if to_via.length() < 0.3:
+				_scripted_via.pop_front()
+			else:
+				to = to_via
+		if to.length() < 0.15 and _scripted_via.is_empty():
 			_scripted_to = Vector3.INF
 			arrived.emit()
 		else:
-			want = to.normalized() * _scripted_speed
+			want = _steer_clear(to, _scripted_speed, delta)
 	elif not frozen and swing_left <= 0.0:
 		want = _leader_want() if is_leader else _follower_want()
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
@@ -184,7 +244,95 @@ func _physics_process(delta: float) -> void:
 	figure.rotation.y = facing
 	if is_leader:
 		_record_trail()
+		_update_spread(delta)
 		pace = clampf(Vector2(velocity.x, velocity.z).length() / walk_speed, 0.0, 1.0)
+	_idle(delta, want.length() > 0.05 or figure.anim.speed_override > 0.3)
+
+
+## A scripted walk towards `to` (from here) that goes round anyone in the
+## way (Thiago, 6 Dec: Albert walked through Wyr): someone standing within
+## a step of the straight line, nearer than the end of it, pushes the walk
+## aside, away from them. If it makes no headway for a moment with one of
+## the party in the way, that one steps aside.
+const CLEAR_GAP := 0.62
+func _steer_clear(to: Vector3, speed: float, delta: float) -> Vector3:
+	var dist := to.length()
+	var dir := to / maxf(dist, 0.001)
+	var push := Vector3.ZERO
+	var blocker: FieldWalker = null
+	for o in _others():
+		var rel: Vector3 = (o as Node3D).global_position - global_position
+		rel.y = 0.0
+		var ahead := rel.dot(dir)
+		var lateral := rel - dir * ahead
+		var close := rel.length()
+		if close < CLEAR_GAP:
+			# Too close already: straight away from them.
+			push -= rel.normalized() * (CLEAR_GAP - close) / CLEAR_GAP * 2.0
+		if ahead <= 0.0 or ahead > minf(dist + 0.2, 2.2) or lateral.length() >= CLEAR_GAP + 0.1:
+			continue
+		var side := -lateral.normalized() if lateral.length() > 0.02 else Vector3(-dir.z, 0, dir.x)
+		push += side * (1.0 - lateral.length() / (CLEAR_GAP + 0.1)) * 1.6
+		if o is FieldWalker and ahead < 1.0:
+			blocker = o
+	var want := (dir + push)
+	want = want.normalized() * speed if want.length() > 0.01 else Vector3.ZERO
+	# Stuck (a wall on the way round): someone of the party steps aside.
+	_clear_t += delta
+	if _clear_t > 0.6:
+		if blocker and _clear_from - dist < 0.1 and blocker._scripted_to == Vector3.INF:
+			var away := blocker.global_position - global_position
+			away.y = 0.0
+			var aside := Vector3(-dir.z, 0, dir.x)
+			if aside.dot(away) < 0.0:
+				aside = -aside
+			blocker.run_to(blocker.global_position + aside * 0.9, 2.5)
+		_clear_t = 0.0
+		_clear_from = dist
+	return want
+var _clear_t := 0.0
+var _scripted_via: Array = []
+var _clear_from := INF
+
+
+## Everyone a scripted walk keeps clear of: the rest of the party and the
+## room's people (not those lying down or hidden).
+func _others() -> Array:
+	var out: Array = []
+	for n in get_parent().get_children():
+		if n is FieldWalker and n != self and (n as FieldWalker).visible:
+			out.append(n)
+	for n in get_tree().get_nodes_in_group("people"):
+		var c := n as Node3D
+		if c.is_visible_in_tree() and not c.has_meta("lying") and c.global_position.distance_to(global_position) < 3.0:
+			out.append(c)
+	return out
+
+
+## Standing about: now and then an idle pose; stopped the moment it moves.
+## Not in scenes (frozen, scripted), mid-swing, with the sword out, or
+## while something else is playing.
+func _idle(delta: float, moving: bool) -> void:
+	var held: bool = frozen or _scripted_to != Vector3.INF or swing_left > 0.0 or (idle_ok.is_valid() and not idle_ok.call())
+	for m in ["drawing", "busy", "seated", "kneeling", "holding_arm", "lying"]:
+		held = held or figure.has_meta(m)
+	if moving or held:
+		if IdlePoses.playing(figure):
+			IdlePoses.stop(figure, 0.15 if moving else 0.3)
+		_was_moving = true
+		return
+	if _was_moving:
+		_was_moving = false
+		idle_in = _idle_rng.randf_range(IDLE_FIRST.x, IDLE_FIRST.y)
+	if IdlePoses.playing(figure):
+		return
+	idle_in -= delta
+	if idle_in > 0.0:
+		return
+	idle_in = _idle_rng.randf_range(IDLE_EVERY.x, IDLE_EVERY.y)
+	var drawn := figure.class_id == "knight" and not Actor.is_sheathed(figure)
+	if figure.anim and figure.anim._seq.is_empty() and not drawn:
+		IdlePoses.play_random(figure, _idle_rng)
 
 
 ## The facing direction on the floor.
@@ -212,16 +360,130 @@ func _follower_want() -> Vector3:
 		if Vector2(leader.velocity.x, leader.velocity.z).length() < 0.6:
 			return Vector3.ZERO
 		hold_till_leader_moves = false
-	var target := trail_point(leader, follow_distance)
+	var target := leader.slot_point(slot) if leader.spread else trail_point(leader, follow_distance)
 	var to := target - global_position
 	to.y = 0.0
 	var dist := to.length()
+	_check_stuck(dist)
 	if dist < 0.12:
 		return Vector3.ZERO
 	# The leader's own speed, plus a little more for every metre behind.
 	var lead_speed := Vector2(leader.velocity.x, leader.velocity.z).length()
 	var speed := minf(lead_speed + dist * 4.0, leader.walk_speed * 1.35)
 	return to / dist * speed
+
+
+## Stuck (Thiago, 6 Dec: one caught on the terrain): a follower that's
+## made no headway to its place for STUCK_SECONDS while well behind it, or
+## that's ended up very far from the leader, appears on the leader's trail
+## just behind them instead.
+const STUCK_SECONDS := 1.6
+const STUCK_BEHIND := 1.5
+const STUCK_FAR := 9.0
+var _stuck_t := 0.0
+var _stuck_best := INF
+var _stuck_from := Vector3.INF
+## How often it's been put back (tests read it).
+var unstuck := 0
+func _check_stuck(dist: float) -> void:
+	if frozen or _scripted_to != Vector3.INF:
+		_stuck_t = 0.0
+		_stuck_best = INF
+		return
+	var far := global_position.distance_to(leader.global_position) > STUCK_FAR
+	if dist < STUCK_BEHIND and not far:
+		_stuck_t = 0.0
+		_stuck_best = INF
+		return
+	# Headway: closer to its place, or simply moving (keeping pace with a
+	# leader who's walking on isn't being stuck).
+	if dist < _stuck_best - 0.25 or global_position.distance_to(_stuck_from) > 0.5:
+		_stuck_best = dist
+		_stuck_from = global_position
+		_stuck_t = 0.0
+	_stuck_t += get_physics_process_delta_time()
+	if _stuck_t >= STUCK_SECONDS or far:
+		var spot := trail_point(leader, minf(follow_distance, 1.2))
+		spot.y = leader.global_position.y
+		place(spot, leader.facing)
+		_stuck_t = 0.0
+		_stuck_best = INF
+		unstuck += 1
+
+
+## Formations (Thiago, 6 Dec): where there's room (a wide corridor, a
+## room), the others walk spread out behind the leader instead of in single
+## file: two, one back either side; three, a row behind. Narrow ways (or a
+## wall where a place would be) and it's single file again.
+## Leader: whether they're spread now, how many follow, which way "behind"
+## is (the way it's been walking, smoothed).
+var spread := false
+var followers := 0
+var _heading := Vector3(0, 0, -1)
+var _spread_check := 0.0
+var _spread_votes := 0
+const SPREAD_EVERY := 0.2
+const SPREAD_VOTES := 3  # checks in a row before switching (no flicker)
+## Followers: their place in the formation (0 = the first behind).
+var slot := 0
+
+
+## Where follower `i`'s place is (leader).
+func slot_point(i: int) -> Vector3:
+	var off: Vector2 = slot_offset(i, followers)
+	var back := -_heading
+	var right := Vector3(-_heading.z, 0, _heading.x)
+	return global_position + right * off.x + back * off.y
+
+
+## A place's offset: [to the right, back] in metres.
+static func slot_offset(i: int, count: int) -> Vector2:
+	match count:
+		1:
+			return Vector2(0.0, 1.2)
+		2:
+			return Vector2(-1.0 if i == 0 else 1.0, 0.85)
+		_:
+			return Vector2((i - 1) * 1.2, 1.15)
+
+
+## Leader: the heading, and whether there's room to spread out.
+func _update_spread(delta: float) -> void:
+	var moved := Vector3(velocity.x, 0, velocity.z)
+	if moved.length() > 0.8:
+		_heading = _heading.slerp(moved.normalized(), minf(delta * 5.0, 1.0)).normalized()
+	_spread_check -= delta
+	if followers < 1 or _spread_check > 0.0:
+		return
+	_spread_check = SPREAD_EVERY
+	var room := has_room()
+	if room == spread:
+		_spread_votes = 0
+		return
+	_spread_votes += 1
+	if _spread_votes >= SPREAD_VOTES:
+		spread = room
+		_spread_votes = 0
+
+
+## Every place in the formation clear: a line of sight to it from the
+## leader with a little to spare past it, and floor under it.
+func has_room() -> bool:
+	if not is_inside_tree():
+		return false
+	var space := get_world_3d().direct_space_state
+	var from := global_position + Vector3(0, 0.8, 0)
+	for i in followers:
+		var p := slot_point(i) + Vector3(0, 0.8, 0)
+		var past := from + (p - from) * (1.0 + 0.45 / maxf((p - from).length(), 0.1))
+		var ray := PhysicsRayQueryParameters3D.create(from, past, 1)
+		if not space.intersect_ray(ray).is_empty():
+			return false
+		var down := PhysicsRayQueryParameters3D.create(p, p - Vector3(0, 2.0, 0), 1)
+		var hit := space.intersect_ray(down)
+		if hit.is_empty() or absf(Vector3(hit["position"]).y - global_position.y) > 0.5:
+			return false
+	return true
 
 
 ## The point on a leader's trail this many metres behind it.

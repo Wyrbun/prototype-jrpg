@@ -17,6 +17,7 @@ size = Vector3(3, 3, 0.6)
 [node name="Outskirts" type="Node3D"]
 script = ExtResource("1_room")
 room_name = "Outskirts of Geldast's Coal Mines"
+sub_name = "Miners' Camp"
 battle_area = Rect2(-10, -4, 20, 14)
 ambient = Color(0.62, 0.62, 0.6, 1)
 ambient_energy = 0.75

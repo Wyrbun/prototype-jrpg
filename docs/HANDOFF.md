@@ -14,7 +14,11 @@ Last updated: 20 Nov 2026, after the Prologue's opening cutscene.
 - **The Prologue** (New Game) is being built in stages: a short story demo
   with exploring, field enemies, fights in the room, menus, saving,
   cutscenes and a boss. Design and build order: `prologue-design.md`.
-- **Version 1.0.1** is the current release (`project.godot`
+- **Version 1.1.0 (the Prologue)** is set up for release, 7 Dec: the
+  version, the Windows preset, the README and `RELEASES.md` say 1.1.0;
+  Thiago exports and publishes it. `tests/_prologue_run.gd` plays the
+  whole Prologue start to end (with a save and a load); run it after any
+  story change. Before it, **1.0.1** was the release (`project.godot`
   `config/version`, `export_presets.cfg`, the README and `RELEASES.md`).
   Versions follow MAJOR.MINOR.PATCH (see `RELEASES.md`). The 1.0.1 builds
   were exported from 1.0.0 plus the 1.0.1 fixes: they **don't include the
@@ -120,7 +124,9 @@ Last updated: 20 Nov 2026, after the Prologue's opening cutscene.
   device-aware hint text; the middle and side mouse buttons can be bound
   too, as codes from `Keybinds.MOUSE_BASE`), `scripts/pad.gd`
   (controller, Xbox layout).
-- Options: `scripts/settings.gd` (screen filter, Move details, Command
+- Options: `scripts/settings.gd` (sub-menus since 7 Dec: `Settings.GROUPS`
+  names each setting by id; `option_rows()` is still the flat list, the
+  old order, for tests. Screen filter, Move details, Command
   timing, Party AI, master / music / sound volume, camera speed, mouse
   sensitivity, Invert camera X / Y / both, Renderer on Windows: Vulkan
   (default) or Direct3D 12, written to `user://renderer.cfg` and loaded
@@ -144,7 +150,7 @@ Last updated: 20 Nov 2026, after the Prologue's opening cutscene.
   wall cut-away give, terminal chirps on the beat, the marble bag in the
   puzzle room, still aim, the hunters' fight and Tamsin, the door sliding
   aside, stairs, the intake scene, the third plate, a separate Prologue
-  Arts book, the boss's bar and areas, the debug chapter select).
+  Arts book, the boss's bar and areas, the debug chapter select, shown only with Options > Debug on: off by default, 7 Dec).
 - The Prologue's ending: Aurora opens the lower chamber's service door,
   the service way up (`compound_shaft.tscn`), out through a slab in the
   mine cave's wall, the reunion (Wyr tells them about Aurora), the camp
@@ -197,8 +203,10 @@ Last updated: 20 Nov 2026, after the Prologue's opening cutscene.
   Tool button throws; three plates behind bars; the room twice the drawn
   size).
 - The first save point: an old terminal in the mine (hums so you can find
-  it; restores HP, sets the return point, not the pouch). Save files
-  aren't written yet.
+  it; restores HP, sets the return point, not the pouch). Both terminals
+  now save to one of 3 slots, and the field's pause menu has Quick Save
+  (one slot, anywhere outside a scene) and Load (`PrologueSave`,
+  `user://prologue_<slot>.cfg`; tests use `PrologueSave.folder`).
 - The mine's hill and its timbered mouth (earth heaped over it, the way
   going down), heads straight again after scenes, people turning back
   after a chat, Albert's book visible at his hip.
@@ -291,14 +299,22 @@ Last updated: 20 Nov 2026, after the Prologue's opening cutscene.
   (interactables: chests, switches, NPCs, save points; set fights). See
   `prologue-design.md` for the order and the open questions (field music
   and the field battle theme, experience / levels, the field menu
-  reference, the Automaton, the three sentries).
+  reference, the Automaton, the three sentries). The field menu is built
+  from Thiago's mock-up (`FieldMenu`); Equipment is greyed until there's
+  equipment, Credits show 0 until something gives them, and the Backline
+  is empty. Levels (`PartyLevels`) are a first table to tune. The party's
+  stats are in `PartyStats` (levels raise all but AP). AP per turn is per
+  member and saved; it will grow from Skill Points spent on a skill tree
+  (with equipment, and Arts unlocked at AP thresholds; the Knight from 30
+  up to 90 by the end): still to design.
+- From Thiago's 5 Dec notes: the assembly hall and Aurora's space are
+  restaged; more camera angles in other scenes' quiet moments are allowed
+  (not overdone) but not added yet.
 - Balance: Rounds 1-6 play easy (play-tests); waiting for Thiago's reports
   for Rounds 7-13 before a balance pass.
 - From the play-test logs: "ai ledge steps" jitter in Round 5 (it also
   made the Mage lose Focus); the Round 4 report files counter damage
   under "Counter stance".
-- Boss Rush: music is still silent after a defeat and after finishing
-  the Boss Rush.
   Thiago wants 8-bit menu versions of tracks later (`Sfx.duck` already
   swaps to `<track>_8bit` if the file exists).
 - A Windows build exported outside Godot on Thiago's PC lacks the exe's

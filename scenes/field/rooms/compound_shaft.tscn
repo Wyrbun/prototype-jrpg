@@ -25,6 +25,7 @@ size = Vector3(0.8, 3, 3.2)
 [node name="CompoundShaft" type="Node3D"]
 script = ExtResource("1_room")
 room_name = "Abandoned Subterranean Compound"
+sub_name = "Service Shaft"
 battle_area = Rect2(-19, -1.2, 19, 2.4)
 camera_yaw = 0
 camera_pitch = 45

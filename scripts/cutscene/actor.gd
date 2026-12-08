@@ -102,20 +102,29 @@ const CROWBAR := [Vector3(-10, 0, 0), [
 ## Where a hand holds things, in a figure's Body coordinates.
 const HAND := Vector3(0.37, -0.16, -0.13)
 
-## Digging with a pickaxe: raised over the head, brought down hard.
+## Digging with a pickaxe: both hands on the haft, raised over the head
+## with the elbows bent, brought down hard, bending at the waist and knees.
 const DIG_PICK := {"len": 1.3, "impact": 0.62, "keys": [
-	[0.45, {"ArmR": Vector3(-170, 0, 0), "ArmL": Vector3(-160, 0, 10), "lean": Vector3(-10, 0, 0), "Head": Vector3(-12, 0, 0), "LegL": Vector3(-12, 0, 0)}],
-	[0.62, {"ArmR": Vector3(-55, 0, 0), "ArmL": Vector3(-50, 0, 15), "lean": Vector3(26, 0, 0), "Head": Vector3(14, 0, 0), "step": Vector3(0, -0.1, -0.05), "LegL": Vector3(-25, 0, 0), "LegR": Vector3(15, 0, 0)}],
-	[0.9, {"ArmR": Vector3(-55, 0, 0), "ArmL": Vector3(-50, 0, 15), "lean": Vector3(24, 0, 0), "Head": Vector3(10, 0, 0), "step": Vector3(0, -0.1, -0.05), "LegL": Vector3(-25, 0, 0), "LegR": Vector3(15, 0, 0)}],
+	[0.45, {"ArmR": Vector3(-165, 0, -8), "ForearmR": Vector3(-55, 0, 0), "ArmL": Vector3(-150, 0, 18), "ForearmL": Vector3(-70, 0, 0),
+			"lean": Vector3(-8, 0, 0), "Chest": Vector3(-6, 0, 0), "Head": Vector3(-12, 0, 0), "LegL": Vector3(-14, 0, 0), "ShinL": Vector3(10, 0, 0)}],
+	[0.62, {"ArmR": Vector3(-62, 0, -6), "ForearmR": Vector3(-12, 0, 0), "ArmL": Vector3(-55, 0, 22), "ForearmL": Vector3(-25, 0, 0),
+			"lean": Vector3(26, 0, 0), "Head": Vector3(10, 0, 0), "step": Vector3(0, -0.06, -0.05), "LegL": Vector3(-25, 0, 0), "LegR": Vector3(12, 0, 0), "ShinR": Vector3(10, 0, 0)}],
+	[0.9, {"ArmR": Vector3(-60, 0, -6), "ForearmR": Vector3(-14, 0, 0), "ArmL": Vector3(-52, 0, 22), "ForearmL": Vector3(-28, 0, 0),
+			"lean": Vector3(24, 0, 0), "Head": Vector3(8, 0, 0), "step": Vector3(0, -0.06, -0.05), "LegL": Vector3(-25, 0, 0), "LegR": Vector3(12, 0, 0), "ShinR": Vector3(10, 0, 0)}],
 ]}
-## Shovelling: the blade pushed in, a scoop lifted and turned, the dirt
-## tossed over the shoulder.
+## Shovelling: the blade pushed in with a foot, a scoop lifted and turned at
+## the waist, the dirt tossed over the shoulder.
 const DIG_SHOVEL := {"len": 1.7, "impact": 1.0, "keys": [
-	[0.35, {"ArmR": Vector3(-25, 0, 0), "ArmL": Vector3(-55, 0, 20), "lean": Vector3(28, 0, 0), "Head": Vector3(10, 0, 0), "step": Vector3(0, -0.12, 0), "LegL": Vector3(-30, 0, 0), "LegR": Vector3(12, 0, 0)}],
-	[0.55, {"ArmR": Vector3(-30, 0, 0), "ArmL": Vector3(-60, 0, 20), "lean": Vector3(30, 0, 0), "Head": Vector3(12, 0, 0), "step": Vector3(0, -0.14, 0), "LegL": Vector3(-32, 0, 0), "LegR": Vector3(14, 0, 0)}],
-	[0.85, {"ArmR": Vector3(-75, 0, 0), "ArmL": Vector3(-85, 0, 15), "lean": Vector3(4, -45, 0), "Head": Vector3(0, -25, 0)}],
-	[1.0, {"ArmR": Vector3(-125, 0, 0), "ArmL": Vector3(-110, 0, 10), "lean": Vector3(-8, -75, 0), "Head": Vector3(-8, -30, 0)}],
-	[1.2, {"ArmR": Vector3(-110, 0, 0), "ArmL": Vector3(-100, 0, 10), "lean": Vector3(-4, -60, 0), "Head": Vector3(0, -20, 0)}],
+	[0.35, {"ArmR": Vector3(-30, 0, 0), "ForearmR": Vector3(-30, 0, 0), "ArmL": Vector3(-60, 0, 22), "ForearmL": Vector3(-20, 0, 0),
+			"lean": Vector3(24, 0, 0), "Head": Vector3(8, 0, 0), "LegL": Vector3(-30, 0, 0), "ShinL": Vector3(25, 0, 0), "LegR": Vector3(10, 0, 0)}],
+	[0.55, {"ArmR": Vector3(-34, 0, 0), "ForearmR": Vector3(-35, 0, 0), "ArmL": Vector3(-64, 0, 22), "ForearmL": Vector3(-22, 0, 0),
+			"lean": Vector3(28, 0, 0), "Head": Vector3(10, 0, 0), "LegL": Vector3(-32, 0, 0), "ShinL": Vector3(30, 0, 0), "LegR": Vector3(12, 0, 0)}],
+	[0.85, {"ArmR": Vector3(-70, 0, 0), "ForearmR": Vector3(-55, 0, 0), "ArmL": Vector3(-80, 0, 15), "ForearmL": Vector3(-40, 0, 0),
+			"lean": Vector3(6, -30, 0), "Chest": Vector3(0, -12, 0), "Head": Vector3(0, -20, 0)}],
+	[1.0, {"ArmR": Vector3(-120, 0, 0), "ForearmR": Vector3(-40, 0, 0), "ArmL": Vector3(-105, 0, 10), "ForearmL": Vector3(-35, 0, 0),
+			"lean": Vector3(-6, -55, 0), "Chest": Vector3(-4, -15, 0), "Head": Vector3(-8, -25, 0), "LegR": Vector3(-6, 0, 0), "ShinR": Vector3(10, 0, 0)}],
+	[1.2, {"ArmR": Vector3(-105, 0, 0), "ForearmR": Vector3(-45, 0, 0), "ArmL": Vector3(-95, 0, 10), "ForearmL": Vector3(-40, 0, 0),
+			"lean": Vector3(-2, -42, 0), "Chest": Vector3(0, -12, 0), "Head": Vector3(0, -18, 0)}],
 ]}
 
 
@@ -123,18 +132,25 @@ const DIG_SHOVEL := {"len": 1.7, "impact": 1.0, "keys": [
 ## with a foot braced, straining, easing off. side: 1 pulls to the
 ## figure's right, -1 to its left.
 static func pry(side := 1.0) -> Dictionary:
-	var pull := {"ArmR": Vector3(-50, 0, 12), "ArmL": Vector3(-55, 0, -8), "lean": Vector3(-20, 18 * side, 0),
-			"Head": Vector3(-14, 8 * side, 0), "step": Vector3(0, -0.06, 0.2), "LegL": Vector3(-38, 0, 0), "LegR": Vector3(22, 0, 0)}
+	# Reaching in, then hauling back with the elbows bent, the front knee
+	# braced and the back leg straight, the weight thrown back.
+	var pull := {"ArmR": Vector3(-55, 0, 12), "ForearmR": Vector3(-45, 0, 0), "ArmL": Vector3(-58, 0, -8), "ForearmL": Vector3(-45, 0, 0),
+			"lean": Vector3(-20, 18 * side, 0), "Head": Vector3(-12, 8 * side, 0), "step": Vector3(0, -0.06, 0.2),
+			"LegL": Vector3(-38, 0, 0), "ShinL": Vector3(35, 0, 0), "LegR": Vector3(18, 0, 0), "ShinR": Vector3(4, 0, 0)}
 	var strain := pull.duplicate()
 	strain["lean"] = Vector3(-23, 22 * side, 0)
 	strain["step"] = Vector3(0, -0.07, 0.24)
+	strain["ForearmR"] = Vector3(-60, 0, 0)
+	strain["ForearmL"] = Vector3(-60, 0, 0)
 	return {"len": 2.0, "impact": 0.9, "keys": [
-		[0.35, {"ArmR": Vector3(-82, 0, 0), "ArmL": Vector3(-82, 0, 0), "lean": Vector3(10, 0, 0), "Head": Vector3(6, 0, 0), "LegL": Vector3(-12, 0, 0)}],
+		[0.35, {"ArmR": Vector3(-82, 0, 0), "ForearmR": Vector3(-10, 0, 0), "ArmL": Vector3(-82, 0, 0), "ForearmL": Vector3(-10, 0, 0),
+				"lean": Vector3(10, 0, 0), "Head": Vector3(6, 0, 0), "LegL": Vector3(-12, 0, 0), "ShinL": Vector3(12, 0, 0)}],
 		[0.9, pull],
 		[1.05, strain],
 		[1.2, pull],
 		[1.35, strain],
-		[1.65, {"ArmR": Vector3(-75, 0, 0), "ArmL": Vector3(-75, 0, 0), "lean": Vector3(4, 0, 0), "LegL": Vector3(-10, 0, 0)}],
+		[1.65, {"ArmR": Vector3(-75, 0, 0), "ForearmR": Vector3(-20, 0, 0), "ArmL": Vector3(-75, 0, 0), "ForearmL": Vector3(-20, 0, 0),
+				"lean": Vector3(4, 0, 0), "LegL": Vector3(-10, 0, 0), "ShinL": Vector3(10, 0, 0)}],
 	]}
 
 
@@ -207,114 +223,218 @@ static func _after(c: Node, seconds: float, f: Callable) -> void:
 
 # --- Gestures ----------------------------------------------------------------
 
-## A small talking gesture: a hand comes up, the head tips.
+## A small talking gesture: the forearm comes up from the elbow, the hand
+## open, the head tipping with it.
 const TALK := {"len": 1.1, "impact": 0.4, "keys": [
-	[0.35, {"ArmR": Vector3(-35, 0, -8), "Head": Vector3(4, 6, 0), "lean": Vector3(3, 4, 0)}],
-	[0.75, {"ArmR": Vector3(-28, 0, -6), "Head": Vector3(-3, -4, 0)}],
+	[0.35, {"ArmR": Vector3(-8, 0, -6), "ForearmR": Vector3(-95, 0, 0), "Head": Vector3(4, 6, 0), "Chest": Vector3(0, -4, 0), "lean": Vector3(2, 3, 0)}],
+	[0.75, {"ArmR": Vector3(-5, 0, -2), "ForearmR": Vector3(-80, 0, 0), "Head": Vector3(-3, -4, 0), "Chest": Vector3(0, 2, 0)}],
 ]}
-## A nod.
+## A nod, the shoulders going with it a little.
 const NOD := {"len": 0.8, "impact": 0.25, "keys": [
-	[0.2, {"Head": Vector3(22, 0, 0)}],
+	[0.2, {"Head": Vector3(22, 0, 0), "Chest": Vector3(4, 0, 0)}],
 	[0.4, {"Head": Vector3(-4, 0, 0)}],
-	[0.55, {"Head": Vector3(14, 0, 0)}],
+	[0.55, {"Head": Vector3(14, 0, 0), "Chest": Vector3(2, 0, 0)}],
 ]}
-## A salute: right hand to the brow, held, then down.
+## A salute: heels together, the right hand up to the brow with the elbow
+## bent, held, then down.
 const SALUTE := {"len": 1.6, "impact": 0.3, "keys": [
-	[0.3, {"ArmR": Vector3(-150, 0, -48), "Head": Vector3(-4, 0, 0), "lean": Vector3(-3, 0, 0)}],
-	[1.2, {"ArmR": Vector3(-150, 0, -48), "Head": Vector3(-4, 0, 0), "lean": Vector3(-3, 0, 0)}],
+	[0.3, {"ArmR": Vector3(-120, 0, -8), "ForearmR": Vector3(-45, 0, 0), "Head": Vector3(-4, 0, 0), "Chest": Vector3(-3, 0, 0), "lean": Vector3(-2, 0, 0)}],
+	[1.2, {"ArmR": Vector3(-120, 0, -8), "ForearmR": Vector3(-45, 0, 0), "Head": Vector3(-4, 0, 0), "Chest": Vector3(-3, 0, 0), "lean": Vector3(-2, 0, 0)}],
 ]}
-## Hauling on a rope over the shoulder: lean forward, dig in, heave.
+## Hauling on a rope over the shoulder: hands at the shoulder, leaning into
+## it, the front knee bent, digging in, heaving.
 const HAUL := {"len": 1.4, "impact": 0.7, "keys": [
-	[0.4, {"ArmR": Vector3(-150, 0, -10), "ArmL": Vector3(-140, 0, 10), "lean": Vector3(22, 0, 0), "LegL": Vector3(-28, 0, 0), "LegR": Vector3(22, 0, 0), "step": Vector3(0, -0.08, -0.1)}],
-	[0.8, {"ArmR": Vector3(-160, 0, -10), "ArmL": Vector3(-150, 0, 10), "lean": Vector3(30, 0, 0), "LegL": Vector3(-32, 0, 0), "LegR": Vector3(26, 0, 0), "step": Vector3(0, -0.1, -0.16)}],
+	[0.4, {"ArmR": Vector3(-140, 0, -10), "ForearmR": Vector3(-70, 0, 0), "ArmL": Vector3(-130, 0, 10), "ForearmL": Vector3(-75, 0, 0),
+			"lean": Vector3(20, 0, 0), "LegL": Vector3(-28, 0, 0), "ShinL": Vector3(22, 0, 0), "LegR": Vector3(20, 0, 0), "step": Vector3(0, -0.06, -0.1)}],
+	[0.8, {"ArmR": Vector3(-150, 0, -10), "ForearmR": Vector3(-80, 0, 0), "ArmL": Vector3(-140, 0, 10), "ForearmL": Vector3(-85, 0, 0),
+			"lean": Vector3(26, 0, 0), "LegL": Vector3(-32, 0, 0), "ShinL": Vector3(28, 0, 0), "LegR": Vector3(24, 0, 0), "step": Vector3(0, -0.08, -0.16)}],
 ]}
 
 
-## An underhand toss with the free (left) hand: back, then up and out.
+## An underhand toss with the free (left) hand: drawn back with a soft
+## elbow, then up and out, a little step into it.
 const TOSS := {"len": 0.6, "impact": 0.3, "keys": [
-	[0.14, {"ArmL": Vector3(38, 0, 6), "lean": Vector3(-3, 0, 0)}],
-	[0.3, {"ArmL": Vector3(-75, 0, 4), "lean": Vector3(7, 0, 0), "step": Vector3(0, 0, -0.05)}],
+	[0.14, {"ArmL": Vector3(35, 0, 6), "ForearmL": Vector3(-25, 0, 0), "Chest": Vector3(0, 8, 0), "lean": Vector3(-3, 0, 0)}],
+	[0.3, {"ArmL": Vector3(-80, 0, 4), "ForearmL": Vector3(-15, 0, 0), "Chest": Vector3(0, -6, 0), "lean": Vector3(5, 0, 0), "step": Vector3(0, 0, -0.05),
+			"LegL": Vector3(-10, 0, 0), "ShinL": Vector3(8, 0, 0)}],
 ]}
 
 
-## Plays a gesture once (if the figure is built).
 ## Idle fidgets (Face plays one now and then on idle figures): shifting
-## weight, a hand to the back of the head, a tug at the belt looking down.
+## weight onto one leg (the other knee easing), a hand to the back of the
+## head, a tug at the belt looking down. Sitting or kneeling, only the
+## hand ones (SEATED_FIDGETS).
 const SHIFT := {"len": 1.8, "impact": 0.6, "keys": [
-	[0.6, {"lean": Vector3(0, 0, 4), "step": Vector3(0.03, 0, 0), "LegR": Vector3(-6, 0, 0), "Head": Vector3(0, 0, -3)}],
-	[1.2, {"lean": Vector3(0, 0, 4), "step": Vector3(0.03, 0, 0), "LegR": Vector3(-6, 0, 0), "Head": Vector3(0, 0, -3)}],
+	[0.6, {"lean": Vector3(0, 0, 4), "Chest": Vector3(0, 0, -3), "step": Vector3(0.03, -0.01, 0), "LegR": Vector3(-6, 0, 0), "ShinR": Vector3(14, 0, 0), "Head": Vector3(0, 0, -3)}],
+	[1.2, {"lean": Vector3(0, 0, 4), "Chest": Vector3(0, 0, -3), "step": Vector3(0.03, -0.01, 0), "LegR": Vector3(-6, 0, 0), "ShinR": Vector3(14, 0, 0), "Head": Vector3(0, 0, -3)}],
 ]}
 const SCRATCH := {"len": 1.9, "impact": 0.6, "keys": [
-	[0.5, {"ArmR": Vector3(-155, 0, -30), "Head": Vector3(10, 0, 6)}],
-	[0.75, {"ArmR": Vector3(-160, 0, -26), "Head": Vector3(10, 0, 6)}],
-	[1.0, {"ArmR": Vector3(-155, 0, -30), "Head": Vector3(10, 0, 6)}],
-	[1.25, {"ArmR": Vector3(-160, 0, -26), "Head": Vector3(10, 0, 6)}],
+	[0.5, {"ArmR": Vector3(-145, 0, 30), "ForearmR": Vector3(-100, 0, 0), "Head": Vector3(10, 0, 6), "Chest": Vector3(0, 0, -3)}],
+	[0.75, {"ArmR": Vector3(-150, 0, 26), "ForearmR": Vector3(-108, 0, 0), "Head": Vector3(10, 0, 6), "Chest": Vector3(0, 0, -3)}],
+	[1.0, {"ArmR": Vector3(-145, 0, 30), "ForearmR": Vector3(-100, 0, 0), "Head": Vector3(10, 0, 6), "Chest": Vector3(0, 0, -3)}],
+	[1.25, {"ArmR": Vector3(-150, 0, 26), "ForearmR": Vector3(-108, 0, 0), "Head": Vector3(10, 0, 6), "Chest": Vector3(0, 0, -3)}],
 ]}
 const ADJUST := {"len": 1.5, "impact": 0.5, "keys": [
-	[0.45, {"ArmL": Vector3(-28, 0, 12), "ArmR": Vector3(-28, 0, -12), "Head": Vector3(16, 0, 0)}],
-	[1.0, {"ArmL": Vector3(-24, 0, 10), "ArmR": Vector3(-32, 0, -12), "Head": Vector3(16, 0, 0)}],
+	[0.45, {"ArmL": Vector3(-22, 0, 14), "ForearmL": Vector3(-55, 0, 0), "ArmR": Vector3(-22, 0, -14), "ForearmR": Vector3(-55, 0, 0), "Head": Vector3(16, 0, 0), "Chest": Vector3(5, 0, 0)}],
+	[1.0, {"ArmL": Vector3(-18, 0, 12), "ForearmL": Vector3(-50, 0, 0), "ArmR": Vector3(-26, 0, -14), "ForearmR": Vector3(-62, 0, 0), "Head": Vector3(16, 0, 0), "Chest": Vector3(5, 0, 0)}],
 ]}
 const FIDGETS := [SHIFT, SCRATCH, ADJUST]
+const SEATED_FIDGETS := [SCRATCH, ADJUST]
 
-## A raised hand: "stop there" (held a moment).
+## A raised hand: "stop there", the forearm up and the palm out (held a
+## moment).
 const HALT := {"len": 1.8, "impact": 0.3, "keys": [
-	[0.25, {"ArmR": Vector3(-105, 0, -12), "Head": Vector3(-4, 0, 0), "lean": Vector3(-2, 0, 0)}],
-	[1.4, {"ArmR": Vector3(-105, 0, -12), "Head": Vector3(-4, 0, 0), "lean": Vector3(-2, 0, 0)}],
+	[0.25, {"ArmR": Vector3(-60, 0, 2), "ForearmR": Vector3(-85, 0, 0), "Head": Vector3(-4, 0, 0), "Chest": Vector3(-2, -4, 0), "lean": Vector3(-2, 0, 0)}],
+	[1.4, {"ArmR": Vector3(-60, 0, 2), "ForearmR": Vector3(-85, 0, 0), "Head": Vector3(-4, 0, 0), "Chest": Vector3(-2, -4, 0), "lean": Vector3(-2, 0, 0)}],
+]}
+
+## Sitting down, standing up, kneeling and getting up: a lean forward from
+## the waist on the way (as people do), over the eased held pose.
+const SETTLE := {"len": 0.9, "impact": 0.4, "keys": [
+	[0.4, {"lean": Vector3(16, 0, 0), "Head": Vector3(-6, 0, 0), "ArmL": Vector3(-25, 0, 4), "ArmR": Vector3(-25, 0, -4)}],
 ]}
 
 
-## Sits a figure down on a seat `seat_h` high (a bench: its hips on the
-## seat, legs out and down, hands on its knees), or stands it back up.
+## The lean on the way down or up (SETTLE), unless the figure's only just
+## been made (set up sitting or kneeling: it's that way as the scene opens).
+static func _settle(c: Combatant) -> void:
+	if c.anim._time > 0.3:
+		c.anim.play_sequence(SETTLE)
+
+
+# --- Legs ---------------------------------------------------------------------
+
+## A figure's legs, measured off its rig (world units, standing): hip height
+## over the feet, thigh and shin lengths, the body's scale; ok false if it
+## has no leg joints (long robes: the Mage, the Cleric).
+static func legs(c: Combatant) -> Dictionary:
+	var body := c.get_node_or_null("Body") as Node3D
+	var out := {"ok": false, "k": 1.0, "hip": 0.5, "thigh": 0.22, "shin": 0.26}
+	if body == null or c.anim == null:
+		return out
+	var k := maxf(body.scale.y, 0.01)
+	out["k"] = k
+	out["hip"] = c.anim.body_rest.y * 0.61
+	var leg := c.anim.joints.get("LegL") as Node3D
+	var shin := c.anim.joints.get("ShinL") as Node3D
+	if leg == null or shin == null:
+		return out
+	var hip := c.anim.body_rest.y + Figure.rest_offset(body, leg).y * k
+	var thigh := shin.position.length() * k
+	out["ok"] = true
+	out["hip"] = hip
+	out["thigh"] = thigh
+	out["shin"] = maxf(hip - thigh, 0.05)
+	return out
+
+
+## Thigh and knee angles (degrees, as poses: the thigh forward negative, the
+## knee bent positive) that put the foot `drop` below the hip and `ahead`
+## in front of it, for a thigh and shin this long; as near as it reaches.
+static func leg_ik(thigh: float, shin: float, drop: float, ahead: float) -> Vector2:
+	var d := clampf(Vector2(ahead, drop).length(), absf(thigh - shin) + 0.01, (thigh + shin) * 0.999)
+	var knee := PI - acos(clampf((thigh * thigh + shin * shin - d * d) / (2.0 * thigh * shin), -1.0, 1.0))
+	var swing := atan2(ahead, drop) + acos(clampf((thigh * thigh + d * d - shin * shin) / (2.0 * thigh * d), -1.0, 1.0))
+	return Vector2(-rad_to_deg(swing), rad_to_deg(knee))
+
+
+## Sits a figure down on a seat `seat_h` high (a bench, a log, the ground):
+## its hips on the seat, knees bent and feet on the floor (worked out from
+## its own legs), hands resting on its thighs, a little forward; or stands
+## it back up. Eases into it with a lean forward (SETTLE). seat_h is in
+## world units.
 static func sit(c: Combatant, on := true, seat_h := 0.47) -> void:
 	_when_ready(c, func():
 		if not c.anim:
 			return
-		for key in ["LegL", "LegR", "ArmL", "ArmR", "step"]:
+		for key in ["LegL", "LegR", "ShinL", "ShinR", "ArmL", "ArmR", "ForearmL", "ForearmR", "Chest", "step"]:
 			c.anim.extra.erase(key)
+		if on != c.has_meta("seated"):
+			_settle(c)
 		if on:
-			var k := maxf((c.get_node("Body") as Node3D).scale.y, 0.01)
-			# Hips sit 0.55 (figure units) above the feet.
-			c.anim.extra["step"] = Vector3(0, seat_h / k - 0.55, -0.06)
-			c.anim.extra["LegL"] = Vector3(-78, 0, -4)
-			c.anim.extra["LegR"] = Vector3(-74, 0, 4)
-			c.anim.extra["ArmL"] = Vector3(-38, 0, 6)
-			c.anim.extra["ArmR"] = Vector3(-34, 0, -6)
+			var m := legs(c)
+			var k: float = m["k"]
+			c.anim.extra["step"] = Vector3(0, (seat_h - float(m["hip"])) / k, 0.04)
+			if m["ok"]:
+				var thigh: float = m["thigh"]
+				var shin: float = m["shin"]
+				# Feet a thigh's length out (the shins upright on a chair-high
+				# seat), further out the lower the seat.
+				var ahead := thigh * 1.0 + maxf(0.0, shin - seat_h) * 0.9
+				if seat_h < 0.3:
+					# On the floor: knees drawn up, feet flat near the body
+					# (legs out straight looked wrong, Thiago 5 Dec).
+					ahead = (thigh + shin) * 0.62
+				var l := leg_ik(thigh, shin, seat_h - 0.02, ahead)
+				var r := leg_ik(thigh, shin, seat_h - 0.02, ahead * 0.92)
+				c.anim.extra["LegL"] = Vector3(l.x, 0, -5)
+				c.anim.extra["ShinL"] = Vector3(l.y, 0, 0)
+				c.anim.extra["LegR"] = Vector3(r.x, 0, 5)
+				c.anim.extra["ShinR"] = Vector3(r.y, 0, 0)
+			c.anim.extra["Chest"] = Vector3(6, 0, 0)
+			c.anim.extra["ArmL"] = Vector3(-32, 0, 8)
+			c.anim.extra["ForearmL"] = Vector3(-38, 0, 0)
+			c.anim.extra["ArmR"] = Vector3(-30, 0, -8)
+			c.anim.extra["ForearmR"] = Vector3(-38, 0, 0)
 			c.set_meta("seated", true)
+			c.anim.still = true
 		else:
-			c.remove_meta("seated"))
+			c.remove_meta("seated")
+			c.anim.still = c.has_meta("lying"))
 
 
 ## Standing, holding the broken left arm with the right (Wyr in Aurora's
-## space; Thiago, 23 Nov), or letting go.
+## space; Thiago, 23 Nov): the left forearm across the belly, the right
+## hand under it; or letting go.
 static func hold_arm(c: Combatant, on := true) -> void:
 	_when_ready(c, func():
 		if not c.anim:
 			return
-		for key in ["ArmL", "ArmR", "step"]:
+		# (The arms only: it goes with kneeling or standing.)
+		for key in ["ArmL", "ArmR", "ForearmL", "ForearmR"]:
 			c.anim.extra.erase(key)
 		if on:
-			c.anim.extra["ArmL"] = Vector3(-50, 0, 24)
-			c.anim.extra["ArmR"] = Vector3(-48, 0, -36)
-			c.anim.extra["step"] = Vector3(0, -0.02, 0))
+			c.anim.extra["ArmL"] = Vector3(-28, 0, 22)
+			c.anim.extra["ForearmL"] = Vector3(-88, 0, 0)
+			c.anim.extra["ArmR"] = Vector3(-30, 0, -40)
+			c.anim.extra["ForearmR"] = Vector3(-55, 0, 0)
+			c.set_meta("holding_arm", true)
+		else:
+			c.remove_meta("holding_arm"))
 
 
 ## Kneels a figure on one knee (the right knee down, the left foot planted,
-## the head a little bowed), or stands it back up. Wyr, hurt, before Aurora.
+## the head a little bowed), or stands it back up, easing into it with a
+## lean forward. Worked out from its own legs: the hips a thigh's length
+## off the floor, the right shin flat behind, the left foot under the knee.
 static func kneel(c: Combatant, on := true) -> void:
 	_when_ready(c, func():
 		if not c.anim:
 			return
 		for key in ["LegL", "LegR", "ShinL", "ShinR", "ArmL", "ArmR", "ForearmL", "ForearmR", "Chest", "step", "Head"]:
 			c.anim.extra.erase(key)
+		if on != c.has_meta("kneeling"):
+			_settle(c)
 		if on:
-			# A real kneel (Thiago, 29 Nov): the left foot planted, thigh
-			# level, shin upright; the right knee on the floor, its shin flat
-			# behind; a forearm resting across the raised knee.
-			c.anim.extra["step"] = Vector3(0, -0.25, 0)
-			c.anim.extra["LegL"] = Vector3(-82, 0, -4)
-			c.anim.extra["ShinL"] = Vector3(82, 0, 0)
-			c.anim.extra["LegR"] = Vector3(6, 0, 4)
-			c.anim.extra["ShinR"] = Vector3(92, 0, 0)
+			var m := legs(c)
+			var k: float = m["k"]
+			var thigh: float = m["thigh"]
+			var shin: float = m["shin"]
+			# The right thigh a little back of upright, its knee on the floor.
+			# (The knee joint a shin's thickness up, so the shin lies on the
+			# floor, not in it; the planted foot's sole likewise.)
+			var back := 8.0
+			var hip_h := thigh * cos(deg_to_rad(back)) + 0.1 * k
+			c.anim.extra["step"] = Vector3(0, (hip_h - float(m["hip"])) / k, 0)
+			if m["ok"]:
+				var l := leg_ik(thigh, shin, hip_h - 0.06 * k, thigh * 0.98)
+				c.anim.extra["LegL"] = Vector3(l.x, 0, -4)
+				c.anim.extra["ShinL"] = Vector3(l.y, 0, 0)
+				c.anim.extra["LegR"] = Vector3(back, 0, 4)
+				# The shin rising a little from the knee to the ankle, the toes
+				# tucked under on the floor (flat, the foot would point down
+				# into it).
+				c.anim.extra["ShinR"] = Vector3(112.0 - back, 0, 0)
 			c.anim.extra["Chest"] = Vector3(8, 0, 0)
 			c.anim.extra["ArmL"] = Vector3(-38, 0, 8)
 			c.anim.extra["ForearmL"] = Vector3(-40, 0, 0)
@@ -325,28 +445,91 @@ static func kneel(c: Combatant, on := true) -> void:
 			c.remove_meta("kneeling"))
 
 
+## Lying on its back, out cold (the figure itself turned flat, as Tamsin
+## on her bedroll): limbs slack, not a plank: arms a little out and soft
+## at the elbow, knees a touch bent, feet falling out. Or not (`on` false).
+static func lie(c: Combatant, on := true) -> void:
+	_when_ready(c, func():
+		if not c.anim:
+			return
+		var slack := {"ArmL": Vector3(-6, 0, -14), "ForearmL": Vector3(-22, 0, 0), "ArmR": Vector3(-6, 0, 14), "ForearmR": Vector3(-18, 0, 0),
+				"LegL": Vector3(-10, 0, -5), "ShinL": Vector3(14, 0, 0), "LegR": Vector3(-6, 0, 6), "ShinR": Vector3(9, 0, 0), "Chest": Vector3(-3, 0, 0)}
+		for key in slack:
+			if on:
+				c.anim.extra[key] = slack[key]
+			else:
+				c.anim.extra.erase(key)
+		# No standing sway of the arms, no walking swing if moved (Thiago).
+		if on:
+			c.set_meta("lying", true)
+		else:
+			c.remove_meta("lying")
+		c.anim.still = on or c.has_meta("seated"))
+
+
+## Crouched low to reach the floor (lifting something, tending someone):
+## bent at the knees and waist, the arms reaching down. Or back up.
+static func crouch(c: Combatant, on := true) -> void:
+	_when_ready(c, func():
+		if not c.anim:
+			return
+		for key in ["LegL", "LegR", "ShinL", "ShinR", "Chest", "step", "ArmL", "ArmR", "ForearmL", "ForearmR", "Head"]:
+			c.anim.extra.erase(key)
+		if on:
+			var m := legs(c)
+			var drop := float(m["hip"]) * 0.36
+			c.anim.extra["step"] = Vector3(0, -drop / float(m["k"]), 0.06)
+			if m["ok"]:
+				var l := leg_ik(float(m["thigh"]), float(m["shin"]), float(m["hip"]) - drop, float(m["thigh"]) * 0.45)
+				var r := leg_ik(float(m["thigh"]), float(m["shin"]), float(m["hip"]) - drop, float(m["thigh"]) * 0.2)
+				c.anim.extra["LegL"] = Vector3(l.x, 0, -6)
+				c.anim.extra["ShinL"] = Vector3(l.y, 0, 0)
+				c.anim.extra["LegR"] = Vector3(r.x, 0, 6)
+				c.anim.extra["ShinR"] = Vector3(r.y, 0, 0)
+			c.anim.extra["Chest"] = Vector3(30, 0, 0)
+			c.anim.extra["Head"] = Vector3(-10, 0, 0)
+			c.anim.extra["ArmL"] = Vector3(-55, 0, 10)
+			c.anim.extra["ForearmL"] = Vector3(-12, 0, 0)
+			c.anim.extra["ArmR"] = Vector3(-55, 0, -10)
+			c.anim.extra["ForearmR"] = Vector3(-12, 0, 0))
+
+
 ## Puts a fighter's weapon away, or takes it out again (`on` false): the
 ## Knight's sword goes in a scabbard at the left hip (the scabbard stays
 ## there either way), Albert's book to his right hip, Merlowe's short staff
 ## to her left hip, any other staff slung across the back. Outside dungeons
 ## everyone's weapon is away (Thiago); in the crowded bus too, so nobody
 ## loses an eye.
+## A turn on the spot to `yaw` (radians about Y), at a turning pace with
+## little steps round for a real turn (Thiago, 6 Dec: slowly, in place,
+## not a snap). Returns the tween.
+static func turn_in_place(c: Combatant, yaw: float) -> Tween:
+	var turn := wrapf(yaw - c.rotation.y, -PI, PI)
+	var secs := clampf(absf(turn) / (PI * 1.25), 0.2, 0.8)
+	var tween := c.create_tween()
+	tween.tween_property(c, "rotation:y", c.rotation.y + turn, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if c.anim and absf(turn) > 0.6 and not c.anim.still and not c.has_meta("seated") and not c.has_meta("lying"):
+		c.anim.speed_override = 0.9
+		tween.tween_callback(func():
+			if is_instance_valid(c) and c.anim and is_equal_approx(c.anim.speed_override, 0.9):
+				c.anim.speed_override = -1.0)
+	return tween
+
+
+## Wyr's sword arm with the sword away: back to hanging by the side.
+const SWORD_ARM_EMPTY := {"ArmR": Vector3(-10, 0, -3), "ForearmR": Vector3(22, 0, 0)}
 static func sheathe(c: Combatant, on := true) -> void:
 	_when_ready(c, func():
 		var body := c.get_node_or_null("Body") as Node3D
 		var weapon := body.find_child("WeapR", true, false) as Node3D if body else null
 		if weapon == null:
+			_stow_hand_gear(c, on)  # (the hunters and other built figures)
 			return
 		var away := weapon.get_parent() == body
 		if on == away:
 			return
 		var sword := c.class_id == "knight"
-		var carry := String(weapon.get_meta("carry", ""))
-		var spot: Array = Npc.SWORD_AT_HIP if sword else Npc.STAFF_ON_BACK
-		if carry == "book":
-			spot = Npc.BOOK_STOWED
-		elif carry == "short_staff":
-			spot = Npc.SHORT_STAFF_AT_HIP
+		var spot := stow_spot(c, weapon)
 		if sword and body.get_node_or_null("Scabbard") == null:
 			var scabbard := Node3D.new()
 			scabbard.name = "Scabbard"
@@ -357,14 +540,29 @@ static func sheathe(c: Combatant, on := true) -> void:
 				["box", Vector3(0.085, 0.76, 0.05), Vector3(0, 0.5, 0), Vector3.ZERO, Color(0.3, 0.21, 0.14)],
 				["box", Vector3(0.095, 0.06, 0.06), Vector3(0, 0.88, 0), Vector3.ZERO, Figure.GOLD],
 			])
+		if sword:
+			_shield_on_back(c, on)
 		if on:
-			weapon.set_meta("hand", [weapon.get_parent(), weapon.transform])
+			# Where it sits in the hand at rest: kept once, from the rest pose,
+			# never from the moment it's put away (mid-swing it would come
+			# back crooked, and stay that way: Thiago, 6 Dec).
+			if not weapon.has_meta("hand"):
+				var held := weapon.transform
+				if c.anim and c.anim.rest.has("WeapR"):
+					var r: Vector3 = c.anim.rest["WeapR"]
+					held.basis = Basis.from_euler(Vector3(deg_to_rad(r.x), deg_to_rad(r.y), deg_to_rad(r.z)), weapon.rotation_order) * Basis.from_scale(weapon.scale)
+				weapon.set_meta("hand", [weapon.get_parent(), held])
 			weapon.get_parent().remove_child(weapon)
 			body.add_child(weapon)
 			weapon.position = spot[0]
 			weapon.rotation_degrees = spot[1]
 			if c.anim:
 				c.anim.joints.erase("WeapR")  # it stays put
+				# The sword arm, built to hold the sword forward, hangs
+				# straight by the side with nothing in the hand (Thiago,
+				# 6 Dec: it looked broken).
+				if sword:
+					c.anim.relax.merge(SWORD_ARM_EMPTY, true)
 				for trail in c.anim._trails:
 					trail.emitting = false
 		else:
@@ -374,7 +572,173 @@ static func sheathe(c: Combatant, on := true) -> void:
 			weapon.transform = hand[1]
 			if c.anim:
 				c.anim.joints["WeapR"] = weapon
-				c.anim.rest["WeapR"] = weapon.rotation_degrees)
+				c.anim.rest["WeapR"] = weapon.rotation_degrees
+				for key in SWORD_ARM_EMPTY:
+					c.anim.relax.erase(key))
+
+
+## Where a fighter's weapon goes when put away, in its Body: [position,
+## rotation]. Wyr's sword in the scabbard at the left hip, Albert's book on
+## his belt, Merlowe's staff across her back (Thiago, 5 Dec), any other
+## staff on the back too.
+static func stow_spot(c: Combatant, weapon: Node3D) -> Array:
+	if c.class_id == "knight":
+		return Npc.SWORD_AT_HIP
+	match String(weapon.get_meta("carry", "")):
+		"book":
+			return Npc.BOOK_STOWED
+		"short_staff":
+			return SHORT_STAFF_ON_BACK
+	return Npc.STAFF_ON_BACK
+
+
+## Merlowe's short staff slung across her back, its disc over her right
+## shoulder.
+const SHORT_STAFF_ON_BACK := [Vector3(-0.16, -0.18, 0.31), Vector3(0, 0, -38)]
+## Wyr's shield on their back while the sword's away: flat, the cross out.
+const SHIELD_ON_BACK := [Vector3(0.0, 0.1, 0.35), Vector3(0, 90, 0)]
+
+
+## Wyr's shield: to the back (`on`) or back on the left arm. Its three
+## pieces ride on one pivot (made the first time, where the shield sat).
+static func _shield_on_back(c: Combatant, on: bool) -> void:
+	var body := c.get_node_or_null("Body") as Node3D
+	if body == null:
+		return
+	var pivot := body.find_child("ShieldPivot", true, false) as Node3D
+	if pivot == null:
+		var pieces := WyrGear._shield(c)
+		if pieces.is_empty():
+			return
+		var main: MeshInstance3D = pieces[0]
+		for p in pieces:
+			if (p as MeshInstance3D).mesh is BoxMesh and ((p as MeshInstance3D).mesh as BoxMesh).size.y > 0.6:
+				main = p
+		var arm := main.get_parent() as Node3D
+		pivot = Node3D.new()
+		pivot.name = "ShieldPivot"
+		arm.add_child(pivot)
+		pivot.transform = main.transform
+		pivot.set_meta("arm", [arm, main.transform])
+		for p in pieces:
+			var keep := (p as Node3D).global_transform
+			p.get_parent().remove_child(p)
+			pivot.add_child(p)
+			(p as Node3D).global_transform = keep
+	var arm_at: Array = pivot.get_meta("arm")
+	var want_parent: Node3D = body if on else arm_at[0]
+	if pivot.get_parent() == want_parent:
+		return
+	pivot.get_parent().remove_child(pivot)
+	want_parent.add_child(pivot)
+	if on:
+		pivot.position = SHIELD_ON_BACK[0]
+		pivot.rotation_degrees = SHIELD_ON_BACK[1]
+	else:
+		pivot.transform = arm_at[1]
+
+
+## Whether a fighter's weapon is put away.
+static func is_sheathed(c: Combatant) -> bool:
+	var body := c.get_node_or_null("Body") as Node3D
+	var weapon := body.find_child("WeapR", true, false) as Node3D if body else null
+	if weapon == null and body:
+		return body.has_meta("gear_stowed")
+	return weapon != null and weapon.get_parent() == body
+
+
+## Figures without a WeapR (the treasure hunters, built from parts; Thiago,
+## 8 Dec: Gritt and Vessa carried Tamsin sword, shield and bow in hand):
+## whatever's held at the forearms goes away. In the left hand (a shield,
+## a bow) onto the back; in the right (a sword) at the left hip. Each keeps
+## where it was in the hand, for drawing it again.
+const GEAR_ON_BACK := [Vector3(-0.05, 0.1, 0.3), Vector3(0, 0, -20)]
+const SHIELD_GEAR_ON_BACK := [Vector3(0.0, 0.08, 0.3), Vector3(90, 0, 0)]
+const GEAR_AT_HIP := [Vector3(-0.34, -0.14, 0.04), Vector3(0, 0, 182)]
+static func _stow_hand_gear(c: Combatant, on: bool) -> void:
+	var body := c.get_node_or_null("Body") as Node3D
+	if body == null or body.has_meta("gear_stowed") == on:
+		return
+	var chest := body.find_child("Chest", true, false) as Node3D
+	if chest == null:
+		return
+	if on:
+		var stowed := []
+		for side in ["ForearmL", "ForearmR"]:
+			var arm := body.find_child(side, true, false) as Node3D
+			if arm == null:
+				continue
+			for held in arm.get_children():
+				# (Held gear: an unnamed group of parts; joints and single
+				# meshes, the hand itself, stay.)
+				if not (held is Node3D) or held is MeshInstance3D or not String(held.name).begins_with("@"):
+					continue
+				var shield := (held as Node3D).get_child_count() > 0 and (held.get_child(0) is MeshInstance3D) \
+						and ((held.get_child(0) as MeshInstance3D).mesh is CylinderMesh)
+				var spot: Array = GEAR_AT_HIP if side == "ForearmR" else (SHIELD_GEAR_ON_BACK if shield else GEAR_ON_BACK)
+				stowed.append([held, arm, (held as Node3D).transform])
+				arm.remove_child(held)
+				chest.add_child(held)
+				held.position = spot[0]
+				held.rotation_degrees = spot[1]
+		body.set_meta("gear_stowed", stowed)
+	else:
+		for entry in body.get_meta("gear_stowed"):
+			var held: Node3D = entry[0]
+			if not is_instance_valid(held):
+				continue
+			held.get_parent().remove_child(held)
+			(entry[1] as Node3D).add_child(held)
+			held.transform = entry[2]
+		body.remove_meta("gear_stowed")
+
+
+## Draws the weapon (`out`) or puts it away, as a move (Thiago, 5 Dec): the
+## right hand reaches to where it's carried (across to the left hip for
+## Wyr's sword, down to the right hip for Albert's book, up over the
+## shoulder for a staff on the back), takes it or leaves it there, and comes
+## back. About half a second (`seconds`). Await it, or not.
+static func draw_weapon(c: Combatant, out := true, seconds := 0.5) -> void:
+	if c == null or not is_instance_valid(c) or not c.is_inside_tree() or c.anim == null:
+		if c and is_instance_valid(c):
+			sheathe(c, not out)
+		return
+	if is_sheathed(c) != out:
+		return  # already that way
+	var body := c.get_node_or_null("Body") as Node3D
+	var weapon := body.find_child("WeapR", true, false) as Node3D if body else null
+	if weapon == null:
+		sheathe(c, not out)  # (built figures: their gear just goes away / comes out)
+		return
+	var spot := stow_spot(c, weapon)
+	var reach := {}
+	if c.class_id == "knight":
+		reach = {"ArmR": Vector3(-12, 0, -38), "ForearmR": Vector3(-48, 0, 0), "Chest": Vector3(0, -14, 0)}
+	elif Vector3(spot[0]).z > 0.2:
+		reach = {"ArmR": Vector3(-165, 0, 10), "ForearmR": Vector3(-70, 0, 0), "Head": Vector3(0, 0, 0)}
+	else:
+		reach = {"ArmR": Vector3(8, 0, -14), "ForearmR": Vector3(-62, 0, 0)}
+	if c.class_id == "knight":
+		# The left arm tucks in a little as the shield goes on (or comes off)
+		# the back: no swinging it out behind (Thiago, 6 Dec: it stuck out).
+		reach["ArmL"] = Vector3(-18, 0, 14)
+		reach["ForearmL"] = Vector3(-28, 0, 0)
+	for key in reach:
+		c.anim.extra[key] = reach[key]
+	c.set_meta("drawing", true)
+	await c.get_tree().create_timer(seconds * 0.45).timeout
+	if not is_instance_valid(c):
+		return
+	sheathe(c, not out)
+	if out:
+		Sfx.play("draw_blade", -8.0 if c.class_id == "knight" else -16.0)
+	else:
+		Sfx.play("draw_blade", -18.0)
+	for key in reach:
+		c.anim.extra.erase(key)
+	await c.get_tree().create_timer(seconds * 0.55).timeout
+	if is_instance_valid(c):
+		c.remove_meta("drawing")
 
 
 ## Fades something (a figure, a prop) in or out over `seconds` with the
@@ -437,11 +801,15 @@ static func hold_pole(c: Combatant, on := true) -> void:
 		if not c.anim:
 			return
 		if on:
-			c.anim.extra["ArmR"] = Vector3(-165, 0, 12)
+			c.anim.extra["ArmR"] = Vector3(-160, 0, 12)
+			c.anim.extra["ForearmR"] = Vector3(-18, 0, 0)
+			c.anim.extra["Chest"] = Vector3(0, 0, -3)
 		else:
-			c.anim.extra.erase("ArmR"))
+			for key in ["ArmR", "ForearmR", "Chest"]:
+				c.anim.extra.erase(key))
 
 
+## Plays a gesture once (if the figure is built).
 static func gesture(c: Combatant, seq: Dictionary) -> void:
-	if is_instance_valid(c) and c.anim:
+	if is_instance_valid(c) and c.anim and not c.has_meta("lying"):  # (lying down: still)
 		c.anim.play_sequence(seq)

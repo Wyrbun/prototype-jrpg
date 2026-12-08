@@ -94,6 +94,12 @@ func _process(d) -> bool:
 					check(cart == null or f.leader.global_position.distance_to(cart.global_position) > 1.6, "Wyr's out in the open, clear of the cart")
 			if f.room_path.ends_with("mine_cave.tscn") and not way_checked and f.talk_ui.text.contains("back in the mine"):
 				var dec = f.room.get_node("Decor")
+				# (Thiago, 5 Dec) Out of the opening in straight lines, down its
+				# middle: no grazing the wall.
+				var wp: Array = dec.reunion_path
+				var frame: Node3D = dec.get_node("SecretWay")
+				var mid_ok := wp.size() >= 2 and absf(frame.to_local(wp[0]).x) < 0.1 and absf(frame.to_local(wp[1]).x) < 0.1
+				check(mid_ok and wp.size() <= 3, "Wyr walks out of the way in straight lines, down the middle of the opening (%d legs)" % (wp.size() - 1))
 				var lintel_ok := true
 				for n in dec.get_node("SecretWay").get_children():
 					if n is CSGBox3D and (n as CSGBox3D).position.y > 2.0 and (n as CSGBox3D).size.z > 0.5:
@@ -114,10 +120,17 @@ func _process(d) -> bool:
 				check(f._env.background_color.v < 0.1, "the camp, at night")
 				var dec = f.room.get_node("Decor")
 				check(Sfx.current_music() == "" and dec.fire_sound != null and dec.fire_sound.playing, "no music at the camp: the fire and the wind")
+			if f and is_instance_valid(f) and f.room_path.ends_with("outskirts.tscn"):
+				var dd = f.room.get_node("Decor").door
+				if dd and dd.rotation_degrees.y < -60.0:
+					door_opened_night = true
+				if door_opened_night and dd and absf(dd.rotation_degrees.y) < 1.0 and said("tell me everything again"):
+					door_shut_night = true
 			if not title: return false
 			check(said("Glad you made it") and said("Their medic says I'll be fine"), "the hunters at the camp (sent there)")
 			check(said("Soldier.") and said("voice in your head") and said("tell me everything again"), "the Captain's word")
-			check(said("I'll be here"), "Aurora, last")
+			check(door_opened_night and door_shut_night, "the barracks door opens for the Captain and shuts behind him")
+			check(said("Tomorrow awaits us"), "Aurora, last")
 			check(FieldState.flag("prologue_over"), "the Prologue's over")
 			check(true, "End of the Prologue, then the title screen")
 			print("FAILS: ", fails)
@@ -125,4 +138,6 @@ func _process(d) -> bool:
 			return true
 	return false
 var _seen_night := false
+var door_opened_night := false
+var door_shut_night := false
 var seen_reunion := false

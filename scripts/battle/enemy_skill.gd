@@ -61,6 +61,17 @@ enum Overlap { NORMAL, DOUBLE, ONE_HP }
 @export_group("Hit")
 ## Damage of a hit that isn't Parried or Defended.
 @export var damage: int = 20
+## A spell (Resistance cuts it), not a weapon / body blow (Defence does).
+## (Kept for old scenes: magic_share wins when set.)
+@export var magical: bool = false
+## How much of the hit is magic (Thiago, 6 Dec): 0 a weapon or body blow
+## (Defence cuts it), 1 energy / an element (Resistance), in between both.
+## -1: from `magical`.
+@export_range(-1.0, 1.0) var magic_share: float = -1.0
+
+
+func share() -> float:
+	return magic_share if magic_share >= 0.0 else (1.0 if magical else 0.0)
 ## Seconds from the start of the strike until the hit lands. Longer gives
 ## more time to read and react.
 @export var windup: float = 1.0
@@ -269,6 +280,29 @@ enum Overlap { NORMAL, DOUBLE, ONE_HP }
 ## Above 0: only chosen while HP is at or above this share (the version a
 ## second phase replaces).
 @export_range(0.0, 1.0) var only_above_hp: float = 0.0
+
+
+@export_group("Choice")
+## Only worth it with its target at least / at most this far (gap, metres;
+## 0 = any): Sight Beam at range, Lurch Charge at middle range.
+@export var min_gap := 0.0
+@export var max_gap := 0.0
+## Only worth it when it reaches at least this many of the party (Spin
+## Sweep: when it's surrounded).
+@export var min_reached := 0
+
+@export_group("Thrown chunk")
+## Where it lands (its marked circles) a chunk of floor stays as a rock for
+## this many seconds of fight time (0 = none): Scrap Hurl. It blocks the
+## way and sight (cover from a Steam Jet).
+@export var leaves_rock_seconds := 0.0
+@export var leaves_rock_radius := 0.8
+
+@export_group("Dash")
+## A LINE the enemy dashes down as it lands, hit or miss (Lurch Charge):
+## it ends at the line's far end (short of walls, rocks and anyone it
+## didn't hit).
+@export var dash := false
 
 
 ## Whether the enemy may choose this skill at this HP share (0-1).

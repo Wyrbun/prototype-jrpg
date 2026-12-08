@@ -28,8 +28,10 @@ func _process(d) -> bool:
 		0:
 			for c in a.combatants: c.hold = true
 			pm.open()
+			pm.index = pm.items().find("Options")
+			pm._select()
 			pm.index = pm.items().find("Change Keys")
-			check(pm.index >= 0, "Change Keys is in the pause menu")
+			check(pm.index >= 0, "Change Keys is in the pause menu's Options")
 			pm._select()
 			check(pm.in_keys and pm.items().size() == Keybinds.ACTIONS.size() + 2, "it lists every action, Reset and Back")
 			var panel := pm._panel()
@@ -55,7 +57,7 @@ func _process(d) -> bool:
 			check(Keybinds.main_key("parry") != KEY_G, "Reset puts the keys back")
 			pm.index = pm.items().find(PauseMenu.OPTIONS_BACK)
 			pm._select()
-			check(not pm.in_keys and pm.items()[pm.index] == "Change Keys", "Back: to the pause menu, on Change Keys")
+			check(not pm.in_keys and pm.in_options and pm.items()[pm.index] == "Change Keys", "Back: to Options, on Change Keys")
 			pm.close()
 			print("FAILS: ", fails)
 			quit()

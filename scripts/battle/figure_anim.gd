@@ -32,6 +32,10 @@ var body_rest := Vector3.ZERO
 var _time := 0.0
 var _walk_phase := 0.0
 var _walk := 0.0
+## Lying or sitting (Actor.lie / Actor.sit): no walking swing of the arms
+## and legs even if the body is moved, and the arms keep still (no standing
+## sway), Thiago 5 Dec.
+var still := false
 var _last_pos := Vector3.ZERO
 ## Set by things that move their fighter on physics ticks (the field): its
 ## real speed in m/s, so the walk cycle doesn't fade out when the screen
@@ -41,6 +45,12 @@ var speed_override := -1.0
 ## Extra turns added on top of every pose (cutscenes: a head turned to look
 ## at someone, set by Face). Joint -> degrees, in the poses' convention.
 var extra := {}
+## What of `extra` is showing now: held poses (sitting, kneeling, an arm
+## held) ease in and out rather than snapping (Thiago, 29 Nov: cutscene
+## sweep). A figure that's only just been made takes them at once (set up
+## sitting, it's sitting when the scene opens), as does snap_extra().
+var _extra_now := {}
+const EXTRA_RATE := 7.0
 var _action := ""
 var _action_t := 0.0
 var _action_len := 0.0
@@ -122,6 +132,16 @@ func _ready() -> void:
 ## prying). It starts from the current pose and ends at rest.
 func play_sequence(seq: Dictionary) -> void:
 	_start_seq(seq, "custom", 0.0, 0.0)
+
+
+## Lets go of a sequence that's playing, easing back to rest over
+## `seconds` (an idle pose cut short when you start walking).
+func ease_out_sequence(seconds := 0.2) -> void:
+	if _seq.is_empty():
+		return
+	_queue.clear()
+	_pending = []
+	_start_seq({"len": maxf(seconds, 0.01), "impact": 0.0, "keys": []}, "ease_out", 0.0, 0.0)
 
 
 ## The sequence each anticipated hit settled on (a move with several looks
@@ -584,6 +604,8 @@ func _process(delta: float) -> void:
 		for trail in _trails:
 			trail.emitting = false
 		_last_pos = fighter.global_position
+		if _bow.has("arrow"):
+			(_bow["arrow"] as Node3D).visible = false
 		return
 	_time += delta
 	if _fly_t >= 0.0:
@@ -600,8 +622,8 @@ func _process(delta: float) -> void:
 	# A charge (Shield Bash) keys its own legs while the root runs: the walk
 	# cycle on top flickered.
 	var charging: bool = not _seq.is_empty() and _seq.get("charge", false)
-	if charging:
-		target = 0.0
+	if charging or still:
+		target = 0.0  # (still: lying or sitting, even while carried or moved)
 	_walk = move_toward(_walk, target, delta * (12.0 if charging else 6.0))
 	if not charging:
 		var before := _walk_phase
@@ -611,8 +633,33 @@ func _process(delta: float) -> void:
 		if _walk > 0.25 and floor(_walk_phase / PI + 0.5) != floor(before / PI + 0.5) and _style != "float" and _style != "wall":
 			Footsteps.step(fighter, _walk, fighter.scale.y * (body.scale.y if body else 1.0))
 	var pose := _base_pose()
+	# Settled offsets (eased in and out): a knight's sword arm hanging
+	# straight with the sword away (Actor.sheathe).
+	# (A pose held on purpose, extra or a move's sequence, has the arm:
+	# it's not let hang then. The helmet off, say.)
+	for key in relax:
+		var want: Vector3 = Vector3.ZERO if (extra.has(key) or _seq_pose_now.has(key)) else relax[key]
+		_relax_now[key] = Vector3(_relax_now.get(key, Vector3.ZERO)).lerp(want, minf(delta * 6.0, 1.0))
+	for key in _relax_now.keys():
+		if not relax.has(key):
+			_relax_now[key] = Vector3(_relax_now[key]).lerp(Vector3.ZERO, minf(delta * 6.0, 1.0))
+			if Vector3(_relax_now[key]).length() < 0.05:
+				_relax_now.erase(key)
+				continue
+		pose[key] = Vector3(pose.get(key, Vector3.ZERO)) + Vector3(_relax_now[key])
 	# A move's sequence.
 	_tick_seq(delta)
+	# Both arms in the move (a staff held in both hands): the breathing
+	# stops moving them, or it pulls the hands apart, a few cm and each its
+	# own way (the Mage's left hand came up to 12 cm off her staff in
+	# Energy Blast; Thiago, 7 Dec). At once: it's only a degree or two, and
+	# easing it in left quick moves half-breathing at their start. Staff
+	# users (the Mage and the Cleric): other two-handed moves are fine.
+	# Only the breath's sway goes (_base_pose reads _seq_hands next frame):
+	# the arms' resting bend stays, as the moves were made on top of it.
+	var both := not _seq.is_empty() and _seq_pose_now.has("ArmL") and _seq_pose_now.has("ArmR") \
+			and STAFF_USERS.has(fighter.class_id)
+	_seq_hands = 1.0 if both else 0.0
 	for key in _seq_pose_now:
 		if key == "dash":
 			var step := Vector3(pose.get("step", Vector3.ZERO))
@@ -646,6 +693,9 @@ func _process(delta: float) -> void:
 		var w := sin(k * PI)
 		var side := -1.0 if arm == "ArmL" else 1.0
 		pose[arm] = Vector3(pose.get(arm, Vector3.ZERO)).lerp(Vector3(-95, 0, 6 * side), w)
+		# (the elbow straightens as it lands: the Monk's guard is bent)
+		var fore: String = "Forearm" + String(arm).substr(3)
+		pose[fore] = Vector3(pose.get(fore, Vector3.ZERO)).lerp(Vector3.ZERO, w)
 		pose["lean"] = Vector3(pose.get("lean", Vector3.ZERO)) + Vector3(3, -16 * side, 0) * w
 	# The action on top.
 	if _action != "":
@@ -660,8 +710,9 @@ func _process(delta: float) -> void:
 	if joints.has("Chest"):
 		_naturalize(pose)
 		_secondary(pose)
-	for key in extra:
-		pose[key] = Vector3(pose.get(key, Vector3.ZERO)) + Vector3(extra[key])
+	_ease_extra(delta)
+	for key in _extra_now:
+		pose[key] = Vector3(pose.get(key, Vector3.ZERO)) + Vector3(_extra_now[key])
 	_hold_steady(pose)
 	_apply(pose)
 
@@ -698,6 +749,10 @@ func _naturalize(pose: Dictionary) -> void:
 	var lean := Vector3(pose.get("lean", Vector3.ZERO))
 	var chest := Vector3(pose.get("Chest", Vector3.ZERO))
 	var over := lean.x - clampf(lean.x, -BODY_TILT, BODY_TILT)
+	# ...but a flip is a flip (Thiago, 30 Nov: the Monk's Flash Kick
+	# backflip folded up at the waist): past 30° the whole body turns, all of
+	# it by 90°.
+	over *= 1.0 - clampf((absf(lean.x) - 30.0) / 60.0, 0.0, 1.0)
 	if absf(over) > 0.01:
 		lean.x -= over
 		chest.x += clampf(over * 0.8, -14.0, 28.0)
@@ -785,6 +840,15 @@ func _ease(x: float) -> float:
 
 
 ## Breathing, the walk cycle, ears and tail sway.
+## Offsets held on top of the base pose until cleared (eased).
+var relax := {}
+var _relax_now := {}
+## How far the breathing is kept off the arms (0-1): see the two-handed
+## holds in _process.
+var _seq_hands := 0.0
+const STAFF_USERS := ["mage", "cleric"]
+
+
 func _base_pose() -> Dictionary:
 	var breathe := sin(_time * 2.0)
 	var stride := sin(_walk_phase) * _walk
@@ -821,12 +885,20 @@ func _base_pose() -> Dictionary:
 	# elbows stay soft and bend more as the arm comes forward, and the upper
 	# body sways a touch at rest (Thiago, 29 Nov: proper limb movement).
 	var swing := cos(_walk_phase)
+	if still:
+		# Lying or sitting: only a soft breath in the chest and head.
+		return {
+			"Head": Vector3(breathe * 1.0, 0, 0),
+			"Chest": Vector3(-breathe * 0.8, 0, 0),
+			"Tail": Vector3(sin(_time * 1.6) * 3.0, sin(_time * 2.3 + 1.0) * 5.0, 0),
+		}
+	var arm_breath := breathe * (1.0 - _seq_hands)  # (see the two-handed holds in _process)
 	return {
 		"Head": Vector3(breathe * 1.5 + bob * 4.0, sin(_time * 0.7) * 4.0 * (1.0 - _walk), 0),
-		"ArmL": Vector3(stride * 28.0, 0, -2.0 - breathe * 1.5),
-		"ArmR": Vector3(-stride * 28.0, 0, 2.0 + breathe * 1.5),
-		"ForearmL": Vector3(-(10.0 + 12.0 * _walk + maxf(0.0, -stride) * 24.0) - breathe * 1.5, 0, 0),
-		"ForearmR": Vector3(-(10.0 + 12.0 * _walk + maxf(0.0, stride) * 24.0) - breathe * 1.5, 0, 0),
+		"ArmL": Vector3(stride * 28.0, 0, -2.0 - arm_breath * 1.5),
+		"ArmR": Vector3(-stride * 28.0, 0, 2.0 + arm_breath * 1.5),
+		"ForearmL": Vector3(-(10.0 + 12.0 * _walk + maxf(0.0, -stride) * 24.0) - arm_breath * 1.5, 0, 0),
+		"ForearmR": Vector3(-(10.0 + 12.0 * _walk + maxf(0.0, stride) * 24.0) - arm_breath * 1.5, 0, 0),
 		"LegL": Vector3(-stride * 34.0, 0, 0),
 		"LegR": Vector3(stride * 34.0, 0, 0),
 		"ShinL": Vector3(3.0 + _walk * (6.0 + 44.0 * maxf(0.0, swing)), 0, 0),
@@ -838,12 +910,32 @@ func _base_pose() -> Dictionary:
 	}
 
 
+func _ease_extra(delta: float) -> void:
+	var k := 1.0 if _time < 0.3 else 1.0 - exp(-delta * EXTRA_RATE)
+	for key in extra:
+		_extra_now[key] = Vector3(_extra_now.get(key, Vector3.ZERO)).lerp(Vector3(extra[key]), k)
+	for key in _extra_now.keys():
+		if not extra.has(key):
+			var v := Vector3(_extra_now[key]).lerp(Vector3.ZERO, k)
+			if v.length() < 0.05:
+				_extra_now.erase(key)
+			else:
+				_extra_now[key] = v
+
+
+## Held poses straight to where they're going (no easing).
+func snap_extra() -> void:
+	_extra_now = extra.duplicate()
+
+
 func _apply(pose: Dictionary) -> void:
 	# Poses read "negative X = forward" (arms and legs swing forward; a
 	# head or the whole body tips back): Godot's X turn is the other way.
 	var flip := Vector3(-1, 1, 1)
 	for j in joints:
 		(joints[j] as Node3D).rotation_degrees = Vector3(rest[j]) + Vector3(pose.get(j, Vector3.ZERO)) * flip
+	_apply_grips(pose)
+	_apply_bow(pose)
 	var lean := Vector3(pose.get("lean", Vector3.ZERO)) * flip
 	var step := Vector3(pose.get("step", Vector3.ZERO))
 	body.rotation_degrees = lean
@@ -857,6 +949,252 @@ func _apply(pose: Dictionary) -> void:
 		body.rotation_degrees.x += (1.0 - k) * 720.0  # tumbling as it flies
 		if k >= 1.0:
 			_fly_t = -1.0
+
+
+## Sliding a held weapon through the hand (Thiago, 30 Nov: the Cleric
+## plants her staff): "GripR" / "GripL" in a pose, x in metres: how far the
+## hand slides up the weapon toward its tip (the weapon moves down through
+## the hand, along its own length). Where each weapon sits in the hand,
+## and its length's direction (toward the tip, in its own space), found the
+## first time.
+var _grip_rest := {}
+var _gripping := {}
+
+
+func _apply_grips(pose: Dictionary) -> void:
+	for side in ["R", "L"]:
+		var key: String = "Grip" + side
+		var j: String = "Weap" + side
+		if not joints.has(j):
+			continue
+		var w: Node3D = joints[j]
+		var slide := Vector3(pose.get(key, Vector3.ZERO)).x
+		var sliding := absf(slide) > 0.0001
+		if not sliding and not _gripping.get(j, false):
+			continue  # (not sliding: hands off, wherever the weapon is)
+		if not _grip_rest.has(j):
+			_grip_rest[j] = [w.position, _weapon_axis(w)]
+		var at: Array = _grip_rest[j]
+		w.position = Vector3(at[0]) - w.basis * (Vector3(at[1]) * slide)
+		_gripping[j] = sliding  # (back at rest: let go after this frame)
+		_cord(side, w, slide < -0.3)
+
+
+## A thrown weapon on a cord (Thiago, 30 Nov: the Assassin's Hook): a
+## negative grip slide past the hand sends the weapon out along its length,
+## and a cord runs from the hand to it.
+var _cords := {}
+
+
+func _cord(side: String, w: Node3D, shown: bool) -> void:
+	var cord: MeshInstance3D = _cords.get(side)
+	if cord == null:
+		if not shown:
+			return
+		cord = MeshInstance3D.new()
+		cord.name = "Cord" + side
+		cord.mesh = BoxMesh.new()
+		cord.material_override = Figure.material(Color(0.3, 0.26, 0.22))
+		cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fighter.add_child(cord)
+		_cords[side] = cord
+	cord.visible = shown
+	if not shown:
+		return
+	var a := hand_point(side)
+	var b := w.global_position
+	var length := maxf(a.distance_to(b), 0.01)
+	(cord.mesh as BoxMesh).size = Vector3(0.015, 0.015, length)
+	var dir := (b - a) / length
+	var up := Vector3.UP if absf(dir.y) < 0.95 else Vector3.FORWARD
+	cord.global_transform = Transform3D(Basis.looking_at(dir, up), (a + b) * 0.5)
+
+
+## The Archer's bowstring and arrow (Thiago, 30 Nov): "Draw" in a pose (x,
+## 0-1) pulls the string's middle back to the right hand, a V from the bow's
+## tips; let go (Draw dropping fast) and it snaps straight and quivers.
+## "Nock" (x over 0.9: it shows late in a blend) puts an arrow in the right hand, lying on the bow
+## once the string is drawn. Any figure with a string on WeapL (a thin, tall
+## box) gets this; the string is rebuilt as two halves the first time.
+var _bow := {}
+var _bow_peak := 0.0  # how far it's been drawn since last let go
+var _twang := -1.0  # seconds since the string was let go
+const TWANG_SECONDS := 0.3
+const ARROW_LENGTH := 0.8
+
+
+func _apply_bow(pose: Dictionary) -> void:
+	if _bow.is_empty():
+		_bow = _find_bow()
+		if _bow.is_empty():
+			_bow = {"none": true}
+	if _bow.has("none"):
+		return
+	var parent: Node3D = _bow["parent"]
+	var top: Vector3 = _bow["top"]
+	var bottom: Vector3 = _bow["bottom"]
+	var mid := (top + bottom) * 0.5
+	var draw := clampf(Vector3(pose.get("Draw", Vector3.ZERO)).x, 0.0, 1.0)
+	var dt := get_process_delta_time()
+	if draw < 0.1 and _bow_peak > 0.6:
+		_twang = 0.0
+		_bow_peak = 0.0
+	elif _twang >= 0.0:
+		_twang += dt
+		if _twang > TWANG_SECONDS:
+			_twang = -1.0
+	_bow_peak = maxf(_bow_peak, draw)
+	# The string only goes to a hand that's at it: behind the bow, near its
+	# line (not one still on its way from the quiver).
+	var hand := parent.to_local(right_hand_point())
+	var reach := clampf(1.0 - (absf(hand.x) - 0.15) / 0.2, 0.0, 1.0) * clampf((hand.z - mid.z + 0.05) / 0.1, 0.0, 1.0)
+	var pull := draw * reach
+	var nock := mid.lerp(hand, pull)
+	if _twang >= 0.0 and draw < 0.05:
+		var k := _twang / TWANG_SECONDS
+		nock.z += sin(k * TAU * 3.0) * 0.07 * (1.0 - k) * (1.0 - k)
+	_segment(_bow["upper"], top, nock)
+	_segment(_bow["lower"], nock, bottom)
+	# The arrow, its nock in the hand: hanging down the quiver as it's
+	# pulled out, swinging onto the bow (through the grip) as it's drawn.
+	var arrow: Node3D = _bow["arrow"]
+	var shown := Vector3(pose.get("Nock", Vector3.ZERO)).x > 0.9
+	arrow.visible = shown
+	if not shown:
+		return
+	var hand_w := right_hand_point()
+	var hang := Vector3.DOWN
+	var quiver: Node3D = _bow.get("quiver")
+	if quiver and is_instance_valid(quiver):
+		hang = -quiver.global_basis.y.normalized()
+	var to_grip := (parent.global_position - hand_w).normalized()
+	var along := hang.slerp(to_grip, clampf(pull * 1.5, 0.0, 1.0)).normalized()
+	var up := Vector3.UP if absf(along.y) < 0.95 else Vector3.FORWARD
+	arrow.global_transform = Transform3D(Basis.looking_at(along, up), hand_w)
+	# long enough to reach past the bow however far it's drawn
+	var reach_len := maxf(ARROW_LENGTH, hand_w.distance_to(parent.global_position) + 0.12)
+	arrow.scale = Vector3(1, 1, reach_len / ARROW_LENGTH)
+
+
+## Where the right hand is (the middle of the forearm's far end), world.
+func right_hand_point() -> Vector3:
+	return hand_point("R")
+
+
+## Where a hand is ("R" / "L"; the middle of the forearm's far end), world.
+func hand_point(side: String) -> Vector3:
+	var fore: Node3D = joints.get("Forearm" + side, joints.get("Arm" + side))
+	if fore == null:
+		return Vector3.ZERO
+	if not fore.has_meta("hand_at"):
+		var best := Vector3.ZERO
+		var bd := -1.0
+		for m in fore.find_children("*", "MeshInstance3D", false, false):
+			var mi := m as MeshInstance3D
+			var c: Vector3 = mi.transform * mi.get_aabb().get_center()
+			if c.length() > bd:
+				bd = c.length()
+				best = c
+		fore.set_meta("hand_at", best)
+	return fore.to_global(Vector3(fore.get_meta("hand_at")))
+
+
+func _find_bow() -> Dictionary:
+	if not joints.has("WeapL"):
+		return {}
+	var w: Node3D = joints["WeapL"]
+	for m in w.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if not mi.mesh is BoxMesh:
+			continue
+		var size: Vector3 = (mi.mesh as BoxMesh).size
+		if size.y < 0.5 or size.x > 0.02 or size.z > 0.02:
+			continue
+		var parent := mi.get_parent() as Node3D
+		var half := mi.transform.basis * Vector3(0, size.y * 0.5, 0)
+		var out := {"parent": parent, "top": mi.position + half, "bottom": mi.position - half, "thick": size.x}
+		for side in ["upper", "lower"]:
+			var seg := MeshInstance3D.new()
+			seg.name = "String" + side.capitalize()
+			seg.mesh = BoxMesh.new()
+			seg.material_override = mi.material_override
+			if seg.material_override == null and mi.mesh.surface_get_material(0):
+				seg.material_override = mi.mesh.surface_get_material(0)
+			parent.add_child(seg)
+			out[side] = seg
+		mi.visible = false
+		# the quiver: what holds the little feathered arrow ends
+		for q in fighter.find_children("*", "MeshInstance3D", true, false):
+			var qm := q as MeshInstance3D
+			if qm.mesh is BoxMesh and ((qm.mesh as BoxMesh).size - Vector3(0.035, 0.16, 0.035)).length() < 0.001:
+				out["quiver"] = qm.get_parent()
+				break
+		out["arrow"] = _make_arrow()
+		parent.add_child(out["arrow"])
+		(out["arrow"] as Node3D).visible = false
+		return out
+	return {}
+
+
+## A box from a to b (the parent's space), as thick as the string.
+func _segment(seg: MeshInstance3D, a: Vector3, b: Vector3) -> void:
+	var length := maxf(a.distance_to(b), 0.001)
+	var box := seg.mesh as BoxMesh
+	var t := float(_bow["thick"])
+	box.size = Vector3(t, length, t)
+	var y := (b - a) / length
+	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+	var z := x.cross(y)
+	seg.transform = Transform3D(Basis(x, y, z), (a + b) * 0.5)
+
+
+## The nocked arrow: a wooden shaft along -z from the string, a steel head,
+## red feathers at the tail (like the ones in her quiver).
+static func _make_arrow() -> Node3D:
+	var arrow := Node3D.new()
+	arrow.name = "NockedArrow"
+	var parts := [
+		[Vector3(0.02, 0.02, ARROW_LENGTH), Vector3(0, 0, -ARROW_LENGTH * 0.5), Color(0.55, 0.4, 0.25)],
+		[Vector3(0.045, 0.045, 0.09), Vector3(0, 0, -ARROW_LENGTH - 0.03), Color(0.62, 0.64, 0.66)],
+		[Vector3(0.006, 0.06, 0.12), Vector3(0, 0, -0.09), Color(0.62, 0.2, 0.18)],
+		[Vector3(0.06, 0.006, 0.12), Vector3(0, 0, -0.09), Color(0.62, 0.2, 0.18)],
+	]
+	for p in parts:
+		var m := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = p[0]
+		m.mesh = box
+		m.position = p[1]
+		m.material_override = Figure.material(p[2])
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		arrow.add_child(m)
+	return arrow
+
+
+## A held weapon's length: the direction toward its far end (the tip: the
+## end higher at rest), in its own space.
+static func _weapon_axis(w: Node3D) -> Vector3:
+	var box := AABB()
+	var first := true
+	var inv := w.global_transform.affine_inverse()
+	for m in w.find_children("*", "MeshInstance3D", true, false):
+		var a: AABB = (m as MeshInstance3D).get_aabb()
+		for k in 8:
+			var p: Vector3 = inv * ((m as Node3D).global_transform * a.get_endpoint(k))
+			if first:
+				box = AABB(p, Vector3.ZERO)
+				first = false
+			else:
+				box = box.expand(p)
+	if first:
+		return Vector3.UP
+	var axis := Vector3.ZERO
+	axis[box.get_longest_axis_index()] = 1.0
+	# toward the end further from the hand
+	var c := box.get_center()
+	if c.dot(axis) < 0.0:
+		axis = -axis
+	return axis
 
 
 ## Looks only: the figure flies in from `from` (world) to where the fighter

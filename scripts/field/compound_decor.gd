@@ -51,6 +51,8 @@ const TRACK := [Vector3(4.0, 0, -3.0), Vector3(4.0, 0, 3.0), Vector3(-4.0, 0, 3.
 var sentry: Combatant = null
 var alcove_panel: Node3D = null
 var automatons: Array = []
+## The intro holding the round automatons still.
+var intro_frozen := false
 var intro_running := false
 ## The junction: its shutter and the three lamps over it.
 var shutter: Node3D = null
@@ -79,10 +81,22 @@ func _ready() -> void:
 			_intake()
 		"junction":
 			_junction()
+			_chest("junction_credits", Vector3(-3.2, 0, 3.2), 0.0, {"credits": 60})
 		"sorting":
 			_sorting()
 		"storage":
 			_storage()
+			# (Thiago, 6 Dec) The Prologue's armour, caged in the north-east
+			# corner by the way in; the lever that opens it is on the west
+			# wall, past the sentries.
+			_chest("storage_plating", Vector3(9.2, 0, -5.4), 180.0, {"item": "salvaged_plating"}, "storage_gate")
+			# The cage's west side: bars like the gate's.
+			_solid(Vector3(0.2, 2.0, 1.6), Vector3(8.4, 1.0, -5.2))
+			for k in 8:
+				Props.box(self, Vector3(0.05, 2.0, 0.05), Vector3(8.4, 1.0, -5.98 + k * 0.22), Color(0.33, 0.33, 0.35))
+			for y in [0.15, 1.0, 1.9]:
+				Props.box(self, Vector3(0.07, 0.06, 1.6), Vector3(8.4, y, -5.2), Color(0.27, 0.27, 0.29))
+			_lever_gate("storage_gate", Vector3(9.2, 0, -4.4), 0.0, 1.6, Vector3(-9.95, 0, -3.0), -90.0)
 		"terminal":
 			_terminal_room()
 		"assembly":
@@ -327,6 +341,7 @@ func _wall_terminal(at: Vector3) -> void:
 	_solid(Vector3(1.4, 2.0, 0.5), at + Vector3(0, 1.0, 0.25))
 	var use_at := Props.node(t, Vector3(0, 0, 0.8))
 	_examine(use_at, "Use", _use_terminal)
+	use_at.set_meta("save_terminal", true)  # (the field menu's Save uses it)
 
 
 func _terminal_first_words(f: FieldScene) -> void:
@@ -411,8 +426,24 @@ func _assembly() -> void:
 func _breach_open() -> void:
 	var b := get_parent().get_node_or_null("Geometry/Breach") as CSGBox3D
 	if b:
+		# (Out of the walls the camera hides and shows, or it'd come back:
+		# Thiago, 5 Dec, saw no hole.)
+		b.remove_from_group("wall")
 		b.visible = false
 		b.use_collision = false
+		# The hole: dark behind, torn plating round its edges, the wall
+		# still above it.
+		var at := b.position
+		var w := b.size.x
+		Props.box(self, Vector3(w + 0.2, 1.6, b.size.z), Vector3(at.x, 5.2, at.z), C_PLATE.darkened(0.15))
+		Props.box(self, Vector3(w - 0.3, 4.4, 2.4), Vector3(at.x, 2.2, at.z - 1.4), Color(0.03, 0.03, 0.035))
+		for k in 7:
+			var side := -1.0 if k % 2 == 0 else 1.0
+			var y := 0.6 + k * 0.6
+			Props.box(self, Vector3(_rng.randf_range(0.25, 0.6), _rng.randf_range(0.2, 0.45), 0.12),
+					Vector3(at.x + side * (w * 0.5 - _rng.randf_range(0.0, 0.25)), y, at.z + 0.2), C_PLATE.darkened(0.25),
+					Vector3(_rng.randf_range(-20, 20), _rng.randf_range(-30, 30), _rng.randf_range(-35, 35)))
+		Props.box(self, Vector3(0.05, 1.2, 0.05), Vector3(at.x - 1.1, 3.6, at.z + 0.1), Color(0.55, 0.42, 0.22), Vector3(0, 0, 25))  # a torn wire
 	for k in 8:
 		Props.box(self, Vector3(_rng.randf_range(0.4, 0.9), _rng.randf_range(0.3, 0.6), _rng.randf_range(0.4, 0.8)),
 				_at("breach") + Vector3(_rng.randf_range(-2.5, 2.5), 0.2, _rng.randf_range(0.6, 2.5)), C_PLATE.darkened(0.2),
@@ -438,11 +469,30 @@ func _thud_at(at: Vector3, db := -4.0) -> void:
 
 
 ## Rubble bursting out of the breach.
+## The rocks lying about (the heap, what flew when the machine burst out):
+## people stand clear of them.
+var rubble: Array = []
+
+
+## How far a floor point (global) is from the nearest rock lying about.
+func clear_of_rubble(at: Vector3) -> float:
+	var best := INF
+	for r in rubble:
+		if not is_instance_valid(r):
+			continue
+		var m := r as MeshInstance3D
+		var half := (m.mesh as BoxMesh).size * 0.5 if m.mesh is BoxMesh else Vector3(0.4, 0.4, 0.4)
+		var reach := maxf(half.x, half.z) * 1.1
+		best = minf(best, Vector2(at.x - m.global_position.x, at.z - m.global_position.z).length() - reach)
+	return best
+
+
 func _rubble_burst(at: Vector3) -> void:
 	for k in 12:
 		var chunk := Props.box(self, Vector3(_rng.randf_range(0.3, 0.8), _rng.randf_range(0.2, 0.5), _rng.randf_range(0.3, 0.7)),
 				at + Vector3(_rng.randf_range(-2.0, 2.0), _rng.randf_range(0.5, 4.5), 0.2), C_PLATE.darkened(_rng.randf_range(0.1, 0.3)))
 		var land := at + Vector3(_rng.randf_range(-3.0, 3.0), 0.2, _rng.randf_range(1.0, 4.0))
+		rubble.append(chunk)
 		var tween := chunk.create_tween().set_parallel()
 		tween.tween_property(chunk, "position", land, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tween.tween_property(chunk, "rotation", Vector3(_rng.randf_range(-2, 2), _rng.randf_range(-2, 2), 0), 0.6)
@@ -454,6 +504,27 @@ func _roar() -> void:
 
 
 ## The machine walks (tweened, its legs going) to a point over `seconds`.
+## While the machine is out (its scenes), nobody stands inside it: anyone
+## closer than its body and MACHINE_CLEAR is eased back out (a safety net;
+## the staging keeps them apart anyway).
+func _keep_clear_of_machine() -> void:
+	if machine == null or not is_instance_valid(machine) or not machine.is_inside_tree() or not field.in_scene:
+		return
+	var reach := machine.body_radius + MACHINE_CLEAR
+	for w in field.party:
+		var walker := w as Node3D
+		if walker == null or not is_instance_valid(walker):
+			continue
+		var d := walker.global_position - machine.global_position
+		d.y = 0.0
+		var gap := d.length() - machine.body_radius
+		machine_gap = minf(machine_gap, gap)
+		if d.length() < reach:
+			machine_nudges += 1
+			var out := d.normalized() if d.length() > 0.01 else Vector3.BACK
+			walker.global_position += out * (reach - d.length())
+
+
 func _machine_walk(to: Vector3, seconds: float) -> Tween:
 	var d := to - machine.position
 	d.y = 0.0
@@ -477,11 +548,18 @@ func _machine_face(point: Vector3, seconds := 0.5) -> void:
 	await tween.finished
 
 
-## The cutscene (Thiago, 23 Nov): the Haywire Automaton breaks through the
-## north wall and goes for Albert and Merlowe; Wyr draws it off and tells
-## them to run back to the camp (they hesitate; Wyr insists, their safety
-## comes first); they go east, Wyr west, the machine after Wyr. On into
-## the service corridor (the chase).
+## The cutscene (Thiago, 23 Nov; restaged 5 Dec): the Haywire Automaton
+## breaks through the north wall (a hole left in it); the party runs for the
+## way they came in and it cuts them off, then goes for Albert and Merlowe;
+## a marble from Wyr, off-screen (the camera on the machine and the two),
+## draws it off; Wyr tells them to run back to the camp (they hesitate;
+## Wyr insists); Wyr runs west with the machine after them while Albert and
+## Merlowe get out east. On into the service corridor (the chase).
+## Camera: low shots on the wall, a low wide shot as it breaks through,
+## alongside the run, close on the two when it turns on them.
+## Where the party stands as the assembly hall's scene starts (Wyr's
+## spot; the others beside them).
+const ASSEMBLY_MARK := Vector3(3.0, 0, 1.4)
 func _the_machine() -> void:
 	FieldState.set_flag("compound_broke_in")
 	var f := field
@@ -490,13 +568,25 @@ func _the_machine() -> void:
 	var al: FieldWalker = f.party[1]
 	var me: FieldWalker = f.party[2]
 	var breach := _at("breach")
-	f.frame([to_global(breach + Vector3(0, 0, 3))] + f.party_points())
+	var cam := f.camera
+	# (Thiago, 6 Dec) Onto their marks first, facing the north wall,
+	# however they came in: the shots are staged from here.
+	await f.walk_party_to(to_global(ASSEMBLY_MARK), to_global(Vector3(breach.x, 0, breach.z)))
+	# Low, from beside the party, up at the north wall.
+	var party_mid := to_local((al.global_position + me.global_position + wyr.global_position) / 3.0)
+	cam.hold_shot(to_global(party_mid + Vector3(2.2, 0.7, 2.6)), to_global(breach + Vector3(0, 2.6, 0)), 0.9)
 	await f.say("Merlowe", "It's louder in here. Closer.", "merlowe", me.figure, "worried")
+	# The thuds come along the wall; the camera on the wall, low.
+	cam.hold_shot(to_global(breach + Vector3(5.5, 0.8, 7.5)), to_global(breach + Vector3(-1.0, 2.4, 0)), 1.6)
 	for k in 3:
 		_thud_at(to_global(breach + Vector3(-6.0 + k * 3.0, 2.5, 0.4)), -2.0)
 		await get_tree().create_timer(0.7).timeout
+	# Close on the two.
+	cam.hold_shot(to_global(to_local((al.global_position + me.global_position) / 2.0) + Vector3(0.6, 1.3, -2.6)),
+			(al.global_position + me.global_position) / 2.0 + Vector3(0, 1.1, 0), 0.5)
 	await f.say("Albert", "It's right behind the wall...", "albert", al.figure, "stressed")
-	# It breaks through.
+	# It breaks through: a low wide shot of the wall.
+	cam.hold_shot(to_global(breach + Vector3(-3.0, 0.5, 9.0)), to_global(breach + Vector3(0, 2.4, 0)), 0.0)
 	_thud_at(to_global(breach + Vector3(0, 2.5, 0.4)), 2.0)
 	_breach_open()
 	_rubble_burst(breach)
@@ -504,38 +594,84 @@ func _the_machine() -> void:
 	FieldScene.music_hold = "panic"
 	Sfx.music("panic", false)
 	machine = Actor.make(self, HAYWIRE_SCENE, breach + Vector3(0, 0, -1.5), PI)
+	# Weapons out (Thiago, 5 Dec).
+	for w in f.party:
+		Actor.draw_weapon(w.figure, true, 0.45)
 	await _machine_walk(breach + Vector3(0, 0, 3.0), 1.6).finished
 	_roar()
-	f.frame([machine.global_position] + f.party_points())
-	await get_tree().create_timer(0.6).timeout
-	# It goes for Albert and Merlowe.
+	await get_tree().create_timer(0.5).timeout
+	# Back the way they came! The camera alongside; the machine, quicker,
+	# cuts across in front of the east door.
+	var cut_off := Vector3(8.6, 0, 0.4)
+	cam.hold_shot(to_global(Vector3(5.0, 2.2, 8.5)), to_global(Vector3(5.8, 1.0, -1.0)), 0.6)
+	# (Albert the nearer the south-east corner, so neither runs through
+	# the other on the way there: 6 Dec.)
+	al.run_to(to_global(Vector3(5.3, 0, 0.8)), 4.5)
+	me.run_to(to_global(Vector3(5.7, 0, -0.5)), 4.5)
+	wyr.run_to(to_global(Vector3(1.6, 0, 2.4)), 4.0)  # (Wyr, behind them)
+	# Along the north wall first, then down across the door: round them,
+	# not through them (Thiago, 5 Dec).
+	await _machine_walk(Vector3(cut_off.x, 0, -3.0), 0.95).finished
+	await _machine_walk(cut_off + Vector3(0.3, 0, -0.2), 0.45).finished
+	_thud_at(machine.global_position, 0.0)
+	f.face_toward(al.figure, machine.global_position)
+	f.face_toward(me.figure, machine.global_position)
+	f.face_toward(wyr.figure, machine.global_position)
+	# It turns on Albert and Merlowe and charges; they run, and end up
+	# backed into the south-east corner, the machine over them (Thiago,
+	# 5 Dec). The camera low in the south-west, Wyr out of the shot.
+	var corner := Vector3(6.2, 0, 8.4)
 	var pair := (al.global_position + me.global_position) / 2.0
-	await _machine_face(pair)
-	var toward := to_local(pair) - machine.position
-	toward.y = 0.0
-	_machine_walk(machine.position + toward.normalized() * 2.0, 1.0)
+	await _machine_face(pair, 0.35)
+	_roar()
+	al.run_to(to_global(corner + Vector3(-0.5, 0, 0.1)), 4.6)
+	me.run_to(to_global(corner + Vector3(0.5, 0, -0.2)), 4.6)
+	cam.hold_shot(to_global(Vector3(0.6, 3.0, 9.3)), to_global(corner + Vector3(0, 1.2, -1.4)), 0.8)
+	# (A beat later and a little slower than them, stopping well short: it
+	# never runs through them, Thiago 5 Dec.)
+	await get_tree().create_timer(0.35).timeout
+	await _machine_walk(corner + Vector3(0, 0, -3.3), 1.9).finished
+	_thud_at(machine.global_position, 0.0)
+	f.face_toward(al.figure, machine.global_position)
+	f.face_toward(me.figure, machine.global_position)
 	await f.say("Albert", "It's going for us!", "albert", al.figure, "stressed")
-	# Wyr draws its attention: a marble off its plates.
+	# A marble from off-screen pings off its plates.
 	f.face_toward(wyr, machine.global_position)
 	var dir := machine.global_position - wyr.global_position
 	dir.y = 0.0
+	Actor.gesture(wyr.figure, Actor.TOSS)
 	f.tools.throw_marble(f.tools.throw_from(), dir.normalized())
-	await get_tree().create_timer(0.35).timeout
+	await get_tree().create_timer(0.45).timeout
 	_sound(MineDecor.tone(1500.0, 0.05), -6.0)
 	await _machine_face(wyr.global_position)
+	# And there's Wyr.
+	cam.hold_shot(to_global(to_local(wyr.global_position) + Vector3(-1.2, 1.4, 2.4)), wyr.global_position + Vector3(0, 1.0, 0), 0.4)
 	await f.say("Wyr", "Over here!", "wyr", wyr.figure, "stern")
+	# All four, from the south-west corner (under the pipes): Wyr to the
+	# left, the machine in the middle, the two cornered to the right.
+	var mid4 := (machine.global_position + wyr.global_position + al.global_position + me.global_position) / 4.0
+	cam.hold_shot(to_global(Vector3(-3.0, 3.8, 9.4)), mid4 + Vector3(-1.2, 0.9, -0.8), 0.7)
 	await f.say("Wyr", "Albert, Merlowe, go! Back to the camp!", "wyr", wyr.figure, "stressed")
 	await f.say("Merlowe", "And leave you with that thing? No!", "merlowe", me.figure, "stern")
 	await f.say("Albert", "We can fight it together, Wyr!", "albert", al.figure, "stressed")
 	await f.say("Wyr", "I'll be fine. Getting you two out safe comes first. Go!", "wyr", wyr.figure, "stern")
 	await f.say("Merlowe", "...You'd better come back to us, Wyr.", "merlowe", me.figure, "sad")
 	await f.say("Albert", "We'll bring help. Hold on!", "albert", al.figure, "worried")
-	# They run east; Wyr west, the machine after Wyr.
-	var east := to_global(_at("door_east"))
-	al.run_to(east, 4.5)
-	me.run_to(east + Vector3(0, 0, 0.7), 4.5)
+	# Wyr runs west, the machine after them; once it's turned away, the two
+	# run round it and out east. A high wide shot of them parting.
+	cam.hold_shot(to_global(Vector3(2.0, 4.4, 9.5)), to_global(Vector3(1.0, 0.5, 0.5)), 0.8)
 	var west := to_global(_at("door_west"))
 	_machine_walk(to_local(west) + Vector3(5.0, 0, 0), machine.position.distance_to(to_local(west)) / 3.2)
+	var east := to_global(_at("door_east"))
+	var round_it := to_global(Vector3(9.5, 0, 3.0))
+	(func():
+		await get_tree().create_timer(0.6).timeout
+		await al.run_to(round_it, 4.5)
+		al.run_to(east, 4.5)).call()
+	(func():
+		await get_tree().create_timer(0.75).timeout
+		await me.run_to(round_it + Vector3(0.6, 0, 0.6), 4.5)
+		me.run_to(east + Vector3(0, 0, 0.7), 4.5)).call()
 	await wyr.run_to(west, 4.6)
 	await f._fade_to(1.0)
 	f.part_ways(1)
@@ -739,6 +875,7 @@ func _sorting() -> void:
 				a.process_mode = Node.PROCESS_MODE_DISABLED
 				a.global_position = to_global(plate_at)
 			else:
+				a.knock_along_track = true
 				a.stunned.connect(_on_sorter_knocked)
 	# Railing posts along the walkway's edge (marbles roll under the rail).
 	for k in 10:
@@ -755,7 +892,9 @@ func _on_sorter_knocked(e: FieldEnemy) -> void:
 	var plate_at: Vector3 = SPURS[i][1]
 	var at := to_local(e.global_position)
 	var spur_dir := (plate_at - Vector3(spur_x, 0, at.z)).normalized()
-	if absf(at.x - spur_x) > 0.8 or e._knock.normalized().dot(spur_dir) < -0.2:
+	# (The marble's own way: the knock itself only runs along the groove.)
+	var hit: Vector3 = e.get_meta("hit_dir", e._knock.normalized())
+	if absf(at.x - spur_x) > 0.8 or hit.dot(spur_dir) < -0.2:
 		return  # (just stunned: it'll carry on)
 	sort_plates[i][2] = true
 	FieldState.set_flag("sort_plate_%d" % i)
@@ -778,6 +917,11 @@ func _on_sorter_knocked(e: FieldEnemy) -> void:
 			])
 
 
+## (Tests) The intro: how far the stopped automaton's cone ended up off Wyr
+## (degrees).
+var intro_cone_error := INF
+
+
 ## A round automaton's alarm: a sentry comes out of the alcove and the
 ## party has to fight it; once it's beaten, nothing's left to answer.
 func _on_alarm(_who: FieldEnemy) -> void:
@@ -790,6 +934,17 @@ func _on_alarm(_who: FieldEnemy) -> void:
 		_banter([[1, "Albert", "It's calling for help... and there's nothing left to answer.", "albert", "worried"]])
 
 
+## The round automatons roll on again after the intro.
+func _unfreeze_automatons() -> void:
+	if not intro_frozen:
+		return
+	intro_frozen = false
+	for b in automatons:
+		if is_instance_valid(b):
+			b.hold = false
+			b.process_mode = Node.PROCESS_MODE_INHERIT
+
+
 ## The sentry comes out and the fight starts (from the intro, or a later
 ## alarm while it's still in there).
 func _sentry_attacks(in_scene: bool) -> void:
@@ -799,8 +954,12 @@ func _sentry_attacks(in_scene: bool) -> void:
 	await _open_alcove(f.leader.global_position)
 	f.frame([sentry.global_position] + f.party_points())
 	await f.say("Albert", "The wall... something's coming out of it!", "albert", f.party[1].figure, "surprised")
+	# Weapons out (Thiago, 5 Dec).
+	for w in f.party:
+		Actor.draw_weapon(w.figure, true, 0.45)
 	await f.say("Merlowe", "It called for help. Get ready!", "merlowe", f.party[2].figure, "stern")
 	await f.scene_end()
+	_unfreeze_automatons()
 	f.start_set_fight([{"scene": SENTRY_SCENE, "pos": sentry.global_position, "facing": sentry.rotation.y,
 			"name": "IntakeSentry"}], {"kind": "intake_sentry", "can_escape": false})
 
@@ -814,9 +973,28 @@ func _intake_intro() -> void:
 	var f := field
 	for a in automatons:
 		a.calm_left = 9999.0  # (only the scene decides who notices)
-		a.process_mode = Node.PROCESS_MODE_DISABLED  # (everything holds still for the scene)
 	await f.scene_begin()
 	f.talk_ui.skippable = false  # (Thiago, 23 Nov: it has to play out as staged)
+	# (Thiago, 5 Dec) The whole room is a scene up to the fight, to show how
+	# they work: first a look at them rolling their circuit, each sight cone
+	# sweeping the floor ahead of it.
+	var nearest_a: RoundAutomaton = automatons[0]
+	for b in automatons:
+		if b.global_position.distance_to(f.leader.global_position) < nearest_a.global_position.distance_to(f.leader.global_position):
+			nearest_a = b
+	var watch_at := nearest_a.global_position
+	f.camera.hold_shot(watch_at + Vector3(0, 5.5, 4.5), watch_at, 0.8)
+	var watched := 0.0
+	while watched < 2.6:
+		await get_tree().process_frame
+		watched += get_process_delta_time()
+		f.camera.hold_shot(nearest_a.global_position + Vector3(0, 5.5, 4.5), nearest_a.global_position, 0.0)
+	# (Thiago, 6 Dec) From the first line on they hold still on their track
+	# (one rolling past mid-talk broke the scene); only the one that spots
+	# the party moves. They roll on once the scene's over.
+	for b in automatons:
+		b.process_mode = Node.PROCESS_MODE_DISABLED
+	intro_frozen = true
 	f.frame(automatons.map(func(a): return a.global_position) + f.party_points())
 	await f.say("Merlowe", "They're moving. On their own... after all this time.", "merlowe", f.party[2].figure, "surprised")
 	await f.say("Albert", "Round ones, keeping to that track. Like they're still on duty.", "albert", f.party[1].figure, "worried")
@@ -827,21 +1005,26 @@ func _intake_intro() -> void:
 		if b.global_position.distance_to(f.leader.global_position) < a.global_position.distance_to(f.leader.global_position):
 			a = b
 	a.process_mode = Node.PROCESS_MODE_DISABLED
-	var to := f.leader.global_position - a.global_position
-	to.y = 0.0
-	var head := a.get_node_or_null("Model/Eye") as Node3D
+	# The head turns, and its sight cone swings round with it onto them.
 	var turn := create_tween()
-	turn.tween_method(func(y: float):
-		a.facing = y
-		if head:
-			head.rotation.y = y, a.facing, a.facing + wrapf(atan2(-to.x, -to.z) - a.facing, -PI, PI), 0.6).set_trans(Tween.TRANS_SINE)
+	var from_yaw := a.facing
+	turn.tween_method(func(k: float):
+		# (Aimed at where Wyr is now: they may still be stepping in.)
+		var now := f.leader.global_position - a.global_position
+		a.look_toward(lerp_angle(from_yaw, atan2(-now.x, -now.z), k)), 0.0, 1.0, 0.8).set_trans(Tween.TRANS_SINE)
 	f.frame([a.global_position] + f.party_points())
 	await f.say("Albert", "It's stopped... it's looking right at us!", "albert", f.party[1].figure, "stressed")
 	if turn.is_running():
 		await turn.finished
+	# (Tests) How far its cone points off Wyr once it's turned.
+	var at_wyr := f.leader.global_position - a.global_position
+	intro_cone_error = rad_to_deg(Vector3(-sin(a.facing), 0, -cos(a.facing)).angle_to(Vector3(at_wyr.x, 0, at_wyr.z).normalized()))
+	if a._cone:
+		intro_cone_error = maxf(intro_cone_error, rad_to_deg(absf(wrapf(a._cone.rotation.y - a.facing, -PI, PI))))
 	# Wyr throws, without thinking: it's only stunned (no knock off the
 	# track).
 	f.face_toward(f.leader, a.global_position)
+	a.hold = true  # (only stunned and turned: it doesn't roll off mid-scene)
 	a.process_mode = Node.PROCESS_MODE_INHERIT
 	a.calm_left = 9999.0
 	a.state = FieldEnemy.State.UNAWARE
@@ -870,8 +1053,7 @@ func _intake_intro() -> void:
 	intro_running = false
 	f.talk_ui.skippable = true
 	for b in automatons:
-		b.calm_left = 3.0
-		b.process_mode = Node.PROCESS_MODE_INHERIT
+		b.calm_left = 3.0  # (still held: they roll on after the scene)
 	await _sentry_attacks(true)
 
 
@@ -902,10 +1084,20 @@ func field_enter(f: FieldScene) -> void:
 var _intake_wait := 0.0
 
 
+## (Tests) The closest anyone came to the machine in its scenes (edge to
+## edge), and how often the guard below had to step in.
+var machine_gap := INF
+var machine_nudges := 0
+## Room left between the machine's body and a person (Thiago, 5 Dec: it
+## mustn't walk into them).
+const MACHINE_CLEAR := 0.45
+
+
 func _process(delta: float) -> void:
 	super._process(delta)
 	if field == null or field.leader == null:
 		return
+	_keep_clear_of_machine()
 	if kind == "intake" and not FieldState.flag("compound_intake_seen") and not field.in_scene and not field.changing:
 		_intake_wait += delta
 		if _intake_wait > 0.3:
@@ -923,7 +1115,10 @@ func _process(delta: float) -> void:
 				t.tween_property(p, "rotation:z", _rng.randf_range(-0.5, 0.5), 0.45)
 	if field.in_scene or field.changing:
 		return
-	if kind == "junction" and not FieldState.flag("compound_junction_seen") and to_local(field.leader.global_position).x < 2.0:
+	# (Once the party's in, not still in the doorway: there the balloon
+	# covered them; Thiago's screenshot tour, 7 Dec.)
+	if kind == "junction" and not FieldState.flag("compound_junction_seen") and to_local(field.leader.global_position).x < 1.0 \
+			and field.party.all(func(p): return to_local(p.global_position).x < 3.4):
 		FieldState.set_flag("compound_junction_seen")
 		_banter([
 			[2, "Merlowe", "That shutter's not moving. Three little lamps over it, all red.", "merlowe", "worried"],
@@ -1001,10 +1196,10 @@ func _flicker_on() -> void:
 ## Lines by Claude (Thiago to review).
 
 const HEAP := Vector3(0, 0, -2.0)
-## Where Wyr drops the helmet (to their right, a little ahead), and how it
-## lies there (on its side).
+## Where the helmet lies after the fight (tossed in it: HelmetOff), and
+## how (on its side).
 const HELMET_AT := Vector3(2.75, 0, 2.3)
-const HELMET_LIES := Vector3(0, 40, 80)
+const HELMET_LIES := HelmetOff.LIES
 const MACHINE_AT := Vector3(0, 0, -5.0)
 
 
@@ -1013,9 +1208,9 @@ func _lower() -> void:
 	_service_door()
 	# The heap of floor that came down with them; the hole far above.
 	for k in 16:
-		Props.box(self, Vector3(_rng.randf_range(0.5, 1.4), _rng.randf_range(0.25, 0.6), _rng.randf_range(0.5, 1.2)),
+		rubble.append(Props.box(self, Vector3(_rng.randf_range(0.5, 1.4), _rng.randf_range(0.25, 0.6), _rng.randf_range(0.5, 1.2)),
 				HEAP + Vector3(_rng.randf_range(-3.0, 3.0), _rng.randf_range(0.1, 0.4), _rng.randf_range(-2.0, 2.0)),
-				C_CONCRETE.darkened(_rng.randf_range(0.0, 0.3)), Vector3(_rng.randf_range(-25, 25), _rng.randf_range(0, 180), _rng.randf_range(-25, 25)))
+				C_CONCRETE.darkened(_rng.randf_range(0.0, 0.3)), Vector3(_rng.randf_range(-25, 25), _rng.randf_range(0, 180), _rng.randf_range(-25, 25))))
 	var hole := OmniLight3D.new()
 	hole.light_color = Color(0.7, 0.75, 0.8)
 	hole.light_energy = 0.5
@@ -1113,29 +1308,32 @@ func landing(f: FieldScene) -> void:
 	var base_y := wyr.position.y
 	wyr.rotation.x = LIE_TILT
 	wyr.position.y = base_y + LIE_LIFT
+	# Limbs slack where they lie (not a plank; Thiago, 29 Nov). The sword's
+	# away (the hand that would hold it holds the broken arm; drawn when the
+	# machine climbs out).
+	Actor.sheathe(wyr)
+	Actor.lie(wyr)
+	if wyr.anim:
+		wyr.anim.snap_extra()
 	f.frame([wyr.global_position, to_global(HEAP)], 0.0, Vector3(0.6, 0, 1))
 	await get_tree().create_timer(1.2).timeout
 	await f._fade_to(0.0)
 	await get_tree().create_timer(1.0).timeout
-	var up := create_tween()
-	up.tween_property(wyr, "rotation:x", LIE_TILT * 0.55, 1.4).set_trans(Tween.TRANS_SINE)  # propped up
-	up.parallel().tween_property(wyr, "position:y", base_y + LIE_LIFT * 0.6, 1.4)
-	up.tween_interval(0.5)
-	up.tween_callback(func(): Actor.kneel(wyr))
-	up.tween_property(wyr, "rotation:x", 0.0, 1.2).set_trans(Tween.TRANS_SINE)  # onto a knee
-	up.parallel().tween_property(wyr, "position:y", base_y, 1.2)
-	up.tween_property(wyr, "rotation:z", 0.08, 0.35).set_trans(Tween.TRANS_SINE)  # a sway
-	up.tween_property(wyr, "rotation:z", -0.05, 0.4).set_trans(Tween.TRANS_SINE)
-	up.tween_property(wyr, "rotation:z", 0.0, 0.3)
-	up.tween_interval(0.3)
-	up.tween_callback(func(): Actor.kneel(wyr, false))
-	up.tween_interval(0.9)
-	await up.finished
+	# (Thiago, 5 Dec: they used to rise diagonally, stiff, pivoting at the
+	# feet.) Knees drawn up where they lie, then they sit up, a beat sitting
+	# on the floor holding the arm, then they get up onto their feet.
+	await _sit_up_from_lying(wyr, base_y)
+	await get_tree().create_timer(0.7).timeout
+	_stand_from_floor(wyr)
+	await get_tree().create_timer(0.9).timeout
+	Actor.hold_arm(wyr)  # (still holding the arm)
+	await get_tree().create_timer(0.6).timeout
 	await f.say("Wyr", "...Ow.", "wyr", wyr, "stressed")
 	await f.say("Wyr", "My arm... I can't lift it.", "wyr", wyr, "worried")
 	f.face_toward(wyr, to_global(_at("from_fall") + Vector3(0.9, 0, 0.6)))
 	await get_tree().create_timer(0.4).timeout
 	await f.say("Wyr", "And the shield's in pieces. Great.", "wyr", wyr, "sad")
+	Actor.hold_arm(wyr, false)
 	# The heap shifts; the machine climbs out.
 	_thud_at(to_global(HEAP))
 	await get_tree().create_timer(0.5).timeout
@@ -1151,7 +1349,9 @@ func landing(f: FieldScene) -> void:
 	await _machine_walk(MACHINE_AT + Vector3(0, 0, 3.0), 1.2).finished
 	await f.say("Wyr", "No, no, no... you too?", "wyr", wyr, "surprised")
 	await f.say("Wyr", "...Okay. Okay.", "wyr", wyr, "stressed")
-	await _helmet_off(f, wyr)
+	# The sword out, the cracked helmet still on (it comes off after Aurora,
+	# right before the fight's second part: HelmetOff; Thiago, 30 Nov).
+	Actor.draw_weapon(wyr, true, 0.55)  # (a draw you see: Thiago, 5 Dec)
 	f.frame([wyr.global_position, machine.global_position + Vector3(0, 2.5, 0)], 1.2, Vector3(0.6, 0, 1))
 	await get_tree().create_timer(1.3).timeout
 	await f.say("Wyr", "C-come on, then! Come at me!", "wyr", wyr, "stern")
@@ -1175,6 +1375,8 @@ func _haywire_after() -> void:
 	# Calm after the fight (Thiago, 23 Nov), on up the service way.
 	FieldScene.music_hold = "relief"
 	Sfx.music("relief")
+	# The sword away before the scene (Thiago, 6 Dec): the machine's down.
+	Actor.sheathe(f.leader.figure)
 	await f.scene_begin()
 	var wyr := f.leader.figure
 	# Wyr stands a few steps from the fallen machine, on the open side
@@ -1183,7 +1385,27 @@ func _haywire_after() -> void:
 	var out := to_global(Vector3.ZERO) - machine.global_position
 	out.y = 0.0
 	out = out.normalized() if out.length() > 0.5 else Vector3(0, 0, 1)
+	# (Thiago, 5 Dec: not in among the rocks.) Of the spots around the
+	# machine at that distance, the open side first, the one clearest of
+	# the rubble, still in the room.
 	var stand := machine.global_position + out * AFTER_GAP
+	var best_clear := -INF
+	for k in 24:
+		var a := deg_to_rad(k * 15.0) * (1 if k % 2 == 0 else -1) * 0.5
+		for gap in [AFTER_GAP, AFTER_GAP + 0.6, AFTER_GAP + 1.2]:
+			var p: Vector3 = machine.global_position + out.rotated(Vector3.UP, a) * gap
+			var local := to_local(p)
+			if not f.room.battle_area.has_point(Vector2(local.x, local.z)):
+				continue
+			var c := minf(clear_of_rubble(p), 0.6) - absf(a) * 0.05
+			if c > best_clear + 0.01:
+				best_clear = c
+				stand = p
+		if best_clear >= 0.55:
+			break
+	out = stand - machine.global_position
+	out.y = 0.0
+	out = out.normalized()
 	stand.y = f.leader.global_position.y
 	f.leader.place(stand, atan2(out.x, out.z))
 	f.face_toward(wyr, machine.global_position)
@@ -1207,116 +1429,60 @@ func _haywire_after() -> void:
 	await f.scene_end()
 
 
-## The right arm's poses taking the helmet off (degrees, as FigureAnim's
-## extra): the hand at the helmet, lifted off, held out to the side, a
-## wind-up and the toss.
-const ARM_AT_HELM := Vector3(-150, 0, -30)
-const ARM_LIFTED := Vector3(-170, 0, -22)
-const ARM_HOLD_OUT := Vector3(-75, 0, -50)
-const ARM_WIND := Vector3(-100, 0, -30)
-const ARM_FLING := Vector3(-35, 0, -80)
+## Wyr propped up after the fall: the right arm back, the hand on the floor
+## behind, the elbow nearly straight taking the weight; the broken left arm
+## across the belly; the left knee drawn up, the right leg out.
+## How high Wyr sits on the floor (the hips), after the fall.
+const FLOOR_SEAT := 0.12
 
 
-## A point at Wyr's right hand, moving with the arm (the sword's away at
-## the hip, so not the sword's own node: where it sits in the hand).
-func _right_hand(wyr: Combatant) -> Node3D:
-	var weapon := wyr.find_child("WeapR", true, false) as Node3D
-	var arm: Node3D = null
-	var at := Transform3D.IDENTITY
-	if weapon and weapon.has_meta("hand"):
-		var was: Array = weapon.get_meta("hand")
-		arm = was[0]
-		at = was[1]
-	elif weapon:
-		arm = weapon.get_parent()
-		at = weapon.transform
-	if arm == null:
-		arm = wyr.find_child("ArmR", true, false) as Node3D
-	if arm == null:
-		return null
-	var grip := Node3D.new()
-	grip.name = "HelmGrip"
-	arm.add_child(grip)
-	grip.position = at.origin
-	return grip
-
-
-## Moves Wyr's right arm to a pose over some seconds (awaitable).
-func _arm_to(wyr: Combatant, to: Vector3, seconds: float) -> void:
-	if not (is_instance_valid(wyr) and wyr.anim):
+## From flat on their back to sitting on the floor: the knees come up (the
+## hips staying where they are), then the body rises round the hips.
+func _sit_up_from_lying(wyr: Combatant, base_y: float) -> void:
+	if not wyr.anim:
+		wyr.rotation.x = 0.0
+		wyr.position.y = base_y
 		return
-	var from: Vector3 = wyr.anim.extra.get("ArmR", Vector3.ZERO)
-	var t := create_tween()
-	t.tween_method(func(v: Vector3):
-		if is_instance_valid(wyr) and wyr.anim:
-			wyr.anim.extra["ArmR"] = v, from, to, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	await t.finished
+	var chest := wyr.anim.joints.get("Chest") as Node3D
+	var hips_before: Vector3 = chest.global_position if chest else wyr.global_position
+	Actor.lie(wyr, false)
+	for key in ["ArmR", "ForearmR", "ArmL", "ForearmL", "Head"]:
+		wyr.anim.extra.erase(key)
+	Actor.sit(wyr, true, FLOOR_SEAT)
+	wyr.anim._seq = {}  # (no settling lean: they're lying down)
+	wyr.anim.snap_extra()
+	wyr.anim._process(0.0)  # (the new pose now, to measure where the hips went)
+	if chest:
+		wyr.global_position += hips_before - chest.global_position  # (the hips stay put)
+	await get_tree().create_timer(0.5).timeout
+	# Up round the hips: the root (under the hips now) is the pivot.
+	var up := create_tween().set_parallel()
+	up.tween_property(wyr, "rotation:x", 0.0, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	up.tween_property(wyr, "position:y", base_y, 1.3).set_trans(Tween.TRANS_SINE)
+	await up.finished
+	Actor.hold_arm(wyr)
 
 
-## The helmet off (Thiago, 23 Nov): close on Wyr's face. The good hand
-## (the left arm's broken) comes up and lifts the cracked helmet slowly
-## off, the ears falling free; a breath; held out to the side, then tossed
-## away, and it hits the floor
-## with a clank, rolling onto its side. Off for the rest of the Prologue.
-func _helmet_off(f: FieldScene, wyr: Combatant) -> void:
-	var head := WyrGear.helm_point(wyr)
-	var fwd := -wyr.global_basis.z
-	fwd.y = 0.0
-	fwd = fwd.normalized()
-	var right := wyr.global_basis.x.normalized()
-	f.camera.hold_shot(head + fwd * 1.5 + right * 0.45 - Vector3(0, 0.15, 0), head - Vector3(0, 0.12, 0), 1.0)
-	Actor.sheathe(wyr)  # (the sword away: the one good hand's needed)
-	await get_tree().create_timer(1.4).timeout
-	# The hand up to the helmet (Thiago, 23 Nov: the hand holds it and
-	# tosses it; it used to float off on its own).
-	await _arm_to(wyr, ARM_AT_HELM, 0.6)
-	var helm := WyrGear.take_off(wyr)
-	var hand := _right_hand(wyr)
-	if hand:
-		helm.reparent(hand, true)  # (in the hand from here: it goes where the hand goes)
-	# The ears tucked under it, falling free as it lifts.
-	var ears := WyrGear.ears(wyr)
-	var hang: Array = ears.map(func(e): return (e as Node3D).rotation.z)
-	for k in ears.size():
-		(ears[k] as Node3D).rotation.z = hang[k] * 0.2
-	var free := create_tween().set_parallel()
-	for k in ears.size():
-		free.tween_property(ears[k], "rotation:z", hang[k], 0.9).set_delay(0.7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	await _arm_to(wyr, ARM_LIFTED, 1.5)
-	await get_tree().create_timer(0.7).timeout
-	# Down and out to the side, a look at it; then tossed away to the right.
-	await _arm_to(wyr, ARM_HOLD_OUT, 0.8)
-	await get_tree().create_timer(0.6).timeout
-	await _arm_to(wyr, ARM_WIND, 0.2)
-	_arm_to(wyr, ARM_FLING, 0.16)
-	await get_tree().create_timer(0.08).timeout
-	helm.reparent(self, true)  # (let go)
-	var land := to_global(HELMET_AT) + Vector3(0, 0.12, 0)
-	var from := helm.global_position
-	var spin_from := helm.rotation_degrees
-	var arc := create_tween()
-	arc.tween_method(func(k: float):
-		if not is_instance_valid(helm):
-			return
-		var p := from.lerp(land, k)
-		p.y += sin(k * PI) * 0.45
-		helm.global_position = p
-		helm.rotation_degrees = spin_from.lerp(HELMET_LIES * 0.6 + Vector3(0, 0, 160), k), 0.0, 1.0, 0.6)
-	await arc.finished
-	_arm_to(wyr, Vector3.ZERO, 0.6)
-	Sfx.play("enemy_defend")
-	var roll := create_tween().set_parallel()
-	roll.tween_property(helm, "rotation_degrees", HELMET_LIES, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	roll.tween_property(helm, "global_position:y", land.y + 0.05, 0.12)
-	roll.chain().tween_property(helm, "global_position:y", land.y, 0.2).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	await roll.finished
-	Sfx.play("land_light")
-	wyr.anim.extra.erase("ArmR")
-	FieldState.set_flag("helmet_off")
-	await get_tree().create_timer(0.4).timeout
-	Actor.sheathe(wyr, false)
-	Sfx.play("draw_blade")
-	await get_tree().create_timer(0.7).timeout
+## From sitting on the floor up onto their feet (a lean forward, then up).
+func _stand_from_floor(wyr: Combatant) -> void:
+	Actor.hold_arm(wyr, false)
+	Actor.sit(wyr, false)
+	Actor.hold_arm(wyr)
+
+
+func _propped(wyr: Combatant) -> void:
+	if not wyr.anim:
+		return
+	wyr.anim.extra["ArmR"] = Vector3(48, 0, 22)
+	wyr.anim.extra["ForearmR"] = Vector3(-8, 0, 0)
+	wyr.anim.extra["ArmL"] = Vector3(-30, 0, 24)
+	wyr.anim.extra["ForearmL"] = Vector3(-85, 0, 0)
+	wyr.anim.extra["LegL"] = Vector3(-45, 0, -4)
+	wyr.anim.extra["ShinL"] = Vector3(70, 0, 0)
+	wyr.anim.extra["LegR"] = Vector3(-8, 0, 4)
+	wyr.anim.extra["ShinR"] = Vector3(10, 0, 0)
+	wyr.anim.extra["Chest"] = Vector3(12, 0, 0)
+	wyr.anim.extra["Head"] = Vector3(14, 0, 0)
 
 
 # --- The way out (the ending) ------------------------------------------------
@@ -1390,7 +1556,7 @@ func _shaft_enter(f: FieldScene) -> void:
 		return
 	FieldState.set_flag("shaft_seen")
 	await get_tree().create_timer(0.6).timeout
-	if f == null or not is_inside_tree() or f.in_scene:
+	if f == null or not is_inside_tree() or f.in_scene or f.changing:
 		return
 	await f.scene_begin()
 	await f.say("Aurora", "Up, then. Take it slowly.", "aurora", null)

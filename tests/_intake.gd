@@ -10,6 +10,7 @@ extends SceneTree
 # round automaton stuns it; a swing at one knocks it back (no fight); one
 # that sees the party beeps, but nothing's left to answer.
 var t := 0.0
+var cone_err := INF
 var step := 0
 var fails := 0
 var f: FieldScene
@@ -20,6 +21,8 @@ var stunned_seen := false
 var knocked := 0.0
 var round_at := Vector3.ZERO
 const R := "res://scenes/field/rooms/"
+var held_from: Array = []
+var drift := 0.0
 func check(c, l):
 	print(("OK   " if c else "FAIL ") + l)
 	if not c: fails += 1
@@ -64,11 +67,14 @@ func _process(d) -> bool:
 			start_pos = dec.automatons.map(func(a): return a.global_position)
 			next()
 		1:
-			if t < 1.0: return false
+			if t < 1.0 or not f.camera.shot_on:
+				if t < 4.0: return false
 			var dec = decor()
 			check(FieldState.flag("compound_intake_seen") and f.in_scene, "coming in: the scene, straight away (Wyr can't walk off)")
-			var still: bool = dec.automatons.all(func(a): return a.process_mode == Node.PROCESS_MODE_DISABLED or a.global_position.distance_to(start_pos[dec.automatons.find(a)]) < 3.6)
-			check(still, "the automatons hold still for it (none leaves the track)")
+			# (Thiago, 5 Dec) It opens on them rolling their circuit, cones
+			# sweeping: the scene shows how they work.
+			var rolled: bool = dec.automatons.any(func(a): return a.global_position.distance_to(start_pos[dec.automatons.find(a)]) > 0.5)
+			check(rolled and f.camera.shot_on, "the scene opens on them rolling their circuit, the camera on them")
 			next()
 		2:
 			if not f.in_scene and t < 2.0: return false
@@ -76,6 +82,15 @@ func _process(d) -> bool:
 			next()
 		3:
 			var dec = decor() if is_instance_valid(f) and f.room else null
+			if dec:
+				cone_err = minf(cone_err, dec.intro_cone_error)
+			# (6 Dec) Held still on their track from Merlowe's first line.
+			if dec and said("moving. On their own"):
+				if held_from.is_empty():
+					for a in dec.automatons:
+						held_from.append(a.global_position)
+				for i in dec.automatons.size():
+					drift = maxf(drift, dec.automatons[i].global_position.distance_to(held_from[i]))
 			for a in (dec.automatons if dec else []):
 				if a.is_stunned():
 					if not stunned_seen:
@@ -85,6 +100,8 @@ func _process(d) -> bool:
 			b = find(BattleArena)
 			if b == null: return false
 			check(said("moving. On their own") and said("still on duty") and said("looking right at us"), "Merlowe and Albert see them; one stops and looks at them")
+			check(cone_err < 10.0, "it turns its head and its sight cone swings round with it onto the party (%.1f° off)" % cone_err)
+			check(not held_from.is_empty() and drift < 0.1, "from the first line on they hold still on their track (moved %.2f)" % drift)
 			check(stunned_seen and knocked < 0.1, "Wyr's marble stuns it, and it stays on its track (moved %.2f)" % knocked)
 			check(said("You hit it") and said("more than plates"), "the party sees the marble can do that")
 			check(said("coming out of it") and said("called for help"), "it calls a sentry out of the wall")
@@ -93,7 +110,7 @@ func _process(d) -> bool:
 			if t < 1.0: return false
 			check(b.enemies.size() == 1 and b.enemies[0].display_name == "Defective Sentry", "the fight: the Defective Sentry")
 			var e: Combatant = b.enemies[0]
-			check(e.max_hp <= 120 and e.skills.size() == 1 and e.skills[0].damage <= 10, "it goes down fast, hits softly (HP %d, %d skill)" % [e.max_hp, e.skills.size()])
+			check(e.max_hp <= 120 and e.skills.all(func(k): return k.damage <= 14), "it goes down fast, hits softly (HP %d, %d moves, none over 14)" % [e.max_hp, e.skills.size()])
 			check(not e.skills.any(func(k): return k.kind == 2 or k.kind == 3), "no Defend or Parry")
 			check(not b.field_director.fight.can_escape and b.timeline_bar.simple, "no escaping; before Aurora (the plain bar)")
 			for x in b.enemies:
@@ -118,32 +135,17 @@ func _process(d) -> bool:
 			if not FieldState.flag("compound_intake_after") or t < 9.0:
 				if t < 12.0: return false
 			check(FieldState.flag("compound_intake_after"), "the party's few words after")
-			# A marble at a round automaton (no scene): stunned, no fight.
-			var a: RoundAutomaton = decor().automatons[0]
-			a.calm_left = 0.0
-			f.leader.place(a.global_position + Vector3(0, 0, 3.0), 0.0)
-			var from: Vector3 = a.global_position + Vector3(0, 0.06, 1.2)
-			round_at = a.global_position
-			f.tools.throw_marble(from, Vector3(0, 0, -1))
+			# The fight's won: the round automatons are switched off (Thiago,
+			# 5 Dec): still, their sight gone; a marble does nothing to them.
+			var autos: Array = decor().automatons
+			check(autos.size() > 0 and autos.all(func(a): return a.off and not a._cone.visible), "the fight won, the round automatons switch off")
+			var a: RoundAutomaton = autos[0]
+			f.tools.throw_marble(a.global_position + Vector3(0, 0.06, 1.2), Vector3(0, 0, -1))
 			next()
 		8:
+			if t < 1.0: return false
 			var a: RoundAutomaton = decor().automatons[0]
-			if not a.is_stunned() and t < 1.0: return false
-			check(a.is_stunned() and not a._cone.visible, "a marble stuns a round automaton (its sight goes out)")
-			check(find(BattleArena) == null and not f.in_scene, "and no fight")
-			next()
-		9:
-			var a: RoundAutomaton = decor().automatons[0]
-			if a.is_stunned() and t < 4.0: return false
-			check(not a.is_stunned(), "it comes round after a moment")
-			# It sees the party: beeps, but nothing's left to answer.
-			a.calm_left = 0.0
-			a._alarm_wait = 0.0
-			a._sound_alarm()
-			next()
-		10:
-			if t < 0.5: return false
-			check(FieldState.flag("compound_alarm_empty") and find(BattleArena) == null, "a later alarm: nothing left to answer it")
+			check(not a.is_stunned() and find(BattleArena) == null and not f.in_scene, "a marble does nothing to one that's off, and no fight")
 			print("FAILS: ", fails)
 			quit()
 			return true

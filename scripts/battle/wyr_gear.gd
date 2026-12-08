@@ -19,10 +19,12 @@ static func _box_is(mi: MeshInstance3D, size: Vector3) -> bool:
 	return mi.mesh is BoxMesh and (mi.mesh as BoxMesh).size.is_equal_approx(size)
 
 
-## The shield's three boxes (the kite, the cross's two bars).
+## The shield's boxes: the kite, and the Empire's crest on it (the star's
+## arms and the ring's segments; Thiago, 6 Dec).
 static func _shield(fig: Node) -> Array:
 	return _meshes(fig).filter(func(mi): return _box_is(mi, Vector3(0.07, 0.62, 0.44)) \
-			or _box_is(mi, Vector3(0.08, 0.5, 0.07)) or _box_is(mi, Vector3(0.08, 0.07, 0.34)))
+			or _box_is(mi, Vector3(0.075, 0.18, 0.18)) or _box_is(mi, Vector3(0.08, 0.06, 0.06)) \
+			or _box_is(mi, Vector3(0.075, 0.03, 0.095)))
 
 
 ## The helmet's plume (a box in the class colour on top).
@@ -37,9 +39,15 @@ static func _eyes(fig: Node) -> Array:
 ## The left arm (where the shield was, and where Aurora goes).
 static func _left_arm(fig: Node) -> MeshInstance3D:
 	# (The forearm, now the arm bends at the elbow: its lower half.)
+	# (Its length depends on where the hand is: the sleeve's the long box.)
+	var best: MeshInstance3D = null
 	for mi in _meshes(fig):
-		if _box_is(mi, Vector3(0.13, 0.25, 0.14)) and mi.get_parent().name == "ForearmL":
-			return mi
+		if mi.get_parent().name == "ForearmL" and mi.mesh is BoxMesh:
+			var size := (mi.mesh as BoxMesh).size
+			if absf(size.x - 0.13) < 0.005 and absf(size.z - 0.14) < 0.005 and size.y > 0.18 and (best == null or size.y > (best.mesh as BoxMesh).size.y):
+				best = mi
+	if best:
+		return best
 	for mi in _meshes(fig):
 		if _box_is(mi, Vector3(0.13, 0.46, 0.14)) and mi.get_parent().name == "ArmL":
 			return mi

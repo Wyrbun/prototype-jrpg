@@ -28,6 +28,9 @@ const RENDERERS := ["vulkan", "d3d12"]
 const RENDERER_NAMES := {"vulkan": "Vulkan", "d3d12": "Direct3D 12"}
 const RENDERER_OVERRIDE := "user://renderer.cfg"
 static var _renderer := "vulkan"
+## Debug (off by default; Thiago, 7 Dec): shows the New Game page's
+## "Jump to a chapter" list, for testing. Hidden from players otherwise.
+static var _debug := false
 ## Whether Options lists the renderer (Windows; tests switch it on).
 static var renderer_row := OS.get_name() == "Windows"
 
@@ -66,22 +69,110 @@ static func set_screen_filter(which: String) -> void:
 # --- The Options menu (the title screen's and the pause menu's) -------------
 
 ## Its rows, each showing its current value.
+## Every setting, by name, in the old flat order (the tests and anything
+## by row number still use this order).
+const FLAT := ["filter", "move_details", "timing", "party_ai", "master", "music", "sounds",
+		"camera_speed", "mouse", "invert", "renderer", "debug"]
+
+## Options' sub-menus (Thiago, 7 Dec): [name, the line under it, its settings].
+## Debug sits on the first page; Controls (Change Keys) is each menu's own.
+const GROUPS := [
+	["Display", "Screen filter and renderer", ["filter", "renderer"]],
+	["Sound", "Master volume, music and sounds", ["master", "music", "sounds"]],
+	["Camera", "Camera speed, mouse sensitivity, invert", ["camera_speed", "mouse", "invert"]],
+	["Battle", "Command timing, Party AI, move details", ["timing", "party_ai", "move_details"]],
+]
+
+
+## The settings shown here (the Renderer row only on Windows).
+static func shown(ids: Array) -> Array:
+	return ids.filter(func(id): return id != "renderer" or renderer_row)
+
+
+static func group_names() -> Array:
+	return GROUPS.map(func(g): return g[0])
+
+
+static func group_note(g: int) -> String:
+	if g == 0 and not renderer_row:
+		return "Screen filter"
+	return String(GROUPS[g][1])
+
+
+static func group_ids(g: int) -> Array:
+	return shown(GROUPS[g][2])
+
+
+## A setting's row ("Music: 20%").
+static func row_text(id: String) -> String:
+	match id:
+		"filter": return "Screen filter: %s" % SCREEN_FILTER_NAMES[screen_filter()]
+		"move_details": return "Move details: %s" % ("On" if move_details() else "Off")
+		"timing": return "Command timing: %s" % ("Windup" if command_windup() else "Classic")
+		"party_ai": return "Party AI: %s" % ("On" if party_ai() else "Off")
+		"master": return "Master volume: %s" % _volume_name(master_volume())
+		"music": return "Music: %s" % _volume_name(music_volume())
+		"sounds": return "Sounds: %s" % _volume_name(sound_volume())
+		"camera_speed": return "Camera speed: %d%%" % camera_speed()
+		"mouse": return "Mouse sensitivity: %d%%" % mouse_sensitivity()
+		"invert": return "Invert camera: %s" % INVERT_NAMES[invert_mode()]
+		"renderer": return _renderer_row()
+		"debug": return "Debug: %s" % ("On" if debug() else "Off")
+	return ""
+
+
+## The line under a setting's row.
+static func note_text(id: String) -> String:
+	match id:
+		"filter":
+			match screen_filter():
+				"normal":
+					return "The full PS1 look: fat pixels, few colours, wobbly edges"
+				"light":
+					return "A softer PS1 look: finer, smoother pixels, a gentle wobble"
+			return "No filter: a clean, sharp picture"
+		"move_details": return "The box explaining the highlighted move or Ability"
+		"timing": return "Windup (default): choose at COM, act at ACT. From the next fight on"
+		"party_ai": return "Allies you aren't steering act on their own; Tab takes one over"
+		"master": return "Everything at once: music and sounds"
+		"music": return "How loud the music plays"
+		"sounds": return "How loud hits, spells and menu sounds play"
+		"camera_speed": return "How fast the right stick (or the camera keys) turns the camera"
+		"mouse": return "How far the camera turns when you drag with the right mouse button"
+		"invert": return "Mirror the camera: left / right (X), up / down (Y), or both"
+		"renderer": return "If the game crashes, try the other one (after a restart)"
+		"debug": return "For testing: New Game can jump to any chapter of the Prologue"
+	return ""
+
+
+## Changes a setting to its next value.
+static func change(id: String) -> void:
+	match id:
+		"filter":
+			set_screen_filter(SCREEN_FILTERS[(SCREEN_FILTERS.find(screen_filter()) + 1) % SCREEN_FILTERS.size()])
+		"move_details": set_move_details(not move_details())
+		"timing": set_command_windup(not command_windup())
+		"party_ai": set_party_ai(not party_ai())
+		"master": set_master_volume(_next_volume(master_volume()))
+		"music": set_music_volume(_next_volume(music_volume()))
+		"sounds": set_sound_volume(_next_volume(sound_volume()))
+		"camera_speed": set_camera_speed(_next_camera_step(camera_speed()))
+		"mouse": set_mouse_sensitivity(_next_camera_step(mouse_sensitivity()))
+		"invert": set_invert_mode(INVERT_MODES[(INVERT_MODES.find(invert_mode()) + 1) % INVERT_MODES.size()])
+		"renderer": set_renderer(RENDERERS[(RENDERERS.find(renderer()) + 1) % RENDERERS.size()])
+		"debug": set_debug(not debug())
+
+
+## Every setting as one flat list (old order; Debug last).
 static func option_rows() -> Array[String]:
-	var rows: Array[String] = [
-		"Screen filter: %s" % SCREEN_FILTER_NAMES[screen_filter()],
-		"Move details: %s" % ("On" if move_details() else "Off"),
-		"Command timing: %s" % ("Windup" if command_windup() else "Classic"),
-		"Party AI: %s" % ("On" if party_ai() else "Off"),
-		"Master volume: %s" % _volume_name(master_volume()),
-		"Music: %s" % _volume_name(music_volume()),
-		"Sounds: %s" % _volume_name(sound_volume()),
-		"Camera speed: %d%%" % camera_speed(),
-		"Mouse sensitivity: %d%%" % mouse_sensitivity(),
-		"Invert camera: %s" % INVERT_NAMES[invert_mode()],
-	]
-	if renderer_row:
-		rows.append(_renderer_row())
+	var rows: Array[String] = []
+	for id in shown(FLAT):
+		rows.append(row_text(id))
 	return rows
+
+
+static func debug_row() -> int:
+	return shown(FLAT).find("debug")
 
 
 static func _renderer_row() -> String:
@@ -95,37 +186,9 @@ static func _volume_name(percent: int) -> String:
 	return "Off" if percent <= 0 else "%d%%" % percent
 
 
-## The line under each row.
 static func option_note(row: int) -> String:
-	match row:
-		0:
-			match screen_filter():
-				"normal":
-					return "The full PS1 look: fat pixels, few colours, wobbly edges"
-				"light":
-					return "A softer PS1 look: finer, smoother pixels, a gentle wobble"
-			return "No filter: a clean, sharp picture"
-		1:
-			return "The box explaining the highlighted move or Ability"
-		2:
-			return "Windup (default): choose at COM, act at ACT. From the next fight on"
-		3:
-			return "Allies you aren't steering act on their own; Tab takes one over"
-		4:
-			return "Everything at once: music and sounds"
-		5:
-			return "How loud the music plays"
-		6:
-			return "How loud hits, spells and menu sounds play"
-		7:
-			return "How fast the right stick (or the camera keys) turns the camera"
-		8:
-			return "How far the camera turns when you drag with the right mouse button"
-		9:
-			return "Mirror the camera: left / right (X), up / down (Y), or both"
-		10:
-			return "If the game crashes, try the other one (after a restart)"
-	return ""
+	var ids := shown(FLAT)
+	return note_text(ids[row]) if row >= 0 and row < ids.size() else ""
 
 
 ## A font size for a line that has to fit a width (an option's
@@ -136,32 +199,10 @@ static func fit_size(font: Font, text: String, width: float, size := 14) -> int:
 	return size
 
 
-## Changes a row's setting to its next value.
 static func change_option(row: int) -> void:
-	match row:
-		0:
-			var next := (SCREEN_FILTERS.find(screen_filter()) + 1) % SCREEN_FILTERS.size()
-			set_screen_filter(SCREEN_FILTERS[next])
-		1:
-			set_move_details(not move_details())
-		2:
-			set_command_windup(not command_windup())
-		3:
-			set_party_ai(not party_ai())
-		4:
-			set_master_volume(_next_volume(master_volume()))
-		5:
-			set_music_volume(_next_volume(music_volume()))
-		6:
-			set_sound_volume(_next_volume(sound_volume()))
-		7:
-			set_camera_speed(_next_camera_step(camera_speed()))
-		8:
-			set_mouse_sensitivity(_next_camera_step(mouse_sensitivity()))
-		9:
-			set_invert_mode(INVERT_MODES[(INVERT_MODES.find(invert_mode()) + 1) % INVERT_MODES.size()])
-		10:
-			set_renderer(RENDERERS[(RENDERERS.find(renderer()) + 1) % RENDERERS.size()])
+	var ids := shown(FLAT)
+	if row >= 0 and row < ids.size():
+		change(ids[row])
 
 
 ## The renderer chosen in Options ("vulkan" / "d3d12"; it takes effect at the
@@ -328,6 +369,17 @@ static func set_party_ai(on: bool) -> void:
 	_save()
 
 
+static func debug() -> bool:
+	_load()
+	return _debug
+
+
+static func set_debug(on: bool) -> void:
+	_load()
+	_debug = on
+	_save()
+
+
 ## The first Boss Rush / Round Select asks for a play style (Command timing
 ## and Party AI) once; after that, only the pause menu changes them.
 static func style_chosen() -> bool:
@@ -383,6 +435,7 @@ static func _load() -> void:
 		if invert is bool:
 			invert = "x" if invert else "off"  # saved before X / Y: it mirrored turning
 		_invert_camera = String(invert) if String(invert) in INVERT_MODES else "off"
+		_debug = bool(file.get_value("debug", "on", false))
 		_renderer = String(file.get_value("video", "renderer", "vulkan"))
 		if not _renderer in RENDERERS:
 			_renderer = "vulkan"
@@ -394,6 +447,7 @@ static func _save() -> void:
 	file.set_value("ui", "move_details", _move_details)
 	file.set_value("battle", "command_windup", _command_windup)
 	file.set_value("battle", "party_ai", _party_ai)
+	file.set_value("debug", "on", _debug)
 	file.set_value("battle", "style_chosen", _style_chosen)
 	file.set_value("video", "screen_filter", _screen_filter)
 	file.set_value("audio", "music_volume", _music_volume)

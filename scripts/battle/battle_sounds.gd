@@ -16,16 +16,11 @@ const BOW_WORDS := ["Ranged Attack", "Power Shot", "Shot"]
 static func swing(attacker: Combatant, move: Dictionary) -> void:
 	match attacker.class_id:
 		"knight":
-			# A sword: a whoosh, sometimes the ring of the blade.
-			if randf() < 0.35:
-				Sfx.play("draw_blade", -3.0)
-			else:
-				Sfx.play("swing", -2.0)
+			# A sword: only the slash (Thiago, 5 Dec: the blade's ring, a
+			# drawing sound, played on some swings too).
+			Sfx.play("swing", -2.0)
 		"assassin":
-			if randf() < 0.6:
-				Sfx.play("draw_blade", -3.0)
-			else:
-				Sfx.play("swing", -3.0, 1.12)
+			Sfx.play("swing", -3.0, 1.12)
 		"cleric", "monk":
 			Sfx.play("swing", -2.0, 0.95 if _heavy(move) else 1.05)
 		"archer":

@@ -22,6 +22,7 @@ size = Vector3(3.834, 3, 0.8)
 [node name="MineTunnel" type="Node3D"]
 script = ExtResource("1_room")
 room_name = "Geldast's Coal Mines"
+sub_name = "Floor 1: Cart Tunnel"
 battle_area = Rect2(-2.8, -7.9, 5.4, 16.4)
 camera_yaw = 0
 camera_pitch = 58

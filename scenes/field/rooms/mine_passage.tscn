@@ -25,6 +25,7 @@ size = Vector3(5.302, 3, 0.8)
 [node name="MinePassage" type="Node3D"]
 script = ExtResource("1_room")
 room_name = "Geldast's Coal Mines"
+sub_name = "Floor 1: Old Workings"
 battle_area = Rect2(-14.6, -22.0, 33.0, 42.3)
 camera_yaw = 0
 camera_pitch = 60

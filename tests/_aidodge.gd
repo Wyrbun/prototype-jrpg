@@ -46,7 +46,15 @@ func _process(d):
 				cl.global_position = p
 				a._keep_in_arena(cl)
 				p = cl.global_position
-				if a._in_danger(p, a._ally_dangers(cl)) and not a._windup_reaches(cl, g):
+				# Out of reach with room to spare: the Cleric isn't held, and one
+				# physics step of her walking from a spot right at the edge of
+				# her reach put the Golem in reach before the check, so she
+				# attacked (and the test failed now and then; 7 Dec).
+				var nearer = p + flat(g.global_position - p).normalized() * 1.5
+				cl.global_position = nearer
+				var spare: bool = not a._windup_reaches(cl, g)
+				cl.global_position = p
+				if spare and a._in_danger(p, a._ally_dangers(cl)) and not a._windup_reaches(cl, g):
 					# Deep inside, well away from the edges (random spots near
 					# the area's edge or the arena's made this flaky).
 					var ideal = g.global_position + g.flat_forward().cross(Vector3.UP) * 8.0

@@ -19,13 +19,15 @@ size = Vector3(3.377, 3, 0.8)
 [node name="Mine2Hunters" type="Node3D"]
 script = ExtResource("1_room")
 room_name = "Geldast's Coal Mines"
+sub_name = "Floor 2: Hunters' Chamber"
 battle_area = Rect2(-9.8, -7.6, 26.2, 15.0)
 camera_yaw = 0
 camera_pitch = 60
 camera_distance = 12.5
 background = Color(0.04, 0.035, 0.03, 1)
-ambient = Color(0.62, 0.56, 0.5, 1)
-ambient_energy = 0.5
+ambient = Color(0.5, 0.47, 0.44, 1)
+ambient_energy = 0.22
+sun_energy = 0.18
 cutaway_facing = 0.0
 music = "mines"
 ground = "stone"

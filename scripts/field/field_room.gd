@@ -27,6 +27,8 @@ extends Node3D
 
 ## Shown when you enter (later: the menu's location line).
 @export var room_name := ""
+## The room's own name, under the area's in the field menu ("Terminal Room").
+@export var sub_name := ""
 ## A dungeon room (the mine, the Ruins): Wyr has their sword out and can
 ## swing it. Outside dungeons (the camp) it stays sheathed, for talking to
 ## people.
@@ -45,6 +47,8 @@ extends Node3D
 @export var background := Color(0.07, 0.07, 0.09)
 @export var ambient := Color(0.6, 0.6, 0.66)
 @export var ambient_energy := 0.55
+## How strong the overhead light is (lower: a dark room, lit by its lamps).
+@export var sun_energy := 0.8
 ## The part of the floor a fight here uses (x, z, width, depth): flat
 ## ground only (fights don't climb yet). Fighters outside it at the start
 ## are moved in.
@@ -85,11 +89,23 @@ const CUTAWAY_FACING := 0.3
 const CUT_GIVE := 0.14
 
 
-func cut_away(camera_position: Vector3) -> void:
+## (Thiago, 5 Dec: walls far from the party popped in and out as the camera
+## turned.) A wall on the camera's side only goes when it's in the way: it
+## stands between the camera and the party (`focus`), or close to them
+## (NEAR metres). And it fades rather than pops (FADE_SPEED a second).
+const NEAR := 4.5
+## How far round the party the floor is kept in view (metres).
+const AROUND := 3.0
+const FADE_SPEED := 4.0
+
+
+func cut_away(camera_position: Vector3, focus := Vector3.INF, delta := -1.0) -> void:
+	if delta < 0.0:
+		delta = get_process_delta_time() if is_inside_tree() else 0.016
 	for node in get_tree().get_nodes_in_group("wall"):
 		if not is_ancestor_of(node):
 			continue
-		var wall := node as Node3D
+		var wall := node as GeometryInstance3D
 		# Which way is "out": the wall's own "out" (metadata: winding caves,
 		# where the room's centre says little), else away from the centre.
 		var out: Vector3 = wall.get_meta("out", wall.global_position - global_position)
@@ -98,15 +114,61 @@ func cut_away(camera_position: Vector3) -> void:
 		to_camera.y = 0.0
 		if out.length() < 0.01 or to_camera.length() < 0.01:
 			continue
-		# With some give either side of the line (Thiago, 23 Nov: walls popped
-		# in and out too often as the camera swung near the edge): a wall
-		# that's hidden waits until it's clearly back in front to show, and
-		# the other way round.
+		# With some give either side of the line (Thiago, 23 Nov): a wall
+		# that's hidden waits until it's clearly back in front to show.
 		var facing := out.normalized().dot(to_camera.normalized())
-		if wall.visible:
-			wall.visible = facing < cutaway_facing + CUT_GIVE
+		var shown := not wall.has_meta("cut")
+		var faces := facing >= cutaway_facing + CUT_GIVE if shown else facing >= cutaway_facing - CUT_GIVE
+		var cut := faces and (focus == Vector3.INF or _in_the_way(wall, out.normalized(), camera_position, focus, 0.0 if shown else 0.6))
+		if cut:
+			wall.set_meta("cut", true)
 		else:
-			wall.visible = facing < cutaway_facing - CUT_GIVE
+			wall.remove_meta("cut")
+		# Fade toward it.
+		var want := 1.0 if cut else 0.0
+		var now := move_toward(wall.transparency, want, FADE_SPEED * delta)
+		wall.transparency = now
+		wall.visible = now < 0.99
+
+
+## Whether a wall hides the party: they're close to it, or the line from
+## them up to the camera passes through it (`slack` metres more, to hold).
+func _in_the_way(wall: GeometryInstance3D, out: Vector3, camera_position: Vector3, focus: Vector3, slack: float) -> bool:
+	var size := Vector3(4.0, 3.0, 0.5)
+	if wall is CSGBox3D:
+		size = (wall as CSGBox3D).size
+	# (Along its length: some walls run along their x, some along their z.)
+	var along := wall.global_basis.x.normalized() if size.x >= size.z else wall.global_basis.z.normalized()
+	var rel := focus - wall.global_position
+	var half := maxf(size.x, size.z) / 2.0
+	# Close to it (on its inside), along its length.
+	var off := clampf(rel.dot(along), -half, half)
+	var nearest := wall.global_position + along * off
+	var flat := Vector2(focus.x - nearest.x, focus.z - nearest.z).length()
+	if flat <= NEAR + slack and rel.dot(out) < 0.5:
+		return true
+	# The line to the camera from them (feet and head), and from the floor a
+	# few metres either side of them and in front, through it.
+	var to_cam := camera_position - focus
+	to_cam.y = 0.0
+	var fwd := to_cam.normalized() if to_cam.length() > 0.01 else Vector3.BACK
+	var right := Vector3(-fwd.z, 0, fwd.x)
+	var points := [focus + Vector3(0, 0.3, 0), focus + Vector3(0, 1.5, 0),
+			focus + right * AROUND + Vector3(0, 0.3, 0), focus - right * AROUND + Vector3(0, 0.3, 0), focus + fwd * AROUND + Vector3(0, 0.3, 0)]
+	for p in points:
+		var from: Vector3 = p
+		var d := camera_position - from
+		var across := d.dot(out)
+		if absf(across) < 0.001:
+			continue
+		var t := (wall.global_position - from).dot(out) / across
+		if t <= 0.0 or t >= 1.0:
+			continue
+		var hit := from + d * t
+		var top := wall.global_position.y + size.y / 2.0
+		if absf((hit - wall.global_position).dot(along)) <= half + 0.8 + slack and hit.y <= top + 0.3 + slack:
+			return true
+	return false
 
 
 ## The entry marker with this name (or the first one, or null).
@@ -136,7 +198,8 @@ func reset_enemies() -> void:
 
 
 ## The fight's obstacles: [[position, radius], ...] (CSG boxes and
-## cylinders in the "obstacle" group).
+## cylinders in the "obstacle" group, and every other solid box standing in
+## the fight's area: pillars, shelves, bars, gates).
 func battle_obstacles() -> Array:
 	var list: Array = []
 	for node in get_tree().get_nodes_in_group("obstacle"):
@@ -149,6 +212,40 @@ func battle_obstacles() -> Array:
 		elif node is CSGCylinder3D:
 			r = (node as CSGCylinder3D).radius
 		list.append([(node as Node3D).global_position, r])
+	# (Thiago, 8 Dec: shelves and bars could be run through in fights; no
+	# room had tagged anything.) Every solid box standing in the fight's
+	# area counts too, walls and floors aside: a long one (a shelf, a run of
+	# bars) becomes a row of small circles along it.
+	var area := battle_area.grow(0.2)
+	for node in find_children("*", "CSGBox3D", true, false):
+		var box := node as CSGBox3D
+		# (Hidden boxes count: rooms' Decor keeps its colliders invisible.)
+		if not box.use_collision or box.is_in_group("obstacle") or box.get_parent() is CSGShape3D:
+			continue
+		var label := String(box.name)
+		if label.begins_with("Wall") or label.begins_with("Floor") or label.begins_with("Ceiling") or label.begins_with("Ramp") \
+				or label.begins_with("Step") or label.begins_with("Ledge"):
+			continue
+		var basis := box.global_basis
+		var along_x := basis.x * box.size.x
+		var along_z := basis.z * box.size.z
+		along_x.y = 0.0
+		along_z.y = 0.0
+		var tall := (basis.y * box.size.y).length()
+		if tall < 0.5 or minf(along_x.length(), along_z.length()) > 4.0:
+			continue  # (a kerb, or something room-sized)
+		var long := along_x if along_x.length() >= along_z.length() else along_z
+		var short := minf(along_x.length(), along_z.length())
+		var r := maxf(short / 2.0 + 0.05, 0.15)
+		var length := long.length()
+		var count := maxi(1, int(ceil(maxf(length - 2.0 * r, 0.0) / (r * 1.4))) + 1)
+		for k in count:
+			var at := box.global_position
+			if count > 1:
+				at += long.normalized() * lerpf(-length / 2.0 + r, length / 2.0 - r, float(k) / float(count - 1))
+			var here := to_local(at)
+			if area.has_point(Vector2(here.x, here.z)):
+				list.append([Vector3(at.x, global_position.y, at.z), r])
 	return list
 
 

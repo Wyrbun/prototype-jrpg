@@ -19,6 +19,8 @@ func check(c, l):
 func _initialize():
 	FieldScene.fights_on = true
 	FieldState.new_game(FieldScene.PROLOGUE_PARTY, FieldScene.PROLOGUE_ROOM, FieldScene.PROLOGUE_ENTRY)
+	FieldState.experience = 85  # Lv 3: max HP +16%
+	FieldState.ap = [70, -1, -1]
 	FieldScene.start_room = FieldScene.PROLOGUE_ROOM
 	FieldScene.start_entry = FieldScene.PROLOGUE_ENTRY
 	change_scene_to_file(FieldScene.SCENE)
@@ -65,6 +67,10 @@ func _process(d) -> bool:
 			check(is_equal_approx(b.ap, 50.0) or b.ap >= 50.0, "an ambush starts with 50 AP (%.0f)" % b.ap)
 			check(b.field_director.room != null and b.field_director.room.get_node_or_null("Enemies") == null, "the room shows round the fight (its own enemies replaced by the fighters)")
 			check(not b.pause_menu.items().has("Restart fight"), "no Restart in the pause menu")
+			check(b.party[0].max_hp == 170 and b.party[0].hp == 170, "Lv 3: Wyr's max HP is 170 in the fight (162, +5%% from Steadfast: %d)" % b.party[0].max_hp)
+			check(b.party[0].combo_limit == 70.0 and b.party[1].combo_limit == 25.0, "each one's AP per turn (Wyr's raised to 70; Albert's 25)")
+			check(b.party[0].strength == 12 and b.party[0].defence == 18 and b.party[1].magic == 13 and b.party[1].resistance == 13, "and their stats at Lv 3 (Wyr Str 12 / Def 18 with Steadfast; Albert Mag 13 / Res 13)")
+			check(SkillPaths.has(b.party[0], "steadfast") and not SkillPaths.has(b.party[1], "steadfast"), "Wyr's Skill Paths go on Wyr in the fight (not on Albert)")
 			check(b._party_ai_on() and b._steer_locked(), "the soldiers fight on their own and can't be steered yet")
 			beat_all(b.enemies)
 			next()
@@ -80,7 +86,7 @@ func _process(d) -> bool:
 			if f == null or t < 0.6: return false
 			check(f.last_fight != null and f.last_fight.outcome == "victory", "back on the field after the win")
 			check(f.enemies.is_empty() and FieldState.is_beaten(FieldScene.PROLOGUE_ROOM, "Ratkin"), "the beaten enemies are gone")
-			check(FieldState.experience == 26, "experience kept (%d)" % FieldState.experience)
+			check(FieldState.experience == 85 + 26, "experience kept (%d)" % FieldState.experience)
 			check(f.room.name == "TestHall", "in the same room")
 			f.go_to("res://scenes/field/rooms/test_steps.tscn", "from_hall")
 			next()

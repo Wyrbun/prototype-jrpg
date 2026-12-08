@@ -21,6 +21,7 @@ launch = 5.0
 [sub_resource type="Resource" id="Skill_2"]
 script = ExtResource("2_skill")
 skill_name = "Dark Bolt"
+magic_share = 1.0
 tip = "Each of you gets a circle: spread out so they don't overlap."
 kind = 4
 weight = 2
@@ -36,6 +37,7 @@ stagger_bar = 70
 [sub_resource type="Resource" id="Skill_3"]
 script = ExtResource("2_skill")
 skill_name = "Shadowflare"
+magic_share = 1.0
 tip = "Hit all three Shadow Sprites to stop it growing, then walk out before it lands."
 uncancellable = true
 cannot_be_parried = true
@@ -57,6 +59,7 @@ cast_speed = 0.12
 [sub_resource type="Resource" id="Skill_4"]
 script = ExtResource("2_skill")
 skill_name = "Doom Gaze"
+magic_share = 1.0
 kind = 4
 weight = 1
 shape = 1

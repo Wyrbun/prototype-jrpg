@@ -26,6 +26,9 @@ var group_untalkable := false
 var pouch_meet := {}
 var pouch_heads: Array = []
 var guards_facing := {}
+var helped_steps := 0
+var alone_steps := 0
+var wounded_yaw := 0.0
 func check(c, l):
 	print(("OK   " if c else "FAIL ") + l)
 	if not c: fails += 1
@@ -87,6 +90,10 @@ func advance_lines() -> void:
 func walk_to(p: Vector3) -> void:
 	f.leader.place(p, 0.0)
 	f.place_party(p, 0.0)
+var door_open_for_captain := false
+var door_shut_behind := false
+var door_open_for_driver := false
+var door_checked := false
 func _process(d) -> bool:
 	t += d / Engine.time_scale
 	if t > 150.0:
@@ -102,10 +109,22 @@ func _process(d) -> bool:
 	if decor and decor.wounded and decor.wounded.has_meta("chatting"):
 		var tgt := f._find_talk_target()
 		group_untalkable = tgt == null or not tgt.has_meta("chatting")
+	if decor == null and f and is_instance_valid(f) and f.room and f.room.has_node("Decor"):
+		decor = f.room.get_node("Decor") as OutskirtsDecor  # (from the first frame: the door opens at once)
+	# The barracks door: open as the driver comes out and as the Captain
+	# goes in, shut behind him (6 Dec).
+	if decor and decor.door:
+		var open: bool = decor.door.rotation_degrees.y < -60.0
+		if open and decor.captain and decor.captain.visible and decor.captain.global_position.distance_to(OutskirtsDecor.BARRACKS_DOOR) < 1.5:
+			door_open_for_captain = true
+		if door_open_for_captain and decor.captain and not decor.captain.visible and absf(decor.door.rotation_degrees.y) < 1.0:
+			door_shut_behind = true
+		if open and is_instance_valid(decor.driver) and decor.driver.visible and decor.driver.global_position.distance_to(OutskirtsDecor.BARRACKS_DOOR) < 1.5:
+			door_open_for_driver = true
 	# Nobody walks through anything.
 	if decor and decor.nav:
 		for c in decor.get_children():
-			if c is Combatant and c.visible and not c.has_meta("seated") and not c.has_meta("to_seat") and decor.nav.inside_obstacle(c.global_position, 0.0):
+			if c is Combatant and c.visible and not c.has_meta("seated") and not c.has_meta("to_seat") and not c.has_meta("through_door") and decor.nav.inside_obstacle(c.global_position, 0.0):
 				walked_into[c.name] = c.global_position
 	match step:
 		0:
@@ -127,12 +146,30 @@ func _process(d) -> bool:
 			check(not saluted.has("guard_w") and not saluted.has("guard_e") and not saluted.has("patrol_w") and not saluted.has("patrol_e"), "those on guard duty don't")
 			check(decor.bus == null, "the transport has left")
 			check(not is_instance_valid(decor.driver), "the driver's in the cab, gone with it")
+			check(door_open_for_driver, "the barracks door opens for the driver coming out")
+			var over_door := false
+			for w in decor.barracks.get_children():
+				if String(w.name).begins_with("WindowCamp") and absf(w.position.z - (OutskirtsDecor.DOOR_HINGE.z + 0.5)) < 0.75:
+					over_door = true
+			check(not over_door and decor.barracks.get_children().filter(func(w): return String(w.name).begins_with("WindowCamp")).size() == 4, "no window over the door (four along that side)")
+			# The door follows the hull's curve (6 Dec): every strip of it,
+			# shut, sits just outside the hull, none hanging off it.
+			var worst := 0.0
+			for strip in decor.door.get_children():
+				var at: Vector3 = (strip as Node3D).position + OutskirtsDecor.DOOR_HINGE  # (as if shut)
+				var r := Vector2(at.x, at.y - 1.6).length()
+				worst = maxf(worst, absf(r - 1.61))
+			check(decor.door.get_child_count() >= OutskirtsDecor.DOOR_STRIPS and worst < 0.08, "the door follows the hull's curve (%.2f m off at most)" % worst)
+			check(door_open_for_captain, "and for the Captain going in")
 			# Near someone: the talk marker.
 			walk_to(decor.soldiers["idle_1"].global_position + Vector3(0, 0, 1.4))
 			step = 2
 			t = 0.0
 		2:
 			if t < 0.3: return false
+			if not door_checked:
+				door_checked = true
+				check(door_shut_behind, "the door shuts behind the Captain")
 			if f.talk_target != null:
 				talk_marker_seen = true
 			check(talk_marker_seen and f._talk_marker.visible, "near someone, a marker shows who you'd talk to")
@@ -243,18 +280,35 @@ func _process(d) -> bool:
 				set_meta("turned", true)
 				walk_to(Vector3(-3.0, 0, 9.0))
 				f.leader.facing = 0.0
+			# (Thiago, 5 Dec) The helper walks him over, at his side.
+			if decor.wounded.has_meta("chatting") and decor.wounded.position.distance_to(OutskirtsDecor.FIRE_SEATS["wounded"][0]) > 1.0 and decor.wounded.position.z < 12.0:
+				if decor.helper.position.distance_to(decor.wounded.position) < 0.8:
+					helped_steps += 1
+				else:
+					alone_steps += 1
 			if decor.wounded.has_meta("chatting") and t < 120.0:
 				return false
+			check(helped_steps > 30 and alone_steps == 0, "the other walks the wounded to the fire at his side (%d with, %d alone)" % [helped_steps, alone_steps])
 			check(fire_talk_seen, "they talk it over on the way (once you can see them)")
 			check(group_untalkable, "while they talk among themselves, they can't be talked to")
 			check(decor.wounded.has_meta("seated") and decor.wounded.position.distance_to(OutskirtsDecor.FIRE_SEATS["wounded"][0]) < 0.3, "the wounded sits by the fire")
 			check(decor.helper.has_meta("seated"), "the other too")
 			walk_to(decor.wounded.global_position + Vector3(0, 0, 1.3))
+			wounded_yaw = decor.wounded.rotation.y
 			step = 51
 			t = 0.0
 		51:
 			if t < 0.4: return false
-			check(f.talk_target == decor.wounded or f.talk_target == decor.helper or f.talk_target in decor.soldiers.values(), "once they're done, they can be talked to")
+			if not get_meta("talked_wounded", false):
+				check(f.talk_target == decor.wounded or f.talk_target == decor.helper or f.talk_target in decor.soldiers.values(), "once they're done, they can be talked to")
+				# Talking to the wounded: he stays as he sits, only his head
+				# turns (and not far).
+				set_meta("talked_wounded", true)
+				f._talk_to(decor.wounded)
+				return false
+			if f.in_scene and t < 20.0: return false
+			check(absf(wrapf(decor.wounded.rotation.y - wounded_yaw, -PI, PI)) < 0.01 and Face.of(decor.wounded).max_turn <= 40.0,
+				"talked to, the wounded doesn't turn round: his head only, not far")
 			step = 6
 			t = 0.0
 		6:

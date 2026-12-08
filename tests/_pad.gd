@@ -1,7 +1,7 @@
 extends SceneTree
 # Gamepad (Xbox layout): every action has its pad button, the hints name
 # pad buttons while the pad is in use, the left stick walks and also moves
-# menu cursors one step per push, pad buttons drive the menus, and pad
+# menu cursors one step per push (held, they repeat: _menu_repeat), pad buttons drive the menus, and pad
 # buttons can be rebound (with a swap) and reset.
 var a
 var t := 0.0
@@ -67,19 +67,22 @@ func _process(d) -> bool:
 			pm.index = 0
 			stick(JOY_AXIS_LEFT_Y, 0.9)
 		4:
-			stick(JOY_AXIS_LEFT_Y, 0.95)  # still held
-		5:
+			# (Held past a moment it repeats, 6 Dec: a push is short.)
 			check(pm.index == 1, "a push down moves the cursor once (index %d)" % pm.index)
 			stick(JOY_AXIS_LEFT_Y, 0.1)
-		6:
+		5:
 			stick(JOY_AXIS_LEFT_Y, 0.9)
-		7:
+		6:
 			stick(JOY_AXIS_LEFT_Y, 0.0)
+		7:
 			check(pm.index == 2, "let go and push again: one more (index %d)" % pm.index)
 			button(JOY_BUTTON_DPAD_DOWN)
 			button(JOY_BUTTON_DPAD_DOWN, false)
 		8:
-			check(pm.index == 3 and pm.items()[3] == "Change Keys", "the D-pad moves it too")
+			check(pm.index == 3, "the D-pad moves it too")
+			# (Change Keys is under Options since 7 Dec.)
+			pm.in_options = true
+			pm.index = pm.settings_top().find("Change Keys")
 			button(JOY_BUTTON_A)
 			button(JOY_BUTTON_A, false)
 		9:
@@ -101,13 +104,17 @@ func _process(d) -> bool:
 			button(JOY_BUTTON_B)
 			button(JOY_BUTTON_B, false)
 		11:
-			check(not pm.in_keys and pm.visible, "B goes back")
+			check(not pm.in_keys and pm.visible and pm.in_options, "B goes back (to Options)")
 			button(JOY_BUTTON_B)
 			button(JOY_BUTTON_B, false)
 		12:
-			check(not pm.visible, "B again resumes")
-			key(KEY_W)
+			check(pm.visible and not pm.in_options, "B again: the pause menu")
+			button(JOY_BUTTON_B)
+			button(JOY_BUTTON_B, false)
 		13:
+			check(not pm.visible, "B once more resumes")
+			key(KEY_W)
+		14:
 			check(not Pad.active and Keybinds.label("confirm") == Keybinds.key_label("confirm"), "a key switches the hints back")
 			print("FAILS: ", fails)
 			quit()

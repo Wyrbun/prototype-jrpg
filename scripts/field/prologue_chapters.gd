@@ -18,7 +18,7 @@ const STORY := [
 	"compound_stairs_seen", "compound_intake_seen", "won_intake_sentry", "compound_intake_after",
 	"compound_junction_seen", "compound_sorting_seen", "sort_plate_0", "sort_plate_1", "sort_plate_2", "compound_sort_solved",
 	"compound_storage_seen", "compound_terminal_seen",
-	"compound_broke_in", "compound_fell", "compound_landed", "helmet_off", "aurora",
+	"compound_broke_in", "compound_fell", "compound_landed", "aurora", "helmet_off",
 	"won_haywire", "haywire_beaten", "secret_path_open", "shaft_seen", "reunion", "prologue_night",
 ]
 
@@ -39,7 +39,7 @@ const CHAPTERS := [
 	["Compound: the terminal room", "compound_terminal.tscn", "from_storage", "compound_storage_seen", false, ""],
 	["Compound: the assembly hall", "compound_assembly.tscn", "from_terminal", "compound_terminal_seen", false, ""],
 	["The boss: the landing", "compound_lower.tscn", "from_fall", "compound_fell", true, "landing"],
-	["The boss: straight to Aurora's part", "compound_lower.tscn", "from_fall", "aurora", true, "boss_aurora"],
+	["The boss: straight to Aurora's part", "compound_lower.tscn", "from_fall", "helmet_off", true, "boss_aurora"],
 	["After the boss", "compound_lower.tscn", "from_fall", "won_haywire", true, ""],
 	["The way up (service way)", "compound_shaft.tscn", "from_lower", "secret_path_open", true, ""],
 	["The reunion (cave)", "mine_cave.tscn", "from_secret", "shaft_seen", true, ""],

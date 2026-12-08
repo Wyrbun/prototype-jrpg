@@ -159,8 +159,7 @@ their name.
     in there, apparently. Treasure hunters, mostly... but still."
     Merlowe: "So keep your eyes open. I'd rather we all walk back out of
     there."
-- Albert: "Ah, the supposed ruins beneath the old coal mines? They've
-  been digging there for ages. I'm surprised the whole thing hasn't caved
+- Albert: "They've been digging there for ages. I'm surprised the whole thing hasn't caved
   in."
 - Merlowe: "Let's hope that if it DOES cave in, we're outside."
 - *Wyr nods.*
@@ -171,7 +170,8 @@ their name.
 - *Back inside, stopped.* Merlowe: "Well, I guess this is our stop. Oh,
   the Captain is coming this way."
 - *The Captain steps in at the front.* Captain: "Listen up. We are
-  approaching Geldast's Coal Mines. Everyone knows their assignments."
+  approaching Geldast's Coal Mines. Everyone knows their assignments.
+  Dismissed!"
   *The other soldiers get off by the door in the middle.*
 - *Wyr, Albert and Merlowe go to follow; the Captain raises his hand.*
   Captain: "Wait." *They stop; he walks down the aisle to them.*
@@ -236,7 +236,7 @@ the script). The Yes/No answer changes nothing later (a story beat).
   - "Use what you must down there. When it runs low, come back up and
     find me. I'll fill it again."
   - Merlowe: "That's generous of you."
-  - Quartermaster: "Generous? It's army stock. Bring yourselves back in
+  - Quartermaster: "Nothin' to it! Bring yourselves back in
     one piece and we'll call it even."
 - At the mine's mouth the guards stop them:
   - Senior Guard: "Hold it. Nobody goes into the mine without the
@@ -672,9 +672,22 @@ Ancient Ruins:
   battle theme plays until it's picked).
 - Experience: what it does (levels?), and the real numbers per enemy and
   drop chances (placeholders in `field_rewards.gd`).
-- The Haywire Automaton's mechanics (the fight's shape and the mid-fight
-  cutscene are decided: see the Compound).
-- The Defective Sentry's and Heavy Sentry's mechanics.
+- The Heavy Sentry's mechanics.
+
+## Enemy movesets (Thiago, 6 Dec)
+
+- **Defective Sentry** (110 HP): Swipe (a cone, 9, 1.4 s); Sight Beam (a
+  thin 8 m line, 12 magic, 1.6 s, picked when you're 3 m or more away, it
+  stops following you just before it fires); Lurch Charge (a 6 m line it
+  dashes down, 11, 1.3 s, knocks down, middle range); Spin Sweep (all
+  round, 2.6 m, 14, 1.8 s, when two or more are in reach); Malfunction
+  (after any move, 1 in 5: sparks and freezes 2 s, a free opening).
+- **Haywire Automaton**, second part: Claw Sweep, Hammer Slam, Steam
+  Burst, Steam Jet, and Scrap Hurl (a 2 m circle on whoever's furthest,
+  18, 2 s; the chunk stays as a rock for 10 s, cover from the Steam Jet).
+  Enraged below half its HP: a cue (steam, the amber lens turns red, a
+  roar), wind-ups 25% shorter, 40% chance of going straight into the next
+  move (never three in a row). The first part is the scripted Crush.
 - The field menu's look (Thiago will send a reference).
 
 ## Losing to bosses (a theme; Thiago, 23 Nov)

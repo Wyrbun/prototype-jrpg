@@ -98,6 +98,10 @@ static func build(c: Combatant) -> bool:
 				# arms and pauldrons
 				["box", Vector3(0.13, 0.46, 0.14), Vector3(-0.36, 0.08, 0), Vector3(0, 0, -6), DARK_STEEL],
 				["box", Vector3(0.13, 0.46, 0.14), Vector3(0.36, 0.08, -0.04), Vector3(-25, 0, 6), DARK_STEEL],
+				# gauntleted fists (Thiago, 5 Dec): the right round the sword's
+				# grip, the left inside the shield
+				["box", Vector3(0.12, 0.12, 0.13), Vector3(0.38, -0.16, -0.12), Vector3(-25, 0, 6), DARK_STEEL.lightened(0.18)],
+				["box", Vector3(0.12, 0.12, 0.13), Vector3(-0.385, -0.2, -0.01), Vector3(0, 0, -6), DARK_STEEL.lightened(0.18)],
 				["ball", 0.16, 6, Vector3(-0.34, 0.38, 0), Vector3.ZERO, STEEL],
 				["ball", 0.16, 6, Vector3(0.34, 0.38, 0), Vector3.ZERO, STEEL],
 				# open-faced helm: a dome cap close to the head (Thiago, 23 Nov:
@@ -106,10 +110,25 @@ static func build(c: Combatant) -> bool:
 				["wyr_helm", "dome", 0, Vector3(0, 0.75, 0), Vector3.ZERO, STEEL],
 				["wyr_helm", "band", 0, Vector3(0, 0.75, 0), Vector3.ZERO, DARK_STEEL],
 				["box", Vector3(0.07, 0.14, 0.18), Vector3(0, 1.0, 0.02), Vector3.ZERO, main],
-				# kite shield on the left arm, in the class colour with a gold cross
+				# kite shield on the left arm, in the class colour, with the Morath
+				# Empire's crest (Thiago, 6 Dec): a gold eight-point star (two squares
+				# turned 45° apart, a stud in the middle) in a ring
 				["box", Vector3(0.07, 0.62, 0.44), Vector3(-0.5, 0.0, -0.12), Vector3(0, -12, 0), main],
-				["box", Vector3(0.08, 0.5, 0.07), Vector3(-0.51, 0.02, -0.13), Vector3(0, -12, 0), GOLD],
-				["box", Vector3(0.08, 0.07, 0.34), Vector3(-0.51, 0.1, -0.13), Vector3(0, -12, 0), GOLD],
+				["box", Vector3(0.075, 0.18, 0.18), Vector3(-0.510, 0.040, -0.130), Vector3(0, -12, 0), GOLD],
+				["box", Vector3(0.075, 0.18, 0.18), Vector3(-0.510, 0.040, -0.130), Vector3(45, -12, 0), GOLD],
+				["box", Vector3(0.08, 0.06, 0.06), Vector3(-0.513, 0.040, -0.130), Vector3(45, -12, 0), main],
+				["box", Vector3(0.075, 0.03, 0.095), Vector3(-0.510, 0.210, -0.130), Vector3(0, -12, 0), GOLD],
+				["box", Vector3(0.075, 0.03, 0.095), Vector3(-0.528, 0.187, -0.047), Vector3(30, -12, 0), GOLD],
+				["box", Vector3(0.075, 0.03, 0.095), Vector3(-0.541, 0.125, 0.014), Vector3(60, -12, 0), GOLD],
+				["box", Vector3(0.075, 0.03, 0.095), Vector3(-0.545, 0.040, 0.036), Vector3(90, -12, 0), GOLD],
+				["box", Vector3(0.075, 0.03, 0.095), Vector3(-0.541, -0.045, 0.014), Vector3(120, -12, 0), GOLD],
+				["box", Vector3(0.075, 0.03, 0.095), Vector3(-0.528, -0.107, -0.047), Vector3(150, -12, 0), GOLD],
+				["box", Vector3(0.075, 0.03, 0.095), Vector3(-0.510, -0.130, -0.130), Vector3(180, -12, 0), GOLD],
+				["box", Vector3(0.075, 0.03, 0.095), Vector3(-0.492, -0.107, -0.213), Vector3(210, -12, 0), GOLD],
+				["box", Vector3(0.075, 0.03, 0.095), Vector3(-0.479, -0.045, -0.274), Vector3(240, -12, 0), GOLD],
+				["box", Vector3(0.075, 0.03, 0.095), Vector3(-0.475, 0.040, -0.296), Vector3(270, -12, 0), GOLD],
+				["box", Vector3(0.075, 0.03, 0.095), Vector3(-0.479, 0.125, -0.274), Vector3(300, -12, 0), GOLD],
+				["box", Vector3(0.075, 0.03, 0.095), Vector3(-0.492, 0.187, -0.213), Vector3(330, -12, 0), GOLD],
 				# sword in the right hand, held up and forward (WeapR: the wrist)
 				["subj", "WeapR", Vector3(0.38, -0.16, -0.12), Vector3(-55, 0, 0), [
 					["box", Vector3(0.07, 0.2, 0.07), Vector3(0, 0, 0), Vector3.ZERO, LEATHER],
@@ -250,12 +269,14 @@ static func build(c: Combatant) -> bool:
 				["box", Vector3(0.11, 0.44, 0.12), Vector3(0.3, 0.06, -0.08), Vector3(-32, 0, 4), CLOTH_DARK],
 				["ball", 0.07, 6, Vector3(-0.31, -0.13, -0.2), Vector3.ZERO, BLACK],
 				["ball", 0.07, 6, Vector3(0.31, -0.13, -0.2), Vector3.ZERO, BLACK],
-				# (WeapL / WeapR: each dagger turns at the wrist)
-				["subj", "WeapL", Vector3(-0.31, -0.14, -0.22), Vector3(-80, 0, 0), _dagger() + [
+				# (WeapL / WeapR: each dagger turns at the wrist.) Held in a reverse
+				# grip (Thiago, 30 Nov): the blade comes out of the bottom of
+				# the fist, down when the fist is held out in front.
+				["subj", "WeapL", Vector3(-0.31, -0.14, -0.22), Vector3(100, 0, 0), _dagger() + [
 					["mark", "TrailBase2", Vector3(0, 0.1, 0)],
 					["mark", "TrailTip2", Vector3(0, 0.37, 0)],
 				]],
-				["subj", "WeapR", Vector3(0.31, -0.14, -0.22), Vector3(-80, 0, 0), _dagger() + [
+				["subj", "WeapR", Vector3(0.31, -0.14, -0.22), Vector3(100, 0, 0), _dagger() + [
 					["mark", "TrailBase", Vector3(0, 0.1, 0)],
 					["mark", "TrailTip", Vector3(0, 0.37, 0)],
 				]],
@@ -450,12 +471,33 @@ static func _bend(joint: String, parts: Array) -> Array:
 			continue
 		var p: Array = parts[i]
 		(lower if _part_at(p).y < mid.y - 0.02 else upper).append(p)
+	# The hand (Thiago, 5 Dec: hands mustn't float): an arm's lowest small
+	# ball. The lower sleeve runs from the elbow straight to it, so the hand
+	# always sits on the end of the arm, whatever the sleeve's tilt.
+	var hand := -1
+	if joint.begins_with("Arm"):
+		for i in lower.size():
+			var q: Array = lower[i]
+			if _hand_size(q) > 0.0 and (hand < 0 or _part_at(q).y < _part_at(lower[hand]).y):
+				hand = i
+	var low_mid: Vector3 = mid - up * _limb_length(long) * 0.25
+	var low_turn := turn
+	var low_len := _limb_length(long) * 0.5 + 0.02
+	if hand >= 0:
+		var at: Vector3 = _part_at(lower[hand])
+		var reach := mid - at
+		if reach.length() > 0.05:
+			# (its end half a hand's radius into the hand: joined, and the
+			# hand still shows)
+			low_len = reach.length() - _hand_size(lower[hand]) * 0.5
+			low_mid = mid - reach.normalized() * low_len * 0.5
+			low_turn = Basis(Quaternion(Vector3.UP, reach.normalized())).get_euler() * 180.0 / PI
 	var cap := 0.0
 	if String(long[0]) == "box":
 		var size: Vector3 = long[1]
 		var half := Vector3(size.x, size.y * 0.5 + 0.02, size.z)
 		upper.append(["box", half, mid + up * size.y * 0.25, turn, colour])
-		lower.append(["box", half, mid - up * size.y * 0.25, turn, colour])
+		lower.append(["box", Vector3(size.x, low_len, size.z), low_mid, low_turn, colour])
 		cap = minf(size.x, size.z) * 0.62
 	else:  # an upright cylinder (baggy trousers, sleeves)
 		var top: float = long[1]
@@ -464,12 +506,38 @@ static func _bend(joint: String, parts: Array) -> Array:
 		var sides: int = long[4]
 		var waist := (top + bottom) / 2.0
 		upper.append(["cyl", top, waist, tall * 0.5 + 0.02, sides, mid + up * tall * 0.25, turn, colour])
-		lower.append(["cyl", waist, bottom, tall * 0.5 + 0.02, sides, mid - up * tall * 0.25, turn, colour])
+		lower.append(["cyl", waist, bottom, low_len, sides, low_mid, low_turn, colour])
 		cap = waist * 0.9
 	upper.append(["ball", cap, 6, mid, Vector3.ZERO, colour])
+	# Shoulders (Thiago, 30 Nov: the Archer's raised arm left a gap): a cap
+	# between the joint and the top of the sleeve, so a raised or swung arm
+	# stays joined to the body.
+	if joint.begins_with("Arm"):
+		var length := _limb_length(long)
+		var thick := 0.0
+		if String(long[0]) == "box":
+			var size: Vector3 = long[1]
+			thick = maxf(size.x, size.z) * 0.5
+		else:
+			thick = float(long[1])
+		var top := mid + up * length * 0.5
+		upper.append(["ball", thick + 0.025, 6, top.lerp(pivot, 0.5), Vector3.ZERO, colour])
 	var name := ("Forearm" if joint.begins_with("Arm") else "Shin") + joint.substr(joint.length() - 1)
 	upper.append(["joint", name, mid, lower])
 	return upper
+
+
+## A hand's size (its radius, or half a fist's width), or 0 if the part
+## isn't a hand: a small ball, or a small block (the Monk's wrapped fists).
+static func _hand_size(p: Array) -> float:
+	match String(p[0]):
+		"ball":
+			return float(p[1]) if float(p[1]) <= 0.11 else 0.0
+		"box":
+			var size: Vector3 = p[1]
+			var big := maxf(size.x, maxf(size.y, size.z))
+			return big * 0.5 if big <= 0.18 and minf(size.x, minf(size.y, size.z)) >= 0.08 else 0.0
+	return 0.0
 
 
 ## How long a limb piece is, upright (0 for anything else).
@@ -537,10 +605,13 @@ static func _head(fur: Color, light: Color, kind: String) -> Array:
 		"wolf":
 			eye = Color(1.0, 0.12, 0.08)
 			parts += [
-				# long snout, black nose, the scar over his left eye
+				# long snout, black nose, the scar over his right eye: flat on the
+				# face, lying on the head's facet, the eye over its middle
+				# (Thiago, 30 Nov: the old one stood out past the round of his
+				# head like a stick stuck in it)
 				["box", Vector3(0.13, 0.11, 0.22), Vector3(0, 0.56, -0.22), Vector3.ZERO, light],
 				["box", Vector3(0.06, 0.05, 0.04), Vector3(0, 0.6, -0.34), Vector3.ZERO, BLACK],
-				["box", Vector3(0.03, 0.2, 0.02), Vector3(0.07, 0.66, -0.17), Vector3(0, 0, -28), Color(1.0, 0.78, 0.76)],
+				["box", Vector3(0.022, 0.17, 0.008), Vector3(0.07, 0.665, -0.14), Vector3(0, -22.5, -15), Color(0.74, 0.52, 0.52)],
 				# pointed ears up through the hood
 				["cyl", 0.0, 0.065, 0.2, 4, Vector3(-0.1, 0.93, 0.0), Vector3(0, 0, 10), fur],
 				["cyl", 0.0, 0.065, 0.2, 4, Vector3(0.1, 0.93, 0.0), Vector3(0, 0, -10), fur],

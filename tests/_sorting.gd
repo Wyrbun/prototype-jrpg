@@ -61,7 +61,10 @@ func _process(d) -> bool:
 			var dec = decor()
 			check(dec.shutter != null and dec.shutter.has_meta("solid"), "the junction: the shutter west is shut")
 			check(dec.lamps.size() == 3 and dec.lamps.all(func(l): return l.material_override == Figure.material(CompoundDecor.LAMP_OFF)), "three lamps over it, all red")
-			f.leader.place(Vector3(1.0, 0, 0), PI / 2.0)
+			# (Into the middle with everyone: the line waits until the
+			# party's all in, 7 Dec.)
+			f.leader.place(Vector3(0.5, 0, 0), PI / 2.0)
+			f.place_party(Vector3(0.5, 0, 0), PI / 2.0)
 			next()
 		1:
 			if not remarked("Three little lamps") and t < 6.0: return false
@@ -78,6 +81,16 @@ func _process(d) -> bool:
 			if f.changing or t < 1.0: return false
 			var dec = decor()
 			check(dec.sorters.size() == 3 and dec.sorters.all(func(a): return a.blind and not a._cone.visible), "the sorting floor: three automatons, blind to the party")
+			# (8 Dec) Knocks stay on the groove: side-on, it just stops; along
+			# the lane, it's pushed along. Not near a spur, so nothing's sorted.
+			var a0: RoundAutomaton = dec.sorters[0]
+			check(a0.knock_along_track and a0.track_dir(a0.global_position).abs().is_equal_approx(Vector3(1, 0, 0)), "the sorters' knocks run along their lanes")
+			a0.marble_hit(Vector3(0, 0, -1))
+			check(a0._knock.length() < 0.01, "hit side-on: no knock off the groove, it just stops")
+			a0.marble_hit(Vector3(1, 0, -1))
+			check(absf(a0._knock.z) < 0.01 and a0._knock.x > 0.5, "hit at an angle: pushed along the lane only (%s)" % a0._knock)
+			a0._knock = Vector3.ZERO
+			a0.stunned_left = 0.0
 			set_meta("p0", dec.sorters.map(func(a): return a.global_position))
 			Input.action_press("move_forward")
 			next()

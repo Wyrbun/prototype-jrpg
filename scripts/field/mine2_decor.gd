@@ -112,7 +112,12 @@ func _arrival() -> void:
 		Props.box(p, Vector3(0.06, 0.5, 0.36), Vector3(-0.18, 0.32, 0), LEATHER, Vector3(0, 0, 8))
 		Props.box(p, Vector3(0.06, 0.5, 0.36), Vector3(0.18, 0.32, 0), LEATHER, Vector3(0, 0, 8))
 		if not FieldState.flag("marble_bag"):
-			_examine(p, "Look", _the_body)
+			# (Found by walking up to it: a scene. Thiago, 5 Dec.) The bag
+			# itself, out of the pack's top: a small drawstring pouch.
+			_pack = p
+			_bag = Props.node(self, _at("backpack") + Vector3(0.45, 0, 0.2), 0.0)
+			Props.cyl(_bag, 0.07, 0.12, 0.2, Vector3(0, 0.1, 0), LEATHER.lightened(0.15), Vector3.ZERO, 6)
+			Props.cyl(_bag, 0.05, 0.05, 0.04, Vector3(0, 0.22, 0), LEATHER.darkened(0.2), Vector3.ZERO, 6)
 
 
 func _hall() -> void:
@@ -142,11 +147,14 @@ func _hall() -> void:
 		# The grooves across the floor to the east doorway.
 		var east := spot("at_east")
 		if east:
+			# Straight out from the door, square to it, as far across as the
+			# east doorway (the doorways aren't level with each other: aimed
+			# at it, the groove ran crooked, Thiago 5 Dec).
 			var a := at + inward * 0.4
-			var b := east.position
-			var d := b - a
-			d.y = 0.0
-			Props.box(self, Vector3(0.08, 0.03, d.length()), (a + b) / 2.0 + Vector3(0, 0.015, 0), MORTAR, Vector3(0, rad_to_deg(atan2(-d.x, -d.z)), 0))
+			var flat_in := Vector3(inward.x, 0, inward.z).normalized()
+			var reach := (east.position - a).dot(flat_in)
+			var b := a + flat_in * reach
+			Props.box(self, Vector3(0.08, 0.03, reach), (a + b) / 2.0 + Vector3(0, 0.015, 0), MORTAR, Vector3(0, rad_to_deg(atan2(-flat_in.x, -flat_in.z)), 0)).name = "DoorGroove"
 		if FieldState.flag("mine2_puzzle_solved"):
 			_door.position.y = -2.7  # sunk into the floor: open
 		else:
@@ -174,6 +182,17 @@ func _puzzle() -> void:
 			post.add_to_group("puzzle_bars")
 	Props.box(self, Vector3(0.16, 0.12, GAP * 2.0 + 0.2), Vector3(bars_x, 2.4, c.z), iron)
 	Props.box(self, Vector3(0.16, 0.08, GAP * 2.0 + 0.2), Vector3(bars_x, 0.04, c.z), iron)
+	# (Thiago, 8 Dec) A fine wire mesh just behind the bars: a marble can't
+	# go between them (the gaps looked wide enough), so the plates take the
+	# hole and the groove. Solid to marbles, seen through.
+	var wire := iron.darkened(0.25)
+	var mesh_x := bars_x + 0.09
+	for k in int(GAP * 2.0 / 0.12) + 1:
+		Props.box(self, Vector3(0.012, 2.32, 0.012), Vector3(mesh_x, 1.2, c.z - GAP + k * 0.12), wire)
+	for k in int(2.32 / 0.12) + 1:
+		Props.box(self, Vector3(0.012, 0.012, GAP * 2.0), Vector3(mesh_x, 0.06 + k * 0.12, c.z), wire)
+	var screen := _solid(Vector3(0.03, 2.4, GAP * 2.0), Vector3(mesh_x, 1.2, c.z))
+	screen.name = "BarsMesh"
 	# Stone either side, out to the walls; the south side has the hole.
 	var far := GAP + 12.8
 	var pieces := [[-far, -GAP], [GAP, HOLE_Z - HOLE_W / 2.0], [HOLE_Z + HOLE_W / 2.0, far]]
@@ -205,6 +224,13 @@ func _puzzle() -> void:
 	# The groove, and its funnel.
 	for k in GROOVE.size() - 1:
 		_groove_strip(c + GROOVE[k], c + GROOVE[k + 1])
+		# (Thiago, 8 Dec) A grate over it all the way, the funnel aside: a
+		# marble can't be dropped in anywhere else, so it has to go in the
+		# hole and round the room.
+		var from: Vector3 = c + GROOVE[k]
+		if k == 0:
+			from += (c + GROOVE[1] - from).normalized() * 0.45
+		_groove_grate(from, c + GROOVE[k + 1])
 	for k in GROOVE.size():
 		Props.cyl(self, 0.13, 0.13, 0.016, c + GROOVE[k] + Vector3(0, 0.008, 0), GROOVE_DARK, Vector3.ZERO, 8)
 	var funnel_at: Vector3 = c + GROOVE[0]
@@ -267,6 +293,49 @@ func _groove_strip(a: Vector3, b: Vector3) -> void:
 		Props.box(self, Vector3(0.07, 0.03, d.length() + 0.14), mid + side * f * 0.155 + Vector3(0, 0.015, 0), STONE.lightened(0.12), Vector3(0, yaw, 0))
 
 
+## An iron grate over a stretch of groove (fine bars across it, two along
+## its edges), seen through, level with its rims.
+func _groove_grate(a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	d.y = 0.0
+	if d.length() < 0.05:
+		return
+	var grate := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.3, d.length() + 0.14)
+	quad.orientation = PlaneMesh.FACE_Y
+	grate.mesh = quad
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _grate_texture()
+	mat.albedo_color = Color(0.3, 0.3, 0.32)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.uv1_scale = Vector3(1.0, (d.length() + 0.14) / 0.3, 1.0)
+	grate.material_override = mat
+	grate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(grate)
+	grate.position = (a + b) / 2.0
+	grate.position.y = 0.032
+	grate.rotation.y = atan2(-d.x, -d.z)
+	grate.name = "GrooveGrate"
+
+
+static var _grate_tex: ImageTexture = null
+## The grate's pattern: bars across every few pixels, a frame along the sides.
+static func _grate_texture() -> ImageTexture:
+	if _grate_tex:
+		return _grate_tex
+	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in 16:
+		for x in 16:
+			if x <= 1 or x >= 14 or y % 4 == 0:
+				img.set_pixel(x, y, Color(1, 1, 1, 1))
+	_grate_tex = ImageTexture.create_from_image(img)
+	return _grate_tex
+
+
 ## A marble in the funnel: it runs the groove all the way round the room
 ## and onto the third plate (or, with that plate already down, it just
 ## rolls round and drops away at the end).
@@ -318,6 +387,11 @@ func _solved() -> void:
 	if field == null:
 		return
 	await get_tree().create_timer(0.8).timeout
+	# (Out of the room already, in that second: no scene. One started as the
+	# room swapped was cut off with it, leaving the party frozen in the
+	# next room; found by the whole-Prologue run, 7 Dec.)
+	if not is_instance_valid(field) or not is_inside_tree() or field.changing or field.in_scene:
+		return
 	await field.scene_begin(false)
 	await field.say("Merlowe", "That's all three.", "merlowe", field.party[2].figure)
 	await field.say("Albert", "Did you hear that? Something moved, back in the hall.", "albert", field.party[1].figure, "surprised")
@@ -387,6 +461,16 @@ func _hunters() -> void:
 	_the_hunters()
 
 
+## Where the hunters' lamp stands, from Tamsin's spot.
+const HUNTERS_LAMP_AT := Vector3(-1.4, 0, 0.4)
+
+
+## The foot of the hunters' lamp (global): in their fight, stepping into
+## its light shows them Wyr isn't the thing that attacked them.
+func hunters_lamp() -> Vector3:
+	return to_global(_at("tamsin") + HUNTERS_LAMP_AT)
+
+
 ## Their little camp by Tamsin: she lies on a bedroll, out cold; Gritt and
 ## Vessa watch over her (until the party comes in), then face the room.
 func _the_hunters() -> void:
@@ -396,7 +480,7 @@ func _the_hunters() -> void:
 	Props.box(self, Vector3(0.8, 0.06, 1.8), t + Vector3(0, 0.03, 0.55), Color(0.3, 0.33, 0.26))
 	Props.box(self, Vector3(0.5, 0.4, 0.35), t + Vector3(-0.9, 0.2, -0.6), Color(0.36, 0.28, 0.2))  # packs
 	Props.box(self, Vector3(0.45, 0.35, 0.3), t + Vector3(-0.95, 0.18, 1.5), Color(0.3, 0.27, 0.22))
-	_post_lamp(t + Vector3(-1.4, 0, 0.4), true)
+	_post_lamp(t + HUNTERS_LAMP_AT, true)
 	if FieldState.flag("hunters_left"):
 		return  # (gone: only their bedroll and a pack or two left behind)
 	tamsin = Npc.make(self, {"species": "mole", "outfit": "overalls", "hat": "goggles", "height": 0.85,
@@ -405,6 +489,8 @@ func _the_hunters() -> void:
 	tamsin.rotation = Vector3(PI / 2.0, 0.0, 0.0)
 	tamsin.position = t + Vector3(0, 0.16, -0.25)
 	_still(tamsin)
+	Actor.lie(tamsin)
+	tamsin.set_meta("no_turn", true)  # (Thiago, 5 Dec: watching the door turned her off her bedroll)
 	if _in_field():
 		_examine(tamsin, "Look", _look_at_tamsin)
 		# Something solid: nobody walks over her (Thiago, 23 Nov).
@@ -418,6 +504,8 @@ func _the_hunters() -> void:
 	for c in [gritt, vessa]:
 		c.add_to_group("hunter")
 	if FieldState.flag("hunters_talked"):
+		for c in [gritt, vessa]:
+			Actor.sheathe(c)  # (no fight left in them: weapons away; Thiago, 8 Dec)
 		_hunters_chat()
 
 
@@ -452,9 +540,9 @@ func _look_at_tamsin(f: FieldScene) -> void:
 func _hunters_meet() -> void:
 	FieldState.set_flag("hunters_met")
 	var f := field
-	await f.scene_begin()
-	for c in [gritt, vessa]:
-		f.face_toward(c, f.leader.global_position)
+	await f.scene_begin(true, false)
+	# Everyone in view of everyone (Thiago, 6 Dec): the party faces the three.
+	await f.face_group([gritt, vessa, tamsin])
 	f.frame([gritt.global_position, vessa.global_position, tamsin.global_position] + f.party_points())
 	await f.say("Gritt", "It's back! Vessa, it's back!", "gritt", gritt, "stressed")
 	await f.say("Vessa", "Behind me, Gritt. Keep it away from Tamsin.", "vessa", vessa, "stern")
@@ -645,11 +733,15 @@ func _hunters_after() -> void:
 	if field == null or not is_inside_tree():
 		return
 	FieldState.set_flag("hunters_talked")
-	var f := field
-	await f.scene_begin()
+	# (Thiago, 8 Dec) The fight's over: Gritt's sword and shield and
+	# Vessa's bow go away (as the picture comes back from the fight).
 	for c in [gritt, vessa]:
-		f.face_toward(c, f.leader.global_position)
-	f.frame([gritt.global_position, vessa.global_position] + f.party_points())
+		if is_instance_valid(c):
+			Actor.sheathe(c)
+	var f := field
+	await f.scene_begin(true, false)
+	await f.face_group([gritt, vessa, tamsin])
+	f.frame([gritt.global_position, vessa.global_position, tamsin.global_position] + f.party_points())
 	# (Their first words, "you're not it", are said in the fight itself:
 	# FieldFightDirector.HUNTERS_LINES.)
 	await f.say("Albert", "We're with the Empire. We came down because the night shift keeps going missing.", "albert", f.party[1].figure)
@@ -719,6 +811,9 @@ func _process(delta: float) -> void:
 	var at := field.leader.global_position
 	match kind:
 		"arrival":
+			if _pack and not FieldState.flag("marble_bag") and at.distance_to(_pack.global_position) < BAG_REACH:
+				_find_the_bag()
+				return
 			if not FieldState.flag("mine2_entered") and spot("at_up") and at.distance_to(global_position + _at("at_up")) > 3.0:
 				FieldState.set_flag("mine2_entered")
 				_banter([
@@ -743,21 +838,106 @@ func _process(delta: float) -> void:
 				_banter([[1, "Albert", "Six walls, six corners... somebody liked things neat.", "albert", "neutral"]])
 
 
+## The dead hunter's pack, and the marble bag beside it (till it's taken).
+var _pack: Node3D = null
+var _bag: Node3D = null
+## Who picked the bag up ("albert": he hands it to Wyr, Thiago 5 Dec).
+var bag_picked_by := ""
+## Whether it was in Albert's hand when he said his line.
+var bag_held_for_line := false
+## How close walking up to the pack starts the scene.
+const BAG_REACH := 2.6
+
+
+## Walking up to the pack: the party sees the body, finds the bag, and Wyr
+## picks it up (the jingle plays as it's taken).
+func _find_the_bag() -> void:
+	var f := field
+	await f.scene_begin()
+	var pack := _pack.global_position
+	f.face_toward(f.leader, pack)
+	# (Thiago, 5 Dec) From behind the party, over their shoulders, the
+	# cave-in beyond them.
+	var heap := to_global(_at("rubble"))
+	var mid := Vector3.ZERO
+	for p in f.party_points():
+		mid += Vector3(p)
+	mid /= maxf(f.party_points().size(), 1)
+	var back := mid - heap
+	back.y = 0.0
+	back = back.normalized()
+	f.camera.hold_shot(mid + back * 2.8 + Vector3(0, 2.9, 0), heap.lerp(mid, 0.4) + Vector3(0, 0.6, 0), 0.8)
+	await _the_body(f)
+	await f.scene_end()
+
+
 func _the_body(f: FieldScene) -> void:
 	await f.say("Albert", "Wyr... there's someone under the rocks.", "albert", f.party[1].figure, "worried")
 	await f.say("Merlowe", "Gone. A while now. The ceiling came down on them.", "merlowe", f.party[2].figure, "worried")
 	await f.say("Albert", "One of the treasure hunters?", "albert", f.party[1].figure, "worried")
 	await f.say("Merlowe", "Maybe. You can't tell much from a hand.", "merlowe", f.party[2].figure)
 	await f.say("Merlowe", "Their pack's here. Rope, an empty lamp... and a bag of marbles?", "merlowe", f.party[2].figure)
-	await f.say("Albert", "Marbles? Wait. I took one out, and the bag's still full.", "albert", f.party[1].figure, "surprised")
+	# Albert goes and picks it up first (Thiago, 5 Dec: his next line is
+	# about taking a marble out), then hands it to Wyr: the jingle then.
+	var al: FieldWalker = f.party[1]
+	var held: Node3D = null
+	if _bag and is_instance_valid(_bag):
+		var to := _bag.global_position
+		var from := al.global_position - to
+		from.y = 0.0
+		await al.run_to(to + from.normalized() * 0.55, 2.0)
+		f.face_toward(al, to)
+		Actor.crouch(al.figure)
+		await get_tree().create_timer(0.45).timeout
+		_bag.visible = false
+		held = _hold_bag(al.figure)
+		bag_picked_by = "albert"
+		await get_tree().create_timer(0.3).timeout
+		Actor.crouch(al.figure, false)
+		f.face_toward(al, f.leader.global_position)
+		await get_tree().create_timer(0.3).timeout
+	bag_held_for_line = held != null and is_instance_valid(held) and held.is_visible_in_tree()
+	await f.say("Albert", "Marbles? Wait. I took one out, and the bag's still full.", "albert", al.figure, "surprised")
 	await f.say("Merlowe", "Take it. We'll tell the camp about them when we're back up.", "merlowe", f.party[2].figure)
+	# Albert takes it over to Wyr and hands it across.
+	var wyr_at := f.leader.global_position
+	var gap := al.global_position - wyr_at
+	gap.y = 0.0
+	if gap.length() > 1.0:
+		await al.run_to(wyr_at + gap.normalized() * 0.85, 2.0)
+	f.face_toward(al, wyr_at)
+	f.face_toward(f.leader, al.global_position)
+	for c in [al.figure, f.leader.figure]:
+		if c.anim:
+			c.anim.extra["ArmR"] = Vector3(-70, 0, -10)
+			c.anim.extra["ForearmR"] = Vector3(-15, 0, 0)
+	await get_tree().create_timer(0.5).timeout
+	if held and is_instance_valid(held):
+		held.queue_free()
+	await get_tree().create_timer(0.3).timeout
+	for c in [al.figure, f.leader.figure]:
+		if c.anim:
+			c.anim.extra.erase("ArmR")
+			c.anim.extra.erase("ForearmR")
+	# (Thiago, 6 Dec) In the text box, waiting for a press.
+	await f.announce("Got the *Bottomless Marble Bag*.")
 	FieldState.set_flag("marble_bag")
-	f.show_message("Got the Bottomless Marble Bag.")
 	# (Not of use yet: it's brought up in the puzzle room, and only then
 	# does Use Tool throw a marble. Thiago, 23 Nov.)
 	for n in get_tree().get_nodes_in_group("talkable"):
 		if is_ancestor_of(n) and n.get_meta("on_talk") == _the_body:
 			n.remove_from_group("talkable")
+
+
+## The marble bag in someone's right hand (a small pouch on the forearm).
+func _hold_bag(c: Combatant) -> Node3D:
+	var fore := c.find_child("ForearmR", true, false) as Node3D
+	if fore == null:
+		return null
+	var bag := Props.node(fore, Vector3.ZERO, 0.0)
+	bag.position = fore.to_local(c.anim.hand_point("R")) if c.anim else Vector3(0, -0.3, 0)
+	Props.cyl(bag, 0.06, 0.1, 0.16, Vector3(0, -0.06, 0), LEATHER.lightened(0.15), Vector3.ZERO, 6)
+	return bag
 
 
 func _door_shut(f: FieldScene) -> void:
@@ -818,22 +998,25 @@ func _carry_out() -> void:
 	if not is_inside_tree():
 		return
 	# Facing each other across her; reach down, a beat, then up together.
+	# (Thiago, 29 Nov: they crouch to her, bending at the knees, and stand
+	# with her; then Gritt, in front, holds her behind him, Vessa in front.)
 	for c in [gritt, vessa]:
 		var look: Vector3 = mid - c.position
 		c.rotation.y = atan2(-look.x, -look.z)
-		if c.anim:
-			c.anim.extra["ArmL"] = Vector3(-35, 0, 8)
-			c.anim.extra["ArmR"] = Vector3(-35, 0, -8)
-	await get_tree().create_timer(0.6).timeout
+		Actor.crouch(c)
+	await get_tree().create_timer(0.8).timeout
 	if not is_inside_tree():
 		return
+	for c in [gritt, vessa]:
+		_carry_hold(c, false)
+	if tamsin.anim:
+		tamsin.anim.speed_override = 0.0
 	var up := create_tween().set_parallel()
 	up.tween_property(tamsin, "position:y", CARRY_Y, 0.9).set_trans(Tween.TRANS_SINE)
 	await up.finished
-	for c in [gritt, vessa]:
-		if c.anim:
-			c.anim.extra["ArmL"] = Vector3(-60, 0, 8)
-			c.anim.extra["ArmR"] = Vector3(-60, 0, -8)
+	await get_tree().create_timer(0.3).timeout
+	_carry_hold(gritt, true)
+	_carry_hold(vessa, false)
 	await get_tree().create_timer(0.4).timeout
 	# Out the way the party came in. The carry: a middle point that walks
 	# the path, a heading that turns toward each leg (no faster than they
@@ -866,6 +1049,27 @@ func _carry_out() -> void:
 	_carrying = false
 
 
+## A carrier's arms holding Tamsin up at CARRY_Y: in front of them (facing
+## her), or behind them (`behind`: Gritt, leading the way out, has her at
+## his back), the elbows bent; standing straight again.
+func _carry_hold(c: Combatant, behind: bool) -> void:
+	Actor.crouch(c, false)
+	if not c.anim:
+		return
+	if behind:
+		c.anim.extra["ArmL"] = Vector3(28, 0, -8)
+		c.anim.extra["ForearmL"] = Vector3(-40, 0, 0)
+		c.anim.extra["ArmR"] = Vector3(28, 0, 8)
+		c.anim.extra["ForearmR"] = Vector3(-40, 0, 0)
+		c.anim.extra["Chest"] = Vector3(6, 0, 0)
+	else:
+		c.anim.extra["ArmL"] = Vector3(-48, 0, 10)
+		c.anim.extra["ForearmL"] = Vector3(-38, 0, 0)
+		c.anim.extra["ArmR"] = Vector3(-48, 0, -10)
+		c.anim.extra["ForearmR"] = Vector3(-38, 0, 0)
+		c.anim.extra["Chest"] = Vector3(-4, 0, 0)
+
+
 ## How long Tamsin is lying down, the gap to each carrier, how high she's
 ## carried, and their pace (m/s) and turning (°/s) while carrying her.
 const TAMSIN_LONG := 0.85
@@ -887,6 +1091,9 @@ func _place_carry(at: Vector3, heading: float, pace: float) -> void:
 	tamsin.position = Vector3(at.x, CARRY_Y, at.z) - fwd * half
 	tamsin.rotation = Vector3(PI / 2.0, 0.0, 0.0)
 	tamsin.rotate_y(heading - PI)
+	# (Carried, limp: her legs don't walk; Thiago, 5 Dec.)
+	if tamsin.anim:
+		tamsin.anim.speed_override = 0.0
 	for c in [gritt, vessa]:
 		if c.anim:
 			c.anim.speed_override = pace
@@ -905,6 +1112,22 @@ func _walk_via(c: Combatant, points: Array, pace: float) -> void:
 		await t.finished
 
 
+## The camera along the groove: from the hole round the floor (each bend
+## from inside the room, looking out at it) to the plate at its end.
+func _groove_tour(c: Vector3) -> void:
+	groove_tour_done = false
+	var cam := field.camera
+	await get_tree().create_timer(1.6).timeout
+	var stops := [0, 2, 3, 5, 6, 8]
+	for k in stops:
+		var p: Vector3 = c + GROOVE[k]
+		var from := c.lerp(p, 0.55) + Vector3(0, 5.5, 0)
+		cam.hold_shot(to_global(from), to_global(p), 1.1)
+		await get_tree().create_timer(1.1).timeout
+	await get_tree().create_timer(0.5).timeout
+	groove_tour_done = true
+
+
 ## After the door's open, the party won't leave by the way they came in:
 ## whatever's down there could come up and catch the camp (Thiago, 23 Nov).
 func _stopped_at_exit() -> void:
@@ -919,12 +1142,36 @@ func _stopped_at_exit() -> void:
 
 ## The puzzle room: the bag of marbles comes to mind, and from now on Use
 ## Tool throws one.
+## A small scene (Thiago, 5 Dec): the plates and the bars from above; on
+## Merlowe's line the camera goes low to the hole, then follows the groove
+## round the floor to its plate, and back to the party.
+var groove_tour_done := false
+
+
 func _marbles_idea() -> void:
-	await _banter([
-		[1, "Albert", "Three plates. One's on our side... the other two are behind the bars.", "albert", "worried"],
-		[2, "Merlowe", "There's a hole low in that wall, and a groove running round the floor. A marble might manage both.", "merlowe", "happy"],
-		[1, "Albert", "And we've got a bag of them that never runs out. Go on, Wyr.", "albert", "happy"],
-	])
+	var f := field
+	if f == null:
+		return
+	await f.scene_begin()
+	var c := _at("centre")
+	var cam := f.camera
+	f.face_toward(f.party[1], to_global(c + Vector3(BARS_X, 0, 0)))
+	f.face_toward(f.party[2], to_global(c + Vector3(BARS_X, 0, 0)))
+	# The bars and the three plates, from high over the party's side.
+	cam.hold_shot(to_global(c + Vector3(-7.0, 7.5, 0.0)), to_global(c + Vector3(3.5, 0, 0)), 0.9)
+	await f.say("Albert", "Three plates. One's on our side... the other two are behind the bars.", "albert", f.party[1].figure, "worried")
+	# Low on the hole in the wall...
+	var hole := c + Vector3(BARS_X, 0, HOLE_Z)
+	cam.hold_shot(to_global(hole + Vector3(-3.2, 0.9, -1.2)), to_global(hole + Vector3(0, 0.15, 0)), 0.9)
+	_groove_tour(c)
+	await f.say("Merlowe", "There's a hole low in that wall, and a groove running round the floor. A marble might manage both.", "merlowe", f.party[2].figure, "happy")
+	while not groove_tour_done:
+		await get_tree().process_frame
+	# ...and back to the party.
+	var mid := (f.party[0].global_position + f.party[1].global_position + f.party[2].global_position) / 3.0
+	cam.hold_shot(mid + Vector3(2.8, 2.2, 3.4), mid + Vector3(0, 1.0, 0), 0.9)
+	await f.say("Albert", "And we've got a bag of them that never runs out. Go on, Wyr.", "albert", f.party[1].figure, "happy")
+	await f.scene_end()
 	FieldState.add_tool("marble_bag")
 	if field and is_instance_valid(field):
 		field.show_message(Keybinds.fill("The Marble Bag's in hand: {tool} throws a marble (hold to aim)."))

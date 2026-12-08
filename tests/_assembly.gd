@@ -8,6 +8,8 @@ extends SceneTree
 # alongside, pipes coming down), the dead end, the floor gives way; Wyr
 # lands in the lower chamber, alone (the landing goes on: _haywire.gd).
 var t := 0.0
+var last_gap := INF
+var last_nudges := 0
 var step := 0
 var fails := 0
 var f: FieldScene
@@ -15,6 +17,11 @@ var lines_seen: Array = []
 var side_cam := false
 var pipes_down := 0
 var max_x_gap := 0.0
+var mark_gap := INF
+var mark_side_gap := INF
+var facing_wall := false
+var checks_marks := false
+var marks_checked := false
 const R := "res://scenes/field/rooms/"
 func check(c, l):
 	print(("OK   " if c else "FAIL ") + l)
@@ -46,6 +53,12 @@ func _process(d) -> bool:
 	t += d
 	if f and is_instance_valid(f):
 		if f.talk_ui.waiting:
+			if f.talk_ui.text.contains("louder in here") and mark_gap == INF:
+				mark_gap = f.room.to_local(f.leader.global_position).distance_to(CompoundDecor.ASSEMBLY_MARK)
+				var fwd: Vector3 = f.room.to_global(Vector3(0, 0, -10)) - f.leader.global_position
+				facing_wall = Vector3(-sin(f.leader.facing), 0, -cos(f.leader.facing)).dot(Vector3(fwd.x, 0, fwd.z).normalized()) > 0.8
+				for i in range(1, 3):
+					mark_side_gap = minf(mark_side_gap, f.party[i].global_position.distance_to(f.leader.global_position))
 			lines_seen.append([f.talk_ui.speaker, f.talk_ui.text])
 			f.talk_ui.advance()
 	if t > 60.0:
@@ -67,11 +80,17 @@ func _process(d) -> bool:
 		2:
 			if not FieldState.flag("compound_broke_in") and t < 3.0: return false
 			check(FieldState.flag("compound_broke_in") and f.in_scene, "a few steps in: the scene")
+			checks_marks = true
 			next()
 		3:
+			if mark_gap != INF and not marks_checked:
+				marks_checked = true
+				check(mark_gap < 0.3 and facing_wall and mark_side_gap > 0.6 and mark_side_gap < 2.0, "however they came in, they're on their marks facing the wall before the first line (%.2f m off; the others %.2f m beside)" % [mark_gap, mark_side_gap])
 			if f.room_path.ends_with("compound_assembly.tscn"):
 				var dec = decor()
 				if dec.machine:
+					last_gap = dec.machine_gap
+					last_nudges = dec.machine_nudges
 					check_once("machine", dec.machine.display_name == "Haywire Automaton" or true, "the Haywire Automaton breaks through the wall")
 					var breach = f.room.get_node("Geometry/Breach")
 					check_once("breach", not breach.visible, "(the wall's open)")
@@ -79,6 +98,8 @@ func _process(d) -> bool:
 			if not f.room_path.ends_with("compound_corridor.tscn"):
 				return false
 			check(said("Wyr", "Over here") and said("Wyr", "Back to the camp"), "Wyr draws it off and speaks: \"Albert, Merlowe, go! Back to the camp!\"")
+			# (Thiago, 5 Dec) It never walks into them.
+			check(last_gap >= 0.3 and last_nudges <= 6, "the machine never clips anyone (closest %.2f m from its body; %d nudges)" % [last_gap, last_nudges])
 			check(said("Merlowe", "leave you with that thing") and said("Albert", "fight it together"), "they hesitate")
 			check(said("Wyr", "safe comes first") and said("Merlowe", "come back to us") and said("Albert", "bring help"), "Wyr insists; they go")
 			check(f.party.size() == 1 and FieldState.party.size() == 1, "Albert and Merlowe leave the party (Wyr alone)")

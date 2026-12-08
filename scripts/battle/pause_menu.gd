@@ -1,19 +1,23 @@
 class_name PauseMenu
 extends Control
 ## Esc during a fight: the whole fight freezes and this menu opens.
-## Resume (or Esc / K again), Command List, Options (the screen filter and
-## play settings: the same page as on the title screen), Change Keys (as on
-## the title screen), Restart fight, or Quit to title. Pressing Esc
+## Resume (or Esc / K again), Command List, Options (sub-menus: Display,
+## Sound, Camera, Battle, then Change Keys and Debug; the same as on the
+## title screen), Restart fight, or Quit to title. Pressing Esc
 ## by accident can't throw a fight away any more: quitting has to be chosen.
 ## (Boss Rush progress saves itself at the start of every fight.)
 ##
-## On the field (field_mode, until the field menu is built): Resume,
-## Options, Change Keys, Quit to title.
+## On the field (field_mode) it's the field menu's Options page (Quick
+## Save and Quit to title are on the field menu itself since 7 Dec) and
+## its Load page (the three slots and the Quick Save). Backing out goes
+## back to the field menu (backed_out).
 
 signal restart_requested
 signal quit_requested
 ## An option changed (the fight re-applies the screen filter).
 signal options_changed
+## field_mode: backed out of Options or Load (the field menu shows again).
+signal backed_out
 
 const OPTIONS_BACK := "Back"
 const RESET_KEYS := "Reset all keys to default"
@@ -28,6 +32,10 @@ var index := 0
 var progress_saved := false
 ## A line under the title.
 var message := ""
+## Quit to title chosen once: the next press quits (Thiago, 7 Dec). Moving
+## off the row takes it back.
+var quit_armed := false
+const QUIT_ASK := "Press again to quit to the title"
 ## Exploring instead of fighting: no Command List, no Restart.
 var field_mode := false
 ## A fight on the field (the Prologue): no Restart.
@@ -38,13 +46,24 @@ var command_list: CommandList = null
 var party: Array = []
 ## Showing the Options page instead of the main list.
 var in_options := false
+## Showing the Load page (the field): the Prologue's save slots.
+var in_load := false
+## The field scene (for Quick Save: whether it can save now).
+var field: FieldScene = null
 ## Showing the Change Keys page; _capturing: the row waiting for its new key.
 var in_keys := false
+## field_mode: Load was opened on its own (backing out leaves the menu).
+var _load_only := false
+## Options: the sub-menu open (an index into Settings.GROUPS), -1 for the
+## first page.
+var group := -1
+const KEYS_ROW := "Change Keys"
 var _capturing := -1
 var _key_message := ""
 
 
 func _ready() -> void:
+	MenuRepeat.ensure(self)  # (hold a direction: the cursor keeps going)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS  # keeps working while the fight is paused
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -63,34 +82,70 @@ func items() -> Array:
 			keys.append(entry[1])
 		keys.append_array([RESET_KEYS, OPTIONS_BACK])
 		return keys
-	if in_options:
-		var rows: Array = Settings.option_rows()
-		rows.append(OPTIONS_BACK)
-		return rows
-	if field_mode:
-		return ["Resume", "Options", "Change Keys", "Quit to title"]
+	if in_settings():
+		if group >= 0:
+			var rows: Array = Settings.group_ids(group).map(func(id): return Settings.row_text(id))
+			rows.append(OPTIONS_BACK)
+			return rows
+		return settings_top()
+	if in_load:
+		var slots: Array = []
+		for slot in PrologueSave.SLOTS + [PrologueSave.QUICK]:
+			slots.append(PrologueSave.label(slot))
+		slots.append(OPTIONS_BACK)
+		return slots
 	if field_fight:
-		return ["Resume", "Command List", "Options", "Change Keys", "Quit to title"]
-	return ["Resume", "Command List", "Options", "Change Keys", "Restart fight", "Quit to title"]
+		return ["Resume", "Command List", "Options", "Quit to title"]
+	return ["Resume", "Command List", "Options", "Restart fight", "Quit to title"]
+
+
+## On an Options page (the first one or a sub-menu).
+func in_settings() -> bool:
+	return not in_keys and not in_load and (in_options or field_mode)
+
+
+## The first Options page: the sub-menus, Change Keys, Debug, Back.
+func settings_top() -> Array:
+	var rows: Array = Settings.group_names()
+	rows.append_array([KEYS_ROW, Settings.row_text("debug"), OPTIONS_BACK])
+	return rows
 
 
 func _note(row: int, item: String) -> String:
-	if in_options:
-		return "Back to the pause menu" if item == OPTIONS_BACK else Settings.option_note(row)
+	if in_settings():
+		if item == OPTIONS_BACK:
+			if group >= 0:
+				return "Back to Options"
+			return "Back to the menu" if field_mode else "Back to the pause menu"
+		if group >= 0:
+			return Settings.note_text(Settings.group_ids(group)[row])
+		if row < Settings.GROUPS.size():
+			return Settings.group_note(row)
+		if item == KEYS_ROW:
+			return "Set your own keys"
+		return Settings.note_text("debug")
+	if in_load:
+		if item == OPTIONS_BACK:
+			return "Back to the menu" if field_mode else "Back to the pause menu"
+		var slot: String = (PrologueSave.SLOTS + [PrologueSave.QUICK])[row]
+		var i := PrologueSave.info(slot)
+		if i.is_empty():
+			return "Nothing saved here"
+		return "Saved %s; anything since the last save is lost" % i["saved_at"]
 	match item:
 		"Resume":
 			return "Back to exploring" if field_mode else "Back to the fight"
 		"Command List":
 			return "Attacks, Abilities and found Arts, with a preview"
 		"Options":
-			return "Screen filter, play settings, music and sound volume"
-		"Change Keys":
-			return "Set your own keys"
+			return "Display, sound, camera, battle, keys"
+		"Load":
+			return "Load a saved game"
 		"Restart fight":
 			return "Start this fight over"
 		"Quit to title":
 			if field_mode or field_fight:
-				return "Leave the Prologue (nothing is saved yet)"
+				return "Leave the Prologue (anything since the last save is lost)"
 			return "Progress is saved: Continue starts this fight over" if progress_saved else "Leave the fight (it's lost)"
 	return ""
 
@@ -98,13 +153,24 @@ func _note(row: int, item: String) -> String:
 func open() -> void:
 	index = 0
 	in_options = false
+	group = -1
 	in_keys = false
+	in_load = false
+	_load_only = false
 	_capturing = -1
 	_key_message = ""
 	message = ""
+	quit_armed = false
 	visible = true
 	get_tree().paused = true
 	Sfx.duck(true)
+
+
+## field_mode: straight to the Load page.
+func open_load() -> void:
+	open()
+	in_load = true
+	_load_only = true
 
 
 func close() -> void:
@@ -124,6 +190,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var hovered := _row_at(event.position)
 		if hovered >= 0:
+			if hovered != index:
+				_disarm()
 			index = hovered
 		handled = false
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -132,14 +200,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			index = clicked
 			_select()
 	elif event.is_action_pressed("move_forward") or event.is_action_pressed("ui_up"):
+		_disarm()
 		index = (index - 1 + items().size()) % items().size()
 	elif event.is_action_pressed("move_back") or event.is_action_pressed("ui_down"):
+		_disarm()
 		index = (index + 1) % items().size()
 	elif event.is_action_pressed("confirm") or event.is_action_pressed("ui_accept"):
 		_select()
 	elif event.is_action_pressed("menu") or event.is_action_pressed("cancel") or event.is_action_pressed("ui_cancel"):
-		if in_options or in_keys:
+		if in_load:
+			_leave_load()
+		elif in_keys or (in_settings() and group >= 0):
 			_leave_options()
+		elif in_settings():
+			_leave_settings()
 		else:
 			close()
 	elif event is InputEventKey:
@@ -153,6 +227,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _select() -> void:
+	if index >= items().size() or items()[index] != "Quit to title":
+		_disarm()
 	if in_keys:
 		var item: String = items()[index]
 		if item == OPTIONS_BACK:
@@ -164,43 +240,111 @@ func _select() -> void:
 			_capturing = index
 			_key_message = ""
 		return
-	if in_options:
-		if items()[index] == OPTIONS_BACK:
-			_leave_options()
-		else:
-			Settings.change_option(index)
+	if in_settings():
+		var row: String = items()[index]
+		if row == OPTIONS_BACK:
+			if group >= 0:
+				_leave_options()
+			else:
+				_leave_settings()
+		elif group >= 0:
+			Settings.change(Settings.group_ids(group)[index])
 			options_changed.emit()
+		elif index < Settings.GROUPS.size():
+			group = index
+			index = 0
+		elif row == KEYS_ROW:
+			in_keys = true
+			index = 0
+			_key_message = ""
+		else:
+			Settings.change("debug")
+			options_changed.emit()
+		return
+	if in_load:
+		if items()[index] == OPTIONS_BACK:
+			_leave_load()
+			return
+		var slot: String = (PrologueSave.SLOTS + [PrologueSave.QUICK])[index]
+		if not PrologueSave.exists(slot):
+			message = "Nothing saved there"
+			return
+		visible = false
+		PrologueSave.load_game(get_tree(), slot)
 		return
 	match items()[index]:
 		"Resume":
 			close()
+		"Load":
+			in_load = true
+			index = 0
+			message = ""
 		"Command List":
 			if command_list:
 				visible = false  # the fight stays paused underneath
 				command_list.open(party)
 		"Options":
 			in_options = true
+			group = -1
 			index = 0
-		"Change Keys":
-			in_keys = true
-			index = 0
-			_key_message = ""
 		"Restart fight":
 			get_tree().paused = false
 			Sfx.duck(false)
 			restart_requested.emit()
 		"Quit to title":
+			if not quit_armed:
+				quit_armed = true
+				message = QUIT_ASK
+				Sfx.play("menu_error")
+				return
+			quit_armed = false
 			get_tree().paused = false
 			Sfx.duck(false)
 			quit_requested.emit()
 
 
+func _disarm() -> void:
+	if quit_armed:
+		quit_armed = false
+		message = ""
+
+
+func _leave_load() -> void:
+	in_load = false
+	if _load_only:
+		_back_out()
+	else:
+		index = items().find("Load")
+
+
+## field_mode: back to the field menu (still paused).
+func _back_out() -> void:
+	visible = false
+	_load_only = false
+	backed_out.emit()
+
+
+## Out of a sub-menu or Change Keys, back to the first Options page, on
+## the row that opened it.
 func _leave_options() -> void:
 	var was_keys := in_keys
-	in_options = false
+	var was_group := group
 	in_keys = false
+	group = -1
 	_capturing = -1
-	index = items().find("Change Keys" if was_keys else "Options")
+	if not field_mode:
+		in_options = true
+	index = settings_top().find(KEYS_ROW) if was_keys else maxi(was_group, 0)
+
+
+## Out of Options: back to the pause menu (or the field menu).
+func _leave_settings() -> void:
+	group = -1
+	if field_mode:
+		_back_out()
+		return
+	in_options = false
+	index = items().find("Options")
 
 
 ## Change Keys: the next key pressed becomes the row's new key (a pad
@@ -251,7 +395,9 @@ func _process(_delta: float) -> void:
 
 
 func _row_step() -> float:
-	return KEY_ROW if in_keys else 52.0
+	if in_keys:
+		return KEY_ROW
+	return 46.0 if field_mode and not in_load else 52.0
 
 
 func _panel() -> Rect2:
@@ -279,10 +425,10 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var panel := _panel()
 	HudStyle.draw_panel(self, panel, 0.96)
-	var title := "KEYS" if in_keys else ("OPTIONS" if in_options else "PAUSED")
+	var title := "KEYS" if in_keys else ("LOAD" if in_load else ("PAUSED" if not in_settings() else ("OPTIONS" if group < 0 else String(Settings.GROUPS[group][0]).to_upper())))
 	HudStyle.draw_header(self, Vector2(panel.get_center().x - HudStyle.header_width(title, 36) / 2.0, panel.position.y + 46.0), title, 36, GOLD)
 	if message != "":
-		_text(font, message, Vector2(panel.get_center().x, panel.position.y + 70.0), 15, Color(0.5, 0.95, 0.55), true)
+		_text(font, message, Vector2(panel.get_center().x, panel.position.y + 70.0), 15, Color(1.0, 0.6, 0.45) if quit_armed else Color(0.5, 0.95, 0.55), true)
 	var list := items()
 	for i in list.size():
 		var row := _row(i)
@@ -303,14 +449,17 @@ func _draw() -> void:
 					var pad := Keybinds.pad_label(action)
 					_text(font, pad if pad != "" else "-", row.position + Vector2(row.size.x - 110.0, 17), 16, Color(0.6, 0.85, 1.0), false)
 			continue
+		var step := _row_step()
+		var big := 22 if step >= 52.0 else 19
 		if selected:
-			_text(font, ">", row.position + Vector2(12, 31), 22, GOLD, false)
-		_text(font, list[i], row.position + Vector2(40, 22), 22, Color.WHITE if selected else Color(0.85, 0.85, 0.9), false)
+			_text(font, ">", row.position + Vector2(12, step * 0.6), big, GOLD, false)
+		_text(font, list[i], row.position + Vector2(40, step * 0.42), big, Color.WHITE if selected else Color(0.85, 0.85, 0.9), false)
 		# The description, made smaller if it wouldn't fit the row.
 		var note := _note(i, list[i])
-		_text(font, note, row.position + Vector2(40, 41), Settings.fit_size(font, note, row.size.x - 52.0), Color(0.6, 0.62, 0.7), false)
-	var sub := in_options or in_keys
-	var hint := Keybinds.fill("{up} / {down}: choose     {confirm} / Enter: %s     Esc / {cancel}: %s" % ["change" if sub else "select", "back" if sub else "resume"])
+		_text(font, note, row.position + Vector2(40, step * 0.79), mini(Settings.fit_size(font, note, row.size.x - 52.0), 15 if step >= 52.0 else 13), Color(0.6, 0.62, 0.7), false)
+	var sub := in_options or in_keys or in_load or field_mode
+	var verb := "load" if in_load else ("change" if in_keys or (in_settings() and group >= 0) else "select")
+	var hint := Keybinds.fill("{up} / {down}: choose     {confirm} / Enter: %s     Esc / {cancel}: %s" % [verb, "back" if sub else "resume"])
 	if _capturing >= 0:
 		hint = "Press the new key or pad button     Esc / Menu: keep the old one"
 	_text(font, hint, Vector2(panel.get_center().x, panel.end.y - 16.0), 15, Color(0.6, 0.6, 0.65), true)

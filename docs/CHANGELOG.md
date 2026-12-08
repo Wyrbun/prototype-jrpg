@@ -4,6 +4,1322 @@ How the battle system evolved, including ideas that were tried and changed.
 Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
+## Five fixes from Thiago's play-through (8 Dec)
+
+- **Plate chamber: a wire mesh behind the bars.** A marble could roll
+  straight between the bars (the gaps are 38 cm; a marble is 12 cm), which
+  skipped the puzzle and didn't explain why the hole and the groove were
+  needed. A fine iron mesh now sits just behind them, seen through, solid
+  to marbles. `_minefloor2.gd` checks a marble between two posts meets it.
+  And (Thiago: "the grooves as well") an iron grate over the groove all
+  the way round the room, the funnel left open, so the only way in is the
+  hole at its start. One textured strip per straight run (the groove is
+  about 87 m); `_minefloor2.gd` checks every stretch is covered.
+- **Sorting floor: the round automatons stay on their grooves.** A marble
+  knocked them its own way, up to 55 cm off the groove. Now only the part
+  of the knock along the groove counts: hit side-on, one just stops; hit
+  at an angle, it's pushed along its lane. Sorting one onto its plate is as
+  forgiving as before (near its spur, not hit back the way it came; judged
+  by the marble's own direction). `FieldEnemy.knock_along_track` (the
+  sorting floor's three only; the intake's keep their leniency).
+  `_sorting.gd` checks both.
+- **Storage Hall: the sentries stop while the lever's pulled.** Every
+  enemy in the room holds still, sight and all, until the gate is down,
+  then carries on (each as it was). For any lever. `_equipment.gd`.
+- **Fights: shelves, bars, pillars and gates are solid.** No room had
+  tagged anything as a fight obstacle, so fighters walked through all of
+  it. Now every solid box standing in the fight's area counts (walls and
+  floors aside); a long one, like a shelf or a run of bars, becomes a row
+  of small round obstacles along it. A gate that's been lowered doesn't
+  count. Storage: 66 (four shelves, the gate's bars); the intake: its
+  pillar and the alcove's frame. `_equipment.gd` checks a shelf is a row
+  end to end and the sunk gate drops out.
+- **The hunters put their weapons away** once their fight's over, and
+  while carrying Tamsin (in the mine and at the camp). Sheathing didn't
+  work on them at all: they're built figures with no named weapon. Now
+  whatever such a figure holds goes away: Gritt's shield and Vessa's bow
+  on their backs, Gritt's sword at his left hip, and back in hand when
+  drawn. `_hunters.gd`, `_tamsincarry.gd`.
+
+## Checked: what the game writes to disk (7 Dec)
+
+- Thiago asked after a Reddit thread on an app writing 148 GB of debug
+  logs. Checked every file the game writes and every line it prints:
+  - **Logs:** a whole Prologue play-through prints about 50 lines (each
+    fight's start, turns, results); nothing prints every frame. Godot
+    keeps its own last 5 log files and deletes older ones.
+  - **Saves** (settings, keys, the Arts book, Boss Rush progress,
+    Prologue slots) are written only when something changes, never on a
+    timer.
+  - **Play-test reports:** one small file (about 4 KB) per Boss Rush or
+    field fight, plus a line in `playtests.csv`. Never deleted: about 4 MB
+    after a thousand fights.
+- Nothing needed changing.
+
+## Hands stay on the staff (7 Dec)
+
+- **Breathing no longer sways the staff users' arms during a two-handed
+  move** (Thiago: yes to the fix). The idle breath nudges each arm a
+  degree or two, each its own way, and with the staff in both hands that
+  pulled them apart: the Mage's left hand came 1 to 12 cm off her staff in
+  Energy Blast, depending on where her breath was. Now, for the Mage and
+  the Cleric (Albert's and Merlowe's bodies), the arms stop swaying while
+  a move's sequence has both arms in it; the arms' resting bend stays (the
+  moves were made on top of it), and the head, chest and the rest still
+  breathe.
+- (A first try took the whole resting pose off the arms, not just the
+  sway: Meteor's hands then sat 6 to 12 cm apart and Ice's staff dipped
+  into the floor. Only the sway goes now, and Ice is as it was.)
+- `_mage_moves` and `_cleric_moves` pass on every seed tried (twelve and
+  four); `_mage_moves` was one of the two tests still failing now and then.
+
+## The junction's line once the party's in; the AI dodge test (7 Dec)
+
+- **The junction:** Merlowe's "That shutter's not moving..." waited only
+  until Wyr was 0.8 m into the room, so the balloon came up over the party
+  still standing in the dark doorway (found on the screenshot tour). It now
+  waits until Wyr is near the middle and everyone is inside.
+  `_prologue_run.gd` checks there's no line in the doorway and that it
+  comes once they walk in.
+- **`_aidodge` failed now and then:** the test put the Cleric at a random
+  spot in the Golem's Smash, sometimes right at the edge of her reach. She
+  isn't held, so one step of walking put the Golem in reach and she
+  attacked before the test could check her dodging. The spot now has to
+  stay out of reach even 1.5 m closer. Twelve seeds, all passing. (The
+  game was fine.) `_aijog`, `_ragdoll`, `_ragdoll_getup` and `_golemrocks`
+  passed three runs each and are left as they are.
+- `_sorting.gd` stood Wyr exactly 1 m into the junction for that line; it
+  now walks everyone to the middle.
+- Still failing now and then in the full suite (both pass alone):
+  - `_mage_moves`, Energy Blast: the Mage's left hand drifts 1 to 12 cm
+    off the staff depending on where her breathing is (eight seeds; two
+    over the 12 cm limit). A real but small gap, for a moment in one
+    spell. Not changed yet.
+  - `_aijog`: the Knight jogging on the spot, counted in frames, goes
+    over its limit when the machine is busy.
+- Checked: the thinking idle pose put the Archer's arm a little into her
+  body (seen in `_archer_moves`), but the Archer's body never appears in the
+  Prologue, the only place idle poses play. Nothing to change.
+
+## Thiago's line review, first pass (7 Dec)
+
+- Six lines changed (Thiago):
+  - The opening, Albert: "They've been digging there for ages. I'm
+    surprised the whole thing hasn't caved in." (no "Ah, the supposed
+    ruins beneath the old coal mines?" before it)
+  - The opening, the Captain: "...Everyone knows their assignments.
+    Dismissed!"
+  - The Quartermaster: "Nothin' to it! Bring yourselves back in one piece
+    and we'll call it even."
+  - The night, the Captain: "...You got them out, and you came back.
+    Excellent work."
+  - The night, Aurora's last line: "Rest, Wyr. Tomorrow awaits us."
+  - The air shaft, Albert: "And a rope... cut through..."
+- **The cart push is gone** (`MineDecor._push_cart` and its two lines):
+  the cart was made unmovable from both sides on 23 Nov, so it could never
+  play.
+- `docs/lines-to-review.md` (now 217 lines) and `docs/prologue-design.md`
+  match. Tests: `_ending.gd` and `_shotending.gd` look for Aurora's new
+  last line; `_intro`, `_camp`, `_minefloor1` and the whole-Prologue run
+  pass.
+
+## Quit to title asks first (7 Dec)
+
+- **Quit to title** (Thiago: so players don't leave by accident and lose
+  their progress), in the field menu and the pause menu in fights: the
+  first press only asks, in red: "Press again to quit to the title.
+  Anything since the last save is lost" (the field menu), with the error
+  sound. A second press quits. Moving off the row, choosing anything else,
+  or closing and reopening the menu takes it back. (The same way as
+  Forget Arts on the title screen.)
+- Tests: `_field_menu.gd` (asks, moving off and choosing something else
+  take it back, twice goes to the title, unpaused), `_options.gd` (the
+  pause menu asks, takes it back, never armed on opening).
+
+## Options in sub-menus; Quick Save and Quit on the field menu (7 Dec)
+
+- **Options** (Thiago: in an order that makes sense, sub-menus allowed):
+  the first page is Display, Sound, Camera, Battle, then Controls, Debug
+  and Back. Display: Screen filter, Renderer (Windows). Sound: Master,
+  Music, Sounds. Camera: speed, mouse sensitivity, invert. Battle: Command
+  timing, Party AI, Move details. Each page has a heading in the pause
+  menu; Back (or Esc) returns to the row that opened it.
+- **Controls** on the title's Options: "Show the controls" (the key table)
+  and Change Keys. Both left the title list, which is now New Game, (Load
+  Game), Boss Rush, Tutorial, Round Select, Options, Quit. In the pause
+  menu and the field menu's Options it's Change Keys straight away (the
+  key table is a title page). The battle pause menu loses its own Change
+  Keys row: Resume, Command List, Options, Restart fight, Quit to title.
+- **The field menu**: Quick Save (refused mid-scene, "Can't save right
+  now") and Quit to title are rows of their own now, after Save and at the
+  end; the field Options page holds only settings.
+- Code: `Settings` names every setting (`GROUPS`, `row_text`,
+  `note_text`, `change`); the flat `option_rows()` / `change_option()`
+  stay, in the old order.
+- Tests: `_options.gd` (every page, both menus, back onto the right row),
+  `_field_menu.gd`, `_prologue_save.gd`, `_prologue_paths.gd` (Quick Save
+  from the field menu), `_pausekeys.gd`, `_pad.gd` (one more Back).
+
+## Debug switch for the chapter list (7 Dec)
+
+- **Options > Debug: On / Off** (Thiago), off by default, the last row
+  (after Renderer on Windows), in the title's Options and the field
+  menu's. Saved with the other settings (`[debug] on`).
+- The New Game page's "Jump to a chapter (testing)" only shows with Debug
+  on, so players in 1.1.0 just see Start the Prologue and Back.
+- Tests: `_newgame.gd` (the page with Debug off and on, the row switching
+  it), `_mousekeys.gd` and `_options.gd` (the row counts, Debug last).
+- Losing to the intake sentry still sends you back to Floor 1's terminal
+  (Thiago: not a long walk; fine as it is).
+
+## The Prologue's other paths; two unreliable tests fixed (7 Dec)
+
+- **`tests/_prologue_paths.gd`**: the ways through the start-to-end run
+  doesn't take, each started from a chapter and played on with the game's
+  own scenes:
+  - the hunters left alone till Wyr walks into their lamplight, then let
+    go (out by the air shaft), and on into the ruins;
+  - losing to the intake sentry: back at Floor 1's save point on full HP,
+    the walk back, the intro not replaying, the sentry behind its panel,
+    the alarm setting it off, and winning this time;
+  - Quick Save from the menu (refused mid-scene), out to the title, Load
+    Game, the Quick Save slot: same spot, same flags;
+  - the night at the camp with the hunters let go (no hunters there), to
+    the title.
+  All four pass; nothing needed fixing.
+- `_prologue_run.gd` takes a `SHOTS=<folder>` setting: it then saves a
+  frame on coming into each room, at the start of each fight and every few
+  lines of each scene (a review tour; needs a screen, e.g. xvfb-run).
+- **`_steer` failed every run**: the hold that opens the steering picker
+  is timed on the real clock, and headless frames run faster than that, so
+  the test let go too soon. It now waits in real time. The game was fine.
+- **`_archer_moves` failed now and then**: as a shot ended, the Archer
+  could start an idle fidget (the thinking pose) on its own random timer,
+  and the test counted that pose's arms against the move. It now only
+  judges the move itself. The same fidget, starting in the frame between
+  two moves, once threw off `_mage_moves` (the staff's hands), so the
+  figures in all five `_*_moves` tests now have their fidgets off.
+- Full suite: 129 tests, every one passing (`_steer` included, for the
+  first time in a while).
+
+## The whole Prologue in one run (7 Dec)
+
+- **A start-to-end test** (`tests/_prologue_run.gd`): New Game, the opening
+  skipped after its first line, then every room in order, each left through
+  its real door: the camp, both mine floors and the plate puzzle, the
+  hunters (sent to the camp), the compound, the sorting floor, the Haywire
+  Automaton, the shaft, the reunion and the night at the camp, to the end
+  card and the title. It saves at both terminals; at the compound one it
+  wipes the story, loads slot 1 and checks every flag, the marbles and the
+  pouch come back. Fights are won for it; everything else is the game's own
+  scenes and triggers. About 7 minutes of play.
+- **Fixed, found by it**:
+  - Leaving the plate room in the second after the last plate went down
+    started the "Something moved" scene as the room swapped. The scene was
+    cut off with the room, and the party was left frozen in the hall. The
+    scene now waits for you to still be there; the shaft's scene with
+    Aurora has the same guard.
+  - A cutscene walk to where someone already stood made an empty animation
+    (an engine error in the log). It now finishes at once.
+
+## Every Skill Path node works; turning in place in the opening (7 Dec)
+
+- **The rest of Wyr's Skill Paths** (Thiago): every node now does what it
+  says in fights, including the ones past the Prologue's reach (they can't
+  be taken in the Prologue yet).
+  - **Bulwark**:
+    - Retaliate: Braced, a Parry makes the bar's first Slash free.
+    - Shield Wall+: the barrier is 20%.
+    - Guardian's Poise: Brace costs 10 AP.
+    - Martyr's Call: while Taunt is up, each strike on Wyr raises max AP
+      by 3, at most +30 per Taunt.
+    - Holdfast: Guard Strike halts for 0.8 s.
+    - Provoking Blow: Guard Strike's aggro lasts 2 turns.
+    - Bedrock: Braced, Wyr can't be knocked back.
+    - Unyielding: once a fight, above 25% HP, a hit that would down Wyr
+      leaves them at 1 HP.
+    - Last Bastion: once a fight, Wyr steps in front of an ally about to
+      go down and takes the hit at half damage.
+  - **Edge**:
+    - Momentum: +5% per Perfect so far in the combo, up to +40%.
+    - Executioner: +30% damage against enemies under 30% HP.
+    - Sunder: Smash and Crusader's Edge fill a quarter of a Stagger bar.
+    - **Blade Oath** (new Ability, 30 AP): the next Art this turn costs
+      10 less and can't be Countered.
+    - Unbroken Line: an all-Perfect Crusader's Edge gives 20 AP back,
+      once a turn.
+    - Heavy Hand: Smash always knocks back 6 m.
+    - Clean Cuts: Double Slash gets a third hit at 0.6x.
+    - Battle Rhythm: after a Parry, the next combo's opening hit is
+      Perfect by itself.
+    - Relentless: after an all-Perfect combo, the next turn comes 25%
+      sooner.
+  - **Oath**:
+    - **Rally** (new Ability, 30 AP): allies within 6 m get 10 more AP
+      when their next turn starts.
+    - Vigil: Light Heal lifts downed allies within 3 m back up at 10% HP,
+      once a fight each.
+    - Shared Brace: Brace also lands on the nearest ally.
+    - Warm Hands: Light Heal heals 25%.
+    - Banner: while Wyr stands, Perfects raise max AP by 2 more.
+    - Mending Wall: Shield Wall clears one ailment (burning, off balance,
+      chilled or pinned).
+    - Lasting Wall: Shield Wall's barrier stays until it's broken.
+    - Watchful: Taunt lasts a turn longer.
+    - Second Oath: a Potion Wyr gives an ally heals Wyr by half as much.
+    - Sworn Shield: allies within 3 m of Wyr always take 15% less.
+  - Party AI uses Wyr's Abilities as the paths change them.
+- **Turning in place in the opening** (Thiago, 6 Dec, for every scene): on
+  the transport, the Captain turns round on the spot instead of snapping,
+  and the three turn to him the same way (`Actor.turn_in_place`).
+- Tests: `_path_effects.gd` (new; every effect, and a real all-Perfect
+  Crusader's Edge for Momentum, Battle Rhythm, Unbroken Line and
+  Relentless).
+
+## Enemy movesets: the Defective Sentry and the Haywire Automaton (6 Dec)
+
+- **The Defective Sentry** (Thiago: it only had Swipe), the enemy you fight
+  most, now has:
+  - **Sight Beam**: a thin 8 m line down its sight, 12 magic damage, 1.6 s
+    wind-up. It's picked when you're 3 m or more away, and it stops
+    following you just before it fires.
+  - **Lurch Charge**: a 6 m line it dashes down as it lands, hit or miss
+    (stopped by walls, rocks and anyone it didn't hit). 11 damage, 1.3 s,
+    and it knocks down whoever it hits. Middle range.
+  - **Spin Sweep**: all round it, 2.6 m, 14 damage, a long 1.8 s wind-up.
+    Only when two or more of you are in reach.
+  - **Malfunction**: after any move, a 1-in-5 chance it sparks and
+    freezes for 2 s (no moving, its bar stopped): a free opening.
+- **The Haywire Automaton**, second part:
+  - **Enraged below half its HP**: steam, its amber lens turns red and
+    glows, a roar, and the word over it. Strikes wind up 25% quicker, and
+    after a move there's a 40% chance it goes straight into the next one
+    (never three in a row).
+  - **Scrap Hurl** (new): it rips up a chunk of floor and throws it at
+    whoever's furthest. A 2 m circle marks where it lands; 18 damage, 2 s.
+    The chunk stays as a rock for 10 s, blocking the way and sight (cover
+    from the Steam Jet). It's a reason not to hang back.
+- New enemy skill options for these (`EnemySkill`): `min_gap` / `max_gap`
+  (range), `min_reached` (crowds), `dash`, `leaves_rock_seconds`; and on
+  enemies (`Combatant`): `malfunction_chance`, `enrage_below`,
+  `enrage_windup`, `enrage_chain`. The movesets are in
+  `prologue-design.md`.
+- **The helmet scene** (Thiago: the sword was still in hand as it opened):
+  Wyr puts the sword away before the shot comes up, not as it starts.
+- Wyr's sword arm only hangs loose when nothing else holds it: a held
+  pose (the helmet coming off) or a move has the arm as it was.
+- For the play-test release: `docs/lines-to-review.md` (every Prologue
+  line, scene by scene, for Thiago to go through), a draft 1.1.0 section
+  in `RELEASES.md`, and `docs/prologue-playtest.md` (what testers should
+  try, where the reports are).
+- Tests: `_sentry_moves.gd` (new); `_haywire.gd` (five moves, enraged, the
+  sword away for the helmet scene),
+  `_intake.gd` (the Sentry's moves all soft).
+
+## Idle poses; a status pop-up; formations; nobody walks through anybody; the barracks door; sentries on their track (6 Dec)
+
+- **Idle poses** (Thiago): standing about, people brush the dust off
+  their clothes, look around, think (a hand to the chin), or stretch,
+  besides the old fidgets. Wyr, Albert and Merlowe each have one of their own:
+  Wyr tugs the shield strap (on the arm, or at the shoulder with it on the
+  back) and glances at Aurora on their arm; Albert takes his book off his
+  belt, leafs through it and puts it back; Merlowe licks a paw and wipes
+  it over an ear. People in scenes pick from these now and then. The party
+  plays them on the field after standing still 6 to 10 seconds, and again
+  every 9 to 15. Moving stops a pose at once (Albert's book goes straight
+  back), as do a swing, a scene or a menu. Sitting or kneeling, only the
+  hand-and-head ones (`scripts/cutscene/idle_poses.gd`). The stretch is the
+  rarest: a quarter as likely as any other. The other classes
+  get their own poses when they reach the field.
+- **Weapons away after a scene** (Thiago: Albert and Merlowe kept theirs
+  out): a scene that drew the party's weapons (the Haywire chase, say) puts
+  them away when it ends, unless a fight starts straight after or the
+  scene says there's danger.
+- **Lying down means still** (Thiago): someone lying down no longer plays
+  idle poses or talking gestures (Wyr put their hands behind their head).
+- **The party at a glance** (Thiago): standing still on the field for 2
+  seconds slides in a small box at the top left. It has a row each:
+  name, Lv and HP, with a thin HP bar. It slides away when you move, and it
+  doesn't show in scenes, menus or while the room's name is up
+  (`scripts/ui/party_peek.gd`). The party has no MP; AP is per turn, so it
+  isn't shown.
+- **Formations** (Thiago): where there's room, the others walk spread out
+  behind Wyr: with two, one back on either side; with three, a row behind.
+  Where a place would be in a wall or off the floor, they go back to
+  single file. The switch waits for a few checks in a row, so it doesn't
+  flicker.
+- **Nobody walks through anybody** (Thiago: Albert walked through Wyr):
+  scripted walks plan their way round anyone standing in it, picking the
+  shortest clear way past and going wider if needed
+  (`scripts/cutscene/scene_paths.gd`). Anyone standing where a walk ends
+  makes room. If there's no way round someone, the walker waits for them
+  (if they're walking) or they step aside (if they're standing). The party
+  gathering for a scene and `walk_party_to` plan the same way, people in
+  the room included. In the assembly hall, Albert and Merlowe now run for
+  spots that don't cross each other.
+- **Facing the group** (Thiago): before the hunters' two scenes and the
+  guards' briefing, the party walks to stand together facing everyone
+  they're talking to, a talking distance away. Those they talk to turn to
+  them (`FieldScene.face_group`). It's one brisk walk with everyone setting
+  off together; the usual step-up beside Wyr is skipped there, since it
+  made them walk twice (Thiago: it took a while).
+- **Stuck followers** (Thiago: one got caught on the terrain): a follower
+  that makes no headway for 1.6 s while well behind its place, or ends up
+  over 9 m from Wyr, turns up on the trail just behind Wyr.
+- **Wyr's sword arm** (Thiago: it still looked off): the arm is built to
+  hold the sword forward, so with the sword away it bent at the elbow like
+  a broken arm. With the sword put away it now hangs straight by the side,
+  and goes back to the grip when drawn (`FigureAnim.relax`).
+- **Nothing in hand while scratching** (Thiago's rule): anyone holding
+  something (a lantern, a tool, a drawn weapon) only shifts their weight
+  or looks round when idle. No scratching the head, stretching or other
+  arm-swinging poses (`IdlePoses.hands_full`).
+- **Turning in place** (Thiago): in scenes, people turn to face someone
+  slowly, on the spot, with little steps round (up to 0.8 s for a full
+  about-turn) instead of snapping. A walk into place waits for the turn
+  before the talking starts.
+- **The Haywire's grab** (Thiago): thrown against the wall, Wyr stays down
+  until Aurora's space (they used to get up, then lie down again for the
+  vision). The helmet scene stands them up as before.
+- **Eyes on Aurora** (Thiago): in Aurora's space, Wyr looks at her the whole
+  time she's there. Lying down, there's no glancing about.
+- **The sword away** (Thiago): Wyr's sword is put away before the scene after
+  the Haywire fight and before the reunion in the cave.
+- **"New" by Skills** (Thiago): the field menu shows a yellow "New" beside
+  Skills whenever there are Skill Points to spend.
+- **The assembly hall's marks** (Thiago): coming in from any angle, the
+  party first walks to its spot facing the north wall, so the scene's shots
+  always work.
+- **Weapons away after a fight** (Thiago): also when a scene starts
+  straight after the fight; a scene with danger left can keep them out
+  (`keep_drawn`).
+- **The barracks door** (Thiago): the plane at the camp has a door. It
+  opens for the driver coming out and shuts behind him; it opens for the
+  Captain going in and shuts behind him (when he arrives, and at night
+  after his word with Wyr). New sounds: `door_open.wav` and
+  `door_close.wav` (synthesised). The window that sat over the doorway is
+  gone (four along that side now). The doorway and the door follow the
+  hull's curve in strips (a flat door hung off it), from a sill above a
+  taller step.
+- **The round sentries** (Thiago):
+  - In the intake hall's scene they roll for the opening shot, then hold
+    still on their track from the first line (one used to roll past the
+    party mid-dialogue). The one that spots the party turns and is stunned,
+    but doesn't roll off. They roll on once the fight starts.
+  - A knock can push a sentry onto the plates beside its groove, at most
+    0.55 m, never off the track. It rolls back onto the groove before going
+    on (`FieldEnemy.on_track`).
+- **The storage hall's lever** (Thiago asked for a switch for the caged
+  chest: it already had one, on the west wall past the sentries, but it was
+  easy to miss): a hazard-striped frame round it and a lamp over it, red
+  and glowing while the gate's shut, green once it's open. The caged chest
+  could still be opened through the bars: now it can only be opened once
+  the lever's pulled (`_chest(..., locked_by)`).
+- **A line keeps its form** (Thiago): a line that opens in the bottom bar
+  stays there for the whole line when the camera swings round. A line that
+  opens as a balloon stays a balloon. A speaker well out of frame as their
+  line opens gets the bottom bar.
+- Tests: `_field_idle.gd` (also stuck followers), `_scene_paths.gd`, `_track_slack.gd` (new);
+  `_skill_paths.gd` (the "New"), `_haywire.gd` (kept down, eyes on Aurora,
+  the sword away),
+  `_camp.gd`, `_ending.gd` (the door), `_intake.gd` (held still),
+  `_assembly.gd` (the marks), `_minefloor2.gd` (nobody through anybody),
+  `_hunters.gd` (facing the three), `_equipment.gd` (the lamp),
+  `_sheathe.gd` (lying still; weapons away into a scene).
+
+## Held directions repeat in menus; the sword's angle; found things in a text box; mine props (6 Dec)
+
+- **Hold to keep moving** (Thiago): holding a direction in a menu keeps the
+  cursor going, keyboard or pad: the first repeat after 0.38 s, then every
+  0.11 s, speeding up to 0.06 s (`scripts/ui/menu_repeat.gd`, one node made
+  by the first menu). Only while a menu is up: the game paused (the field
+  menu, Skill Paths, Equipment, the pause menu, the party picker), or the
+  title screen, the Command List and the end screen while they show. Never
+  in play (a held direction there is walking; a repeat would count as a
+  spell code or a dodge). Repeats go straight to the menus, not through the
+  input state, so nothing's ever left held.
+- **The sword pointing at random angles** (Thiago): putting the sword away
+  saved its angle in the hand at that moment, mid-swing too, and drawing it
+  made that the new resting angle. Now the angle at rest is kept once, from
+  the rest pose: put away and drawn any number of times, mid-swing or not,
+  it comes back the same.
+- **The Command List preview** (Thiago): Light Heal (Wyr's own) and items
+  showed their effect on Albert. An Ability's effect lands on whoever it
+  targets (the user's own on the user; an ally's on the ally; a party-wide
+  one on both), items on the one using them, and the ally only stands by
+  for Abilities that can reach someone else.
+- **Equip and Unequip sounds** (Thiago): the Equipment window plays a
+  short slide and two metal clinks, rising, when something goes on, and
+  falling when an accessory comes off (`audio/sfx/equip.wav`,
+  `unequip.wav`, made for the project: see `audio/CREDITS.md`).
+- **Found things in a text box** (Thiago): opening a chest and getting the
+  Marble Bag play the jingle and show a line in the text box at the
+  bottom that waits for a press (`FieldScene.announce`): "Found the
+  *Miner's Token*.", "Found *40 Credits*.", "Got the *Bottomless Marble
+  Bag*." The name's picked out; no explaining what it does (that's for
+  the menu).
+- **Opened chests look open** (Thiago): the lid lifts off and is set down
+  leaning on the chest's side, its dark inside showing; still that way
+  when you come back.
+- **A floating crate** in the cave (Thiago): the pile's fourth crate was
+  lifted to sit on another but put down at a random spot, often in the
+  air. It sits on the first one now.
+- **Rocks at the walls' feet** (Thiago): they stood a little off the wall.
+  Now each is sunk into its wall a little, on the floor, and belongs to
+  the wall (gone with it when it's cut away).
+- Tests: `_menu_repeat.gd`, `_mine_props.gd` (new); `_pad.gd` (a push is short now: held, it repeats), `_sheathe.gd` (no
+  drift), `_equipment.gd`, `_minefloor2.gd`.
+
+## Wyr's shield: the Empire's crest; the put-away move fixed (6 Dec)
+
+- Thiago: something other than the yellow cross. The Knight's shield now
+  carries the Morath Empire's crest: a gold eight-point star (two squares
+  turned 45° apart, a stud in the middle) in a gold ring
+  (`figure.gd`; `WyrGear._shield` knows the new pieces, so the fall still
+  takes the whole shield, and it still goes on Wyr's back).
+- Thiago: a glitch swinging after opening a chest, and Wyr's arm looking
+  wrong. Drawing or putting the sword away swung the left arm backwards
+  with the shield still on it, so for a moment the shield stuck out behind
+  Wyr. Now the left arm only tucks in a little while the shield moves.
+  (Checked: swinging at random moments for 40 s, the shield is always on
+  the arm with the sword out and on the back with it away.)
+- Tests: `_sheathe.gd` (the shield's pieces all move together).
+
+## Equipment, Accessory Slots on the Skill Paths, chests and a lever (6 Dec)
+
+Thiago's design: a Weapon, Armour and Accessories. Weapons and armour
+are mostly stats (passives on them later, weaker than the Skill Paths'
+and accessories'); accessories are the big customisation, passives that
+aren't on any Skill Path. The Prologue's gear is stats only.
+
+- **Accessory slots**: one to start. Each Skill Path has an **Accessory
+  Slot** node on its main line (never a fork), about 10 points in, so it
+  can't be missed; two of them count at most (three slots). Each path is
+  23 points now (69 in all). Refunding a slot node takes off what was in
+  it (`FieldState.fit_accessories`).
+- **Items** (`scripts/field/equipment.gd`): Wyr starts with the Imperial
+  Sword and Imperial Plate (no bonus: the class's own stats). The
+  Prologue's finds: **Salvaged Plating** (armour: Def +4, Res +3, HP +12)
+  and the **Miner's Token** (accessory: Luck +3, Spd +0.4). What's worn
+  adds to Wyr's stats in fights and on the Status page
+  (`FieldState.stats_of`). Saved with the game (worn and owned).
+- **The Equipment window** (`scripts/field/equipment_window.gd`): the
+  menu's Equipment row opens it. Slots on the left (the extra accessory
+  slots shown locked: "Locked: Skill Paths"), what Wyr owns for the slot in
+  the middle (with its stats), and on the right every stat now and with
+  the highlighted item (up green, down red) and its description. Confirm
+  puts it on; an accessory can be taken off. Albert and Merlowe greyed.
+- **Chests** (`MineDecor._chest`): a low wooden chest with iron bands;
+  Confirm by it: Open. The lid swings up, the jingle, and what's inside
+  (an item, or Credits). Opened once (flag `chest:<id>`), it stays open and
+  empty. In the cave: the **Miner's Token** and 40 Credits; in the
+  junction: 60 Credits; in the storage hall: the **Salvaged Plating**, in a
+  barred cage in the north-east corner by the way in.
+- **A lever** (`MineDecor._lever_gate`): on the storage hall's west wall,
+  past the sentries; Pull, and the cage's gate sinks into the floor (flag
+  `storage_gate`).
+- `docs/skill-paths.md` and the project's copy updated.
+- Tests: `_equipment.gd` (new); `_field_menu.gd` (Equipment opens now).
+
+## Physical and magic damage: every hit has a magic share (6 Dec)
+
+Thiago: damage types kept consistent, split inside and combined when
+needed. Every damaging move and enemy skill has a **magic share**, 0 to 1:
+0 is physical (Strength, cut by Defence), 1 is magic (Magic, cut by
+Resistance), in between is mixed: each part is worked out on its own and
+they're added (`BattleArena.hit_damage`, `Combatant.mitigate_share`). What
+makes contact decides it: steel, fists, arrows, bodies and rocks are
+physical; energy, elements and light are magic.
+
+- **The party** (`Moves.magic_share`): the Knight, the Archer's arrows, the
+  Assassin, the Monk and the Cleric's Bash are physical; the Mage's spells,
+  anything with an element, Holy Light and Divine Barrier are magic. An Art
+  is the average of its moves: Smite (Bash + Holy Light) and Blessed Strike
+  are half and half, Divine Judgment too; Judgment and Sanctuary are magic.
+- **Enchant**: 30% of a physical hit turns magic, powered by the
+  **enchanter's** Magic (Albert's, not the swinger's), cut by Resistance
+  (`ENCHANT_SHARE`; the Skill Paths can raise it later). A spell is already
+  all magic: nothing changes.
+- **Enemies** (`EnemySkill.magic_share`; the old yes/no `magical` still
+  read): the Bandit Arcanist's attacks, the dragon's breath and fire (its
+  Burning Spike and Wings of Fire half and half), the Gale Maw's winds, the
+  Gust Sprites, the Living Armor's Dark Bolt, Shadowflare and Doom Gaze and
+  the Orc Shaman's Curse are magic; the Haywire Automaton's Steam Burst and
+  Steam Jet are mixed (half and half); everything else physical. Revealed,
+  a magic skill says "MAGIC" and a mixed one "MIXED" after its name.
+- **Shown**: move details and the Command List say "Physical", "Magical"
+  or "Mixed: 50% physical, 50% magic" and which stats count; the Status
+  page's Magic, Defence and Resistance say which part they deal with.
+- The Boss Rush (no stats) hits exactly as before: the parts add back up.
+- Tests: `_damage_types.gd` (new).
+
+## Play-test notes, 5 Dec evening: weapons away, two scenes, patrols, the boss's path (5 Dec)
+
+- **Weapons away while exploring, everywhere** (Thiago): Wyr's sword in
+  the scabbard at the left hip and the shield on their back, Albert's book
+  on his belt, Merlowe's staff across her back (`Actor.stow_spot`,
+  `SHIELD_ON_BACK`, `SHORT_STAFF_ON_BACK`). Drawing and putting away are
+  moves (`Actor.draw_weapon`): the right hand goes to where it's carried
+  (across to the hip, down to the belt, up over the shoulder), Wyr's left
+  arm swings round for the shield, about half a second.
+  - A fight starting: the party draws as the transition begins.
+  - Back from a fight won or escaped: still out, put away after a breath.
+  - A swing in the field: Wyr draws first (0.3 s), and puts it away 3 s
+    after the last swing.
+  - Scenes: drawn when the machine breaks into the assembly hall and when
+    the sentry comes out of the intake's wall; Wyr's draws before the boss
+    are the animated one too.
+- **The intake as a scene up to the fight, showing how they work**: it
+  opens on the round automatons rolling their circuit, the camera on the
+  nearest, cones sweeping; then the one that stops turns its head and its
+  sight cone swings round with it onto the party (`FieldEnemy.look_toward`;
+  aimed at where Wyr is, not where they were).
+- **The marble remark as a small scene** (puzzle room): the plates and bars
+  from above, then low on the hole while Merlowe talks, the camera
+  following the groove round the floor to its plate, and back to the party.
+- **Storage room patrols**: the two walkers' points were laid out as if
+  they faced east, but each was turned 90°, so one went through a shelf and
+  the other out through the south wall. Now they walk the north and south
+  aisles, clear of shelves and crates. New test `_patrols.gd` walks every
+  patrol in every room and checks it stays on the floor, clear of anything
+  solid.
+- **The machine never walks into anyone** (assembly hall): it goes round
+  along the north wall to cut off the door, the corner charge starts a
+  beat later and stops shorter, and a safety net eases anyone out of its
+  body (`MACHINE_CLEAR`). The test records the closest gap (1.2 m).
+- **The reunion**: Wyr walks straight out down the middle of the opening,
+  then straight on (the walking grid's bend grazed the wall).
+- **The mine2 hall's groove** runs straight from the door, square to it
+  (aimed at the other doorway it ran crooked).
+- **Victory**: "The party is now Lv X" is gone; "Level up!" and the gains
+  stay.
+- **Sitting on the floor**: knees drawn up, feet near the body (legs out
+  straight looked wrong). **Lying or sitting**: no standing arm sway, and
+  no walking swing if the body is moved (`FigureAnim.still`).
+- Tests: `_sheathe.gd`, `_patrols.gd` (new); `_carry.gd` (the new rules), `_intake.gd`, `_assembly.gd`,
+  `_minefloor2.gd`, `_ending.gd`.
+
+## The mine's doorway: no more white floor (5 Dec)
+
+- Thiago: the ground just inside the mine's mouth looked white. The sloped
+  floor down into the mine is in the "ramp" group, which the room hides at
+  start-up (ramps are only there to walk on), so nothing was drawn there
+  and the bare inside of the passage cut showed, with no material (plain
+  white). Now a visible floor (`MineFloor`, no collision) lies along the
+  same slope, and the cut has a dark earth material too.
+- Tests: `_mine.gd`.
+
+## Skill Paths: Wyr's three paths, the window, and what the Prologue can reach (5 Dec)
+
+Thiago's design: more "paths" than a tree. Each character has three
+(Damage, Defense, Support); they give stats and AP per turn, new Abilities,
+and changes to the moves they have, so a clever build can break the game
+without it being easy. Only Wyr has paths (Albert and Merlowe are the
+Prologue's own: no paths, greyed out).
+
+- **Points** (`SkillPaths.earned`): 1 from the start (spent on Steadfast,
+  Wyr's role: Bulwark), 33 from levels (every level to 10, every 2 to 30,
+  every 3 to 60, then 70, 80, 90, 99: early often, later further apart so
+  grinding pays slowly), 10 from bosses (the Haywire Automaton is the
+  first: `won_haywire`), 7 from Hard dungeons (later). 51 in a game.
+- **The paths** (`scripts/field/skill_paths.gd`): Edge (Damage), Bulwark
+  (Defense), Oath (Support), 22 points each (66 in all, so nobody gets
+  everything). Each holds +20 AP per turn (30 -> 90 with all three). Three
+  forks a path: one side only, switching is free. Respec any time, free:
+  a refund takes that node and the ones after it on its path. Capstones
+  cost 3. Stacking bonuses have caps; refunds and speed-ups are once per
+  turn. Every node is listed in `docs/skill-paths.md`.
+- **The Prologue** gives about 6 points (Lv 2–5 and the boss). Only one
+  new Ability is in reach: **Rampart**, all-in on Bulwark. Every node in
+  reach works in fights:
+  - Iron Brace: while Wyr is Braced, allies within 3 m take 25% less.
+  - Unshaken: Wyr's Defend lets 25% of a Smash through (60% before).
+  - Rampart (35 AP): Wyr plants their shield the way they face; allies in
+    the 120° cone behind take 30% less, 2 of Wyr's turns.
+  - Keen Edge: Perfects do 10% more, on top of Luck.
+  - Follow Through: a Thrust straight after a Slash on the Command Bar
+    costs 10 (Lunge too, as it costs what its moves cost).
+  - Rending Thrust: Thrust leaves the target Rent (2 of its turns, stacks
+    3): the party's hits on it do 5% more per Rent. (The draft lowered
+    the target's Defence, but enemies have none: changed to this.)
+  - Guarding Light: Light Heal also heals the ally with the lowest HP by
+    half as much.
+  - Wide Guard: Taunt's guard covers 4.5 m (3 before).
+  - Cover: Wyr's Block and Parry cover an ally within 2 m without Taunt.
+  Nodes further on are listed with their effects but marked `built: false`
+  (out of the Prologue's reach); a test checks nothing in reach is unbuilt.
+- **Stats**: the paths' stats, max HP % and AP per turn go on Wyr in the
+  field's fights and on the Status page (`FieldState.stats_of`). Steadfast
+  is there from the start: Wyr has Defence +2 and max HP +5%.
+- **The window** (`scripts/field/skill_paths_window.gd`): a Skills row in
+  the field menu, under Arts. Wyr's shield emblem on the left, the three
+  paths fanning out from it in muted red, blue and green; nodes are small
+  diamonds (bigger for 2 and 3 points, a dot for a new Ability, a ring for
+  a capstone), forks split into a Y. Taken nodes glow, the ones that can
+  be taken next pulse, the rest are dim. The right panel shows the node,
+  its cost and effect, and whether it can be taken; refusals in red. Arrows
+  move (up / down also pick a fork's side), Confirm takes, Switch party
+  member (Tab) refunds, Esc / back closes. The very first time, the paths
+  draw out from the emblem and the taken nodes light up one by one (2.6 s,
+  any key skips); after that a quick 0.55 s version.
+- Saved with the game (the taken nodes, and whether the window was seen).
+- Tests: `_skill_paths.gd` (new), `_field_menu.gd`, `_fieldfight.gd` (Wyr has Steadfast's bonus from the start).
+
+## Command List preview: the real models and a training dummy (5 Dec)
+
+- Thiago: the preview shows the characters' own models instead of the
+  capsules (in the Prologue, Wyr as they look now: Aurora on the arm, the
+  blue eyes), swinging each move as in a fight: the wind-up for each hit,
+  the swing on it (the class's basic swing if a move has none of its own),
+  a cast or item pose for Abilities and items. An ally's model stands by
+  for Abilities.
+- The target is a training dummy (straw body and head on a post, a
+  crossbar for arms, muted wood and straw) that rocks back from each hit,
+  further on a Perfect or a heavy hit.
+- The camera frames the member and the dummy (the models are smaller than
+  the old stand-ins). The same in the Boss Rush.
+- Prologue: only Wyr is played, so Albert and Merlowe are greyed out on
+  the tabs and left / right stays on Wyr; Arts in the field menu goes
+  straight to Wyr's list (no member to pick), and back out to the menu.
+- Tests: `_field_menu.gd`.
+
+## Field menu: the Command List for Arts, stats you can pick, Wyr's look; Albert finds the bag (5 Dec)
+
+- Arts opens the Boss Rush's Command List on the member picked: their
+  attacks, the Arts found in the Prologue (the rest stay hidden, only
+  counted), abilities and items with the pouch counts, each move playing
+  in the preview with its timing bar, practice and the Counter drill.
+  Left / right: the next member; Esc / back: the menu again. A stand-in
+  fight (never in the tree) gives the moves their timing.
+- Status: up / down picks a stat; the right side shows what it does, its
+  formula and examples worked out with the member's own numbers (a Potion
+  on their HP, attacks per turn, Slash before Defence, damage taken
+  through Defence / Resistance, Merlowe's Healing on Wyr, seconds to a
+  turn, a Perfect with and without Luck). Left / right: the next member.
+  (The attacks and Arts found moved to the Arts page.)
+- Wyr's card shows them as they are in the story: the broken gear, the
+  helmet off, Aurora on their arm and the blue eyes.
+- Marble Bag: Albert picks the bag up and holds it as he says he took a
+  marble out and it's still full; after Merlowe's "Take it", he hands it
+  to Wyr and the jingle plays.
+- Tests: `_field_menu.gd`, `_minefloor2.gd`.
+
+## The Haywire Automaton: 200 HP (5 Dec)
+
+- Thiago: 90 HP was far too little; the Haywire Automaton has 200 for the
+  Prologue (448 before the stats, 90 for a moment).
+- Tests: `_party_stats.gd`.
+
+## Luck no longer changes drops (5 Dec)
+
+- Thiago: Luck's raise to item drop chances is cut for now (it didn't
+  come across in play). Luck only adds to the damage of Perfect hits
+  (Luck % more). The Status page's line for it says so.
+- Tests: `_party_stats.gd` (drops don't take Luck).
+
+## The Status page: every stat and what it does (5 Dec)
+
+- Thiago: the menu's **Status** page lists HP, AP per turn, Strength,
+  Magic, Defence, Resistance, Speed and Luck, each with its value and a
+  line underneath on what it does (e.g. "Cuts the damage of spells
+  taken."); attacks and the Arts found sit in a column to the right.
+- Tests: `_field_menu.gd` (every stat listed, each with its explanation).
+
+## The party's stats; the Haywire Automaton's HP (5 Dec)
+
+- Thiago's design: the Prologue party has **HP, Strength, Magic, Defence,
+  Resistance, Speed and Luck** (`PartyStats`), and **a level up raises
+  all of them** (a share of the Lv 1 value each level: HP 8%, Strength /
+  Magic / Defence / Resistance 6%, Speed 1.5%, Luck 1%: it grows the least of all). **AP per turn
+  doesn't grow with levels**: it will come from Skill Points spent on a
+  skill tree, alongside equipment.
+- **Lv 1**, about 70% of the Boss Rush's HP and damage, AP lowered:
+
+  | | HP | Str | Mag | Def | Res | Spd | Luck | AP/turn |
+  |---|---|---|---|---|---|---|---|---|
+  | Wyr | 140 | 11 | 4 | 14 | 6 | 10 | 5 | 30 |
+  | Albert | 70 | 5 | 12 | 5 | 12 | 8 | 6 | 25 |
+  | Merlowe | 90 | 8 | 10 | 8 | 10 | 9 | 8 | 30 |
+
+  (Wyr at Lv 5: 185 HP, Str 14, Def 17.)
+- **Strength** powers weapon hits, **Magic** spells (the Mage's attacks and
+  any move with an element, burns too). **Defence** cuts weapon damage
+  taken and **Resistance** spell damage (x 50 / (50 + it)); enemy skills
+  can be marked `magical` (none are yet: all count as weapon hits).
+  **Heals** give their share of the target's max HP plus the healer's
+  Magic x the share x 4 (Merlowe's Healing on Wyr at Lv 1: 35 + 10).
+  **Luck** raises item drop chances by that many % (the party's best),
+  and Perfect hits do that many % more damage (Luck 5: +5%).
+- Enemies and the Boss Rush are unchanged: their attack power stands for
+  Strength and Magic, and they have no Defence or Resistance.
+- **The Victory panel** lists what went up for each member on a level up
+  ("Wyr:  HP 140 → 151   Str 11 → 12 ..."); the menu's **Status** page
+  shows all the stats.
+- **The Haywire Automaton** has a fifth of its HP for the Prologue: 90
+  (was 448).
+- Tests: `_party_stats.gd` (new: the bases, the growth, the damage and
+  heal rules, Luck on drops and Perfect hits, the level-up list, the
+  boss's HP); `_field_menu.gd`
+  and `_fieldfight.gd` (the new numbers).
+
+## The Prologue's experience (5 Dec)
+
+- Thiago's pick: the Prologue's five fights that give experience are the
+  intake hall's sentry, the storage hall's three and the Haywire
+  Automaton (the hunters' fight gives none: nobody's beaten). A Defective
+  Sentry is worth 30 and drops a Potion (35%) or an Ether (15%); the
+  Haywire Automaton is worth 60 and always drops a Potion. The party
+  reaches Lv 2 after the intake hall, Lv 4 after the storage hall and
+  Lv 5 after the Automaton (180). They used to be worth the placeholder
+  10 (Lv 2 by the end).
+- Resting at the camp is skipped for now (the pouch covers it).
+- Tests: `_dec5_fixes.gd` (the rewards and the levels they reach).
+
+## The cornered pair, the Marble Bag's shot, walls that don't pop (5 Dec)
+
+- **The assembly hall**: when the machine turns on Albert and Merlowe it
+  roars and charges; they run and end up backed into the south-east
+  corner with it over them, so Wyr, off-screen to the west, can still
+  draw it off with the marble. The shot is low from the south-west (Wyr
+  out of it); the dialogue's shot is from the same corner, all four in
+  it (it was blocked by the machine, then by the overhead pipes).
+- **The Marble Bag's scene**: the camera's behind the party, looking past
+  them at the cave-in (it used to frame them from the side, against a
+  wall).
+- **Walls don't pop any more**: a wall on the camera's side used to hide
+  whenever it faced the camera, so walls far from the party flicked in
+  and out as the camera turned. Now a wall only goes when it's in the
+  way: close to the party (4.5 m), or in front of them or of the floor
+  around them (3 m) as seen from the camera; and it fades out and back
+  in (a quarter of a second) instead of popping. Field fights too.
+  (`FieldRoom.cut_away(camera, focus, delta)`; the wall's
+  `transparency`.)
+- Tests: `_dec5_fixes.gd` (a wall facing the camera stays while the party's
+  far from it, fades when they're by it); `_assembly.gd`, `_minefloor2.gd`
+  and `_field.gd` run the new shots and walls.
+
+## The assembly hall, Aurora's space, the hunters' lamplight, Wyr's gauntlets (5 Dec)
+
+- **The assembly hall** (Thiago's notes), restaged with its own camera
+  shots: low, beside the party, up at the north wall; on the wall as the
+  thuds come along it; close on Albert and Merlowe; a low wide shot as the
+  machine breaks through. Now **a hole is left in the wall** (dark behind,
+  torn plating round the edges, the wall still above): the broken piece
+  used to come back, because the camera's wall-hiding switched it on
+  again. The party **runs for the way they came in and the machine cuts
+  across in front of the door**; it turns on Albert and Merlowe (the
+  camera behind the two, Wyr out of the shot); **a marble from off-screen**
+  pings off it and it turns; a shot of Wyr ("Over here!"); the lines, all
+  four from above; **Wyr runs west with the machine after them while
+  Albert and Merlowe run round it and out east**.
+- **Aurora's space**: into it through a fade to dark (no white flash over
+  the screen, there or back). Wyr arrives **knocked down, lying on their
+  back**; the **camera circles them** in the dark; **a light rises** beyond
+  their feet and flares, bright in the space: **Wyr throws an arm over
+  their eyes, eyes shut**, until it eases. They sit up to talk (holding the
+  arm); at "Take my light" they **get up, walk to her and reach out**;
+  then the sound, the flare, and she gathers into **the bracer on their
+  arm** (the arm's whole again) before "My name is Aurora". The face can
+  keep its eyes shut (`Face.eyes_closed`).
+- **The hunters' fight** (Thiago's pick): with no hit, they realise Wyr
+  isn't the thing that attacked them when **Wyr steps into their
+  lamplight** (2.6 m from the lamp), not after 12 seconds any more (that
+  looked like the lamp ending it at random). Their lines: "...Hold on. In
+  the light... you're not it." / "Not it? No... it'd never walk into a
+  lamp like that. It'd have had us by now." A big hit (30% of their HP or
+  more) is still "too much".
+- **Wyr's gauntlets**: small dark-steel fists on both arms, the right one
+  round the sword's grip, the left inside the shield. (The bracer now
+  finds the arm by its shape: its length changed with the hands.)
+- **The Monk's Provoke**: the chest thump sometimes clipped his fist into
+  his chin, depending on where he was in his breathing; his head stays a
+  little higher (-10°, was -22°) and the fist lands a touch lower. Clean
+  at every breath now (the test's limit tightened from 0.15 to 0.08 m).
+- Tests: `_hunters.gd` (still fighting at 14 s; the lamplight ends it; out
+  of it before the later fights); `_haywire.gd` (lying in Aurora's space,
+  the camera circling, the arm over the eyes, the reach before the
+  bracer); `_hands.gd` (Wyr's fists).
+
+## Thiago's Prologue play-test notes (5 Dec)
+
+- **Hands stay on the arms.** Some sleeves tilted back while the hand sat
+  forward, so the hand floated off the end (the Assassin's hands, 7 cm off;
+  the Archer's bow hand; the Cleric's right hand; the Monk's wrapped
+  fists, blocks rather than balls, counted as hands too). An arm's lower sleeve
+  now runs from the elbow straight to the hand, its end half a hand's
+  radius into it. Hands stay where they were (weapons, grips unchanged).
+  Every class, Albert, Merlowe, the Captain, soldiers and townsfolk. (Wyr
+  has no separate hands: the armoured sleeves end in the gauntlet.)
+- **The field menu**: picking someone, up / down move between the rows of
+  cards, left / right along a row. A refusal (Equipment, Save away from a
+  terminal, an item that can't be used, a Potion on someone at full HP) is
+  red, flashes for a moment and plays the new error sound
+  (`menu_error.wav`, two soft low blips made for the game) instead of
+  Confirm's. A Potion used is still green.
+- **The camp's wounded soldier**: the other soldier walks him to the fire
+  at his side, propping him up, turns him to the fire, helps him down onto
+  the log, then goes round to his own. Talked to, he doesn't turn round:
+  his head turns, and only so far (35°, `Face.max_turn`). Anyone with
+  `no_turn` stays put when talked to or when everyone turns to look.
+- **Tamsin**: watching the hunters' door open no longer turns her off her
+  bedroll (lying down: `no_turn`); carried out, her legs don't walk. At
+  the camp her bandage is wound round her head with a pad at the side
+  (the look's `bandage`), not a tile on top.
+- **Sword swings**: the Knight's and the Assassin's swings play only the
+  slash (the blade's ring played on some of them too).
+- **The mine's timbers**: the posts against the walls sit flush on the
+  wall, no taller than it, and are hidden with it when it's cut away, so
+  they never stand against nothing.
+- **The terminal**: the screen reads SESSION STORED again, then the slot
+  (SLOT 1.), so Albert's "Session stored? Stored where?" fits; if nothing
+  was saved he asks "Store session? Store it where?".
+- **The Bottomless Marble Bag**: walking up to the dead hunter's pack
+  starts the scene (the same lines); then Wyr goes to the bag beside it,
+  crouches and picks it up, and the new jingle plays (`item_get.wav`, a
+  short rising chime made for the game) with "Got the Bottomless Marble
+  Bag.".
+- **Speech balloons** were hard to read with people running: a balloon
+  follows its speaker smoothly instead of every bob of a stride, sits on
+  whole pixels, and small talk's balloons are more solid and a size up.
+- **Reset camera**: a double right-click resets the camera too (in the
+  field and in fights), like V or R3.
+- **The hunters' room is dark** now (the hunters couldn't see who was
+  coming): rooms can set how strong their overhead light is
+  (`FieldRoom.sun_energy`, in the field and its fights); this one is lit
+  mostly by the hunters' lamp.
+- **Constructs switch off** once a fight in their room is won (the intake
+  hall, and any room after): automatons and sentries stop where they are,
+  their sight gone and their eyes dark; they can't be fought or knocked
+  back (flag `constructs_off:<room>`).
+- **Sentries look over the room**: stopped at the end of their round, they
+  turn to look out over the room, not at the wall or the shelf end; the
+  storage hall's walkers pause there a little longer (2 s).
+- **After the fall**, Wyr draws the knees up, sits up on the floor, holds
+  the arm a moment, then gets up (they used to tip up stiffly from the
+  feet, diagonally).
+- **After the Haywire fight**, Wyr stands clear of the rubble (the spot by
+  the machine farthest from the rocks), not in it.
+- **Talking with something in hand** (a lantern, a tool): no hand gestures.
+- Tests: `_hands.gd` and `_dec5_fixes.gd` (new: constructs off, sentries
+  looking out, the dark room, only the slash, the double right-click);
+  `_field_menu.gd` (the arrows and W / S, red refusals, the error sound);
+  `_camp.gd` (walked to the fire, no turning round); `_tamsincarry.gd`
+  (legs still); `_minefloor1.gd`, `_prologue_save.gd` (the screen's
+  words); `_minefloor2.gd` (the bag by walking up, the jingle);
+  `_haywire.gd` (sitting up first, no jump; clear of the rubble);
+  `_intake.gd` (the automatons off after the fight); `_monk_moves.gd`
+  uses the Monk fighter alone, without the cutscene face (random glances turned the head
+  into the Provoke thump). `Sfx.recent` lists the latest sounds for tests.
+
+## The field menu, levels and room names (1 Dec)
+
+- Thiago's mock-up: in the Prologue, **Esc opens the field menu** (the
+  game pauses). Top: the area, the room's own name under it, **Credits**
+  (0: nothing gives any yet) and the play time (h:mm:ss). Left: **Item,
+  Equipment** (greyed: not yet), **Arts, Status, Save, Load, Options**.
+  Right: the **Active Party**, a card for each member there is (no empty
+  ones), and the **Backline** column (empty in the Prologue).
+- Each card: the member's model walking and slowly turning (each at its
+  own angle), the name, LEADER on the leader's, Level, HP (with a gauge),
+  AP (how much they can spend in a turn) and Next Lv. The member picked
+  for Status, Arts or an item turns round and cheers on a loop.
+- **Item**: a Potion heals someone 35% of their max HP (not someone at
+  full HP); Ethers and Revives are for fights. **Status**: the member's
+  page with Level, experience, HP, AP per turn, attacks and the Arts
+  found; **Arts**: every Art, the found ones with their moves, the rest
+  ???. Left / right goes through the members.
+- **Save** works at a save terminal (it's the terminal's own: rest, then
+  the slots); elsewhere it's greyed. **Load**: the slots. **Options**: the
+  settings, then Quick Save, Change Keys and Quit to title (what the old
+  Esc menu had). Backing out of Load or Options comes back to the menu.
+- **Levels** (to be tuned as the game grows): the party shares one
+  experience total. Lv 2 at 30, Lv 3 at 70, Lv 4 at 120, Lv 5 at 180,
+  Lv 6 at 250, each step 10 more than the last. Each level adds 8% of a
+  fighter's base max HP (the Knight: 200, 216 at Lv 2, 264 at Lv 5), in
+  the field's fights too. The Victory panel says when the party levels up.
+- **AP per turn** is kept per member and saved (their class's own for
+  now: 60, 50, 60), so abilities can raise it later. The Boss Rush is
+  unchanged. Credits are saved too.
+- **Room names** under the area: Miners' Camp; Floor 1: Cart Tunnel,
+  Great Working, Old Workings; Floor 2: Cutstone Landing, Sealed Hall,
+  Plate Chamber, Hunters' Chamber; the Compound: Intake Hall, Service
+  Corridor, Junction, Sorting Floor, Storage Hall, Terminal Room, Assembly
+  Hall, Service Shaft, Stairwell, Lower Chamber (`FieldRoom.sub_name`).
+- New: `FieldMenu` (`scripts/field/field_menu.gd`), `PartyLevels`
+  (`scripts/field/party_levels.gd`); `FieldState.credits`, `ap`,
+  `ap_per_turn()`, `max_hp()`. The PauseMenu's field mode is now the
+  menu's Options and Load pages (`open_load()`, `backed_out`). Save
+  terminals carry a `save_terminal` meta.
+- Tests: `_field_menu.gd` (new: levels, the menu's contents, a Potion,
+  Status and Arts pages and the cheer, Options and Load and back, Esc to
+  close, Save at the terminal, Credits and AP in the save);
+  `_fieldfight.gd` (Lv 3 max HP and AP per turn in a field fight);
+  `_field.gd` and `_prologue_save.gd` use the new menu; `_monk_moves.gd`
+  switches off the cutscene face's random glances (a glance could turn his
+  head 40° into the Provoke thump and fail the check by chance).
+
+## Saving the Prologue; music after a Boss Rush loss (30 Nov)
+
+- Thiago: the Prologue saves now. **Three slots**, written at the save
+  terminals: after the HP is restored, the terminal lists the slots
+  ("Slot 2: Abandoned Subterranean Compound  1:02", "Slot 3: empty") and
+  "Don't save"; a slot in use asks "Save over slot N" / "Pick another".
+  The terminal's screen reads SLOT N STORED, NOT STORED or STORAGE FAULT.
+  A terminal save loads at that room's way in.
+- **Quick Save**: one slot, from the field's pause menu, anywhere except
+  during a scene ("Can't save right now"); it loads exactly where the
+  leader stood, facing the same way. Terminals still heal and set where a
+  lost fight goes.
+- **Load**: in the field's pause menu, and on the title screen as
+  **Load Game** (only once there's a save). Each row shows the room and
+  the play time; the title's also shows when it was saved.
+- What's saved: the party, their looks and names, everyone's HP, the
+  pouch, the story flags, experience, enemies beaten, where a lost fight
+  goes, the tools and the one in hand, the Prologue's Arts book, the music
+  a scene left playing and the play time (counted in the field and in its
+  fights). The Boss Rush's own save is separate and untouched.
+- `PrologueSave` (new, `scripts/prologue_save.gd`): files in
+  `user://prologue_<1|2|3|quick>.cfg`; `folder` lets the tests write
+  their own files instead of the player's. `ArtsBook.prologue_book()` /
+  `set_prologue_book()`; `FieldScene.last_entry()` and `can_save()`.
+- The Boss Rush's results screen after a loss: the defeat jingle, then
+  the Round Select theme fades in (it used to stay silent). After a win,
+  the victory theme as before, the last round included.
+- Tests: `_prologue_save.gd` (Quick Save refused in a scene, then saved
+  and loaded back with everything restored and at the same spot; the
+  terminal saving to slot 2, asking before saving over it, not saving;
+  Load Game on the title; loading a terminal save); `_rush_music.gd`
+  (victory theme after the last round, Round Select theme after a loss,
+  the title theme back at the title); `_minefloor1.gd` and
+  `_terminalroom.gd` pick slot 1 at the terminal and check it's saved;
+  `_field.gd` expects the new pause rows.
+
+## The Monk's moves reworked (30 Nov)
+
+- Thiago: the Monk now fights with kung fu stances and kicks and a boxer's
+  punches, and his elbows and knees bend (they used to stay straight). No
+  shell moves: Tortoise Special no longer ends rolling away in his shell.
+- **Punch** is a jab, a cross and a left hook (the fist swung across at
+  head height); **Kick** lifts the knee first, then a front kick and a
+  roundhouse. **Heavy Punch** chambers the fist at his side in a low
+  stance, then drives it through. **Heavy Kick** is an axe kick: knee up,
+  the leg swung straight up, the heel brought down. **Headbutt**: reared
+  back, then the whole body behind the head, arms swung back. **Palm
+  Strike**: both palms from the hips, thrust out together. **Knee Smash**:
+  grabbed and pulled down onto a rising knee. **Flash Kick**: a crouch and
+  a backflip kick. **Triple Rush**: jab, cross, a flying kick. **Mountain
+  Crusher**: heavy punch, front kick, roundhouse, then a leap and both
+  fists into the ground. **Tortoise Special**: heavy punch, axe kick, the
+  flurry, the big punch, then back upright with a bow of the head.
+- Abilities: **Provoke** beckons twice, then thumps his chest. **Suplex**:
+  a low grappler's crouch, arms wide. **Deep Breath**: arms rise as he
+  breathes in, press down as he breathes out.
+- `FigureAnim`: a flip turns the whole body (past 30° of lean the bend at
+  the waist fades out, gone by 90°); the Flash Kick backflip used to fold
+  up at the waist instead. The flurry's punches straighten the elbow as
+  they land.
+- Poses measured with the probes: his arms stay clear of his body and head
+  in every pose and every blend (his rear guard hand sits by his cheek so
+  it comes down clear of his chest). Lengths and hit points unchanged.
+- Test: `_monk_moves` (all 24 sequences well formed; no shell spins; the
+  jab and cross reach out at head height, the hook swings across level;
+  kicks lift the knee first, the front kick and roundhouse reach out and
+  up; Heavy Punch chambered at his side, then driven through; the axe
+  kick's heel goes up high and comes down in front; Knee Smash raises the
+  knee and pulls down; Mountain Crusher's fists reach the ground; Provoke
+  beckons and thumps his chest; Suplex wide; Deep Breath up then down; his
+  arms stay out of his body and head).
+
+## The Assassin's scar (30 Nov)
+
+- Thiago: something looked stuck in the Assassin's face. It was his scar:
+  a long, pale pink stick that stood out past the round of his head and
+  ran down into his snout. It's now short and flat on his face, lying on
+  the head's facet with the eye over its middle, in a muted rose, so it
+  reads as a scar through his right eye. `Figure._head` ("wolf").
+- Test: `_assassin_moves` (the scar lies on his face).
+
+## The Assassin's moves reworked (30 Nov)
+
+- Thiago: the Assassin now holds his daggers in a **reverse grip**: the
+  blade comes out of the bottom of the fist, so held out in front it points
+  down, and he fights with punches, backhands and downward plunges instead
+  of fencing. (`Figure`: the daggers' rest turned to 100°; everything that
+  shows him uses it.)
+- **Stab** takes turns, like the Knight's Slash: a right punch (the blade
+  raking down through), the same with the left, a backhand across.
+  **Twin Fangs** is the right then the left; **Cutthroat** a punch, then the
+  left fist raised and driven down; **Thousand Cuts** right, left, a
+  backhand each way, right, then both blades driven down from a small leap.
+- **Backstab**: the fist raised, then driven down, the point into its back.
+  **Execute**: a crouch with both fists high, a leap, both blades driven
+  down. **Shadowstep**, **Ambush** and **Phantom Rush** come out of a low
+  crouch with the blades crossed (a backhand; Ambush adds the kick,
+  Phantom Rush a spin with both blades out).
+- Abilities: **Hook** flings a dagger out on a cord and yanks it back
+  (`FigureAnim`: a grip slide past the hand sends the weapon out along its
+  length, with a cord from the hand). **Death Sentence**: the fist pointed
+  at the target, then drawn across his own throat. **Shadow Cloak**: both
+  blades crossed up in front of his face, head bowed, then opened out.
+  **Vanish**: down in a crouch, the hood pulled low.
+- Poses measured with the probes: his arms stay clear of his body and head
+  in every pose and every blend between them (the throat gesture goes
+  round, in front of his neck). Lengths and hit points unchanged.
+- Test: `_assassin_moves` (all 23 sequences well formed; Stab takes turns
+  between three; reverse grip, blades down in his ready stance; the
+  punches end with the fist out in front and the blade down; the backhand
+  sweeps out to his right; Backstab and Execute drive the points down;
+  Hook's dagger goes out over 1.8 m on its cord and comes back, the cord
+  gone; Shadow Cloak crosses the blades; Death Sentence's fist crosses his
+  throat left to right; his arms stay out of his body and head).
+
+## Shoulder caps (30 Nov)
+
+- Thiago: the Archer looked like she had no shoulder joint. Each upper arm
+  is a block hinged at the top of the torso, and raised or swung far (her
+  draw, the reach to the quiver) the block's top pulled away and left a
+  gap. Every class now has a rounded cap in the sleeve colour between the
+  shoulder joint and the top of the sleeve, like the elbow caps, so a
+  raised arm stays joined to the body (party, soldiers and cutscene
+  figures: the same rig). `Figure._bend`.
+- Test: `_archer_moves` (both arms have their shoulder cap).
+
+## The Archer's shots reworked (30 Nov)
+
+- Thiago: the Archer's bowstring now bends. As she draws, the string's
+  middle comes back to her right hand (a V from the bow's tips); when she
+  lets go it snaps straight and quivers for a moment. A real arrow sits in
+  her hand and on the bow while she aims, and is gone once loosed (the
+  glowing shot still flies as before). `FigureAnim`: "Draw" and "Nock" keys
+  in a pose; the string is rebuilt as two halves the first time. The string
+  only follows a hand that's actually at it, so it doesn't stretch to the
+  hand while it's still on its way from the quiver.
+- Every shot is now the same sequence: the build-up is her hand at the
+  quiver over her right shoulder, pulling an arrow out (it hangs down the
+  quiver); the bow comes up; the hand brings the arrow to the string and
+  draws to the side of her jaw, standing fully side-on, the elbow back
+  behind the hand like a real archer; let go, the hand flicks back; then
+  it goes back to the quiver and down.
+- Thiago (same day, twice): first the drawing arm went through her chest
+  and neck; the next try kept it clear but drew with the arm behind her
+  neck, which no archer does. Now she stands fully side-on, the bow held
+  out a little to the right of her face so the arrow comes back to her
+  right jaw, and the drawing elbow sits back and out to her side (about
+  0.8 m draw). Every pose and every blend between them was measured
+  against her body, hood and head. Low and high shots tilt her upper body
+  (towards the target, or leaning back) instead of bending the arms. The
+  nocked arrow stretches to reach past the bow however far it's drawn.
+- Shots with several arrows reach back to the quiver between them (each
+  hit's build-up): **Double Shot**, **Triple Shot** (the last on one knee,
+  steadied) and **Arrow Rain** (aimed up into the sky, the last bent right
+  back). **Power Draw**: drawn far, leaning back into it, the release kicks
+  her back. **Exposing Shot**: aimed low, at the legs. **Piercing Arrow**:
+  low and wide, a step into the release. **Stunning Arrow**: the bow
+  twirled once as it comes up, drawn a little high. **Gale Shot**: a
+  crouch, a spinning leap, the shot loosed in the air.
+- Abilities: **Siphon Shot** fetches its arrow first (abilities have no
+  build-up), then a slow, steady draw. **True Sight**: a hand shading her
+  eyes, scanning left to right, then a point. **Agility**: bouncing on her
+  toes, then a shake out of her arms. **Jump** is unchanged.
+- The shots' animation lengths and hit points changed to fit the reach and
+  draw (looks only: when a hit lands is still the combo bar's timing).
+- Test: `_archer_moves` (all 18 sequences well formed; standing, the string
+  straight and no arrow; every shot's build-up has her hand at the quiver
+  with an arrow; held at full draw, the string pulled back to her hand and
+  the arrow pointing at the target; let go, the arrow gone and the string
+  straight again; Siphon Shot draws before it looses; Exposing Shot aims
+  low, Arrow Rain high, Shoot level; the string never bends to the far
+  side of the bow; her arms stay out of her body, hood and head through
+  every shot, measured at points along them; at full draw the elbow is
+  back behind the hand and out from her neck).
+
+## The Mage's spells reworked (30 Nov)
+
+- Thiago: new animations for all 23 of the Mage's spells and her 3
+  Abilities. About ten spells shared one "staff pointed forward" pose and
+  five shared one palm push; now each element has its own gesture and her
+  Arts build on them:
+  - **Fire**: a left-palm thrust, the body twisting into it (the staff
+    upright at her side).
+  - **Ice**: crouched, the staff swept low along the ground from her right,
+    out in front and across.
+  - **Lightning**: the staff raised to the sky, then snapped down at the
+    target.
+  - **Energy Blast**: the staff held level in both hands, drawn in, pushed
+    out.
+- Doubles and triples are bigger versions: **Fireball** (both hands up
+  round a growing ball, then hurled two-handed), **Inferno** (palm and
+  staff driven down at the ground), **Blizzard** (the sweep in a full turn),
+  **Ice Spear** (the sweep, then the staff flicked up), **Chain Lightning**
+  (snapped down, then drawn across as it jumps), **Thunder** (three strikes,
+  the last two-handed), **Arcane Barrage** (the push again and again),
+  **Arcane Overload** (crouched, one huge push, rocked back).
+- Mixes flow from one gesture into the next: **Flare** (palm, push),
+  **Shatter** (sweep, push), **Overcharge** (raised in both hands, then the
+  push), **Steam Burst** (palm, sweep), **Plasma** (raise and palm back,
+  then snap and thrust together), **Static Frost** (sweep, raise, snap),
+  **Tri-Disaster** (palm, sweep, raise, snap), **Thermal Shock** (palm,
+  sweep, push). **Nova**: crouched with the staff raised in both hands,
+  then arms flung wide. **Stasis**: sweep, raise, then the staff held level
+  over her head. **Meteor**: raised high in both hands, head back, calling
+  it; then brought down to point at the field.
+- **Arcane Barrier**: the staff planted (the grip slid up it), both hands on
+  it, then the left hand raised. **Enchant**: the staff upright, the left
+  hand circling over the crystal, then swept out to the party.
+  **Teleport**: a crouch, a spin up into the blink.
+- Every spell keeps its length and hit time (gameplay and the spell effects'
+  timing unchanged). The staff poses were measured (tip, butt, the left hand
+  on the shaft) and checked playing; the low sweep skims the floor.
+- Test: `_mage_moves` (all 28 sequences well formed; Thunder's three
+  strikes; Fire's palm drawn back then thrust; Ice's low sweep right to
+  left; Lightning's raise and snap; the level holds and Meteor's raise in
+  both hands; Fireball's hands overhead then the hurl; Arcane Barrier's
+  plant; no staff through the floor). `_cleric_moves`' planted-staff grip
+  limit is 15 cm like the other two-handed checks (10 cm flaked under load).
+
+## The Cleric's moves reworked (30 Nov)
+
+- Thiago: new animations for the Cleric's attacks, Arts and Abilities, for
+  the new elbows and waist. Her staff is long both ways from the hand, so
+  the key poses were found by searching her arm and staff angles against
+  targets (where the tip and butt go, the left hand on the shaft), then
+  checked playing.
+- **Bash** takes turns between three swings (`variants`): a forehand (from
+  over the right shoulder down across to the left), a backhand (from up by
+  the left shoulder down and out to the right) and an overhead knock.
+- **Holy Light**: the staff upright before her face, head bowed, gathering
+  the light; then thrust out at the target in both hands.
+- **Divine Barrier**: lifted and planted, the butt on the floor, both hands
+  on it, head bowed; looking up while the barrier rises.
+- **Smite**: both hands, low behind her, then a rising swing that lifts and
+  launches them, up and over.
+- **Judgment**: raised high in both hands, then brought down to point at
+  the far circle.
+- **Blessed Strike**: a forehand blow, then the staff planted and held while
+  the heal spreads.
+- **Sanctuary**: down on one knee (she sinks: no knees under the robe), both
+  hands on the planted staff, head bowed.
+- **Divine Judgment**: a forehand, a burst of light from the staff raised
+  high, then a leap and the staff's head slammed into the ground.
+- **Healing**: a prayer, then the staff pointed at the ally, the free hand
+  open. **Shielding**: the staff lifted level overhead in both hands.
+  **Haste**: a twirl in the hand, then a snap point. **Full Cure**: both
+  arms raised with the staff high, then down toward the ally. **Lifeline**:
+  a sprint, ending with a hand on the ally.
+- New: a held weapon can slide through the hand (`GripR` / `GripL` in a
+  pose, metres along it: FigureAnim `_apply_grips`), so a planted staff's
+  butt meets the floor. Hands off the weapon when not sliding.
+- Test: `_cleric_moves` (Bash's three swings rotate; every Cleric sequence
+  well formed; the swings go the right way; the plants have the butt on the
+  floor and both hands on the staff; the two-handed poses; the slam; no
+  staff point through the floor; the grip back after).
+
+## The helmet comes off right before the fight proper; names only when targeting (30 Nov)
+
+- Thiago: the helmet scene moves to right before the boss fight proper,
+  after Aurora's vision and before the Haywire fight's second part, and
+  it's silent. Wyr fights the hopeless first part in the cracked helmet
+  (the sword's drawn after "...Okay. Okay." in the landing). After the
+  vision: Wyr's back on their feet by the wall, turned to the machine,
+  Aurora's bracer on and the eyes blue; up out of the white on their face,
+  the helmet comes off and is tossed away, the sword drawn. Then the camera
+  turns round to the machine (the boss music coming in as it turns), which
+  rears back with its arms flung up and roars, then drops forward into a
+  crouch to strike (a thud); then the fight ("Aurora is with you.").
+- The helmet scene is shared now (`HelmetOff`, scripts/battle/helmet_off.gd):
+  the arm poses, the toss, `face_shot()`, `toss_spot()`. The landing no
+  longer has it; `FieldFightDirector._helmet_scene` and `_turn_to_boss`
+  play it in the fight. After the fight the helmet lies where the chamber
+  has always put it (`HELMET_AT`).
+- `helmet_off` now comes after `aurora` in the story order
+  (PrologueChapters); the "straight to Aurora's part" chapter starts with
+  the helmet off.
+- Fix: after the claw's throw, Wyr's elbows, knees and head stayed as they
+  were in its grip (the clear-up only knew the old arm and leg keys):
+  `CLAW_KEYS` lets go of all of it. And the helmet scene's last arm move
+  could write the arm pose back after it was cleared (it waits now).
+- The grab (Thiago, 30 Nov): Wyr's hand now grips the side of the helmet
+  (measured: a few cm off it, from about 25 cm) and lifts it clear off the
+  head (about 24 cm up: the short arm lifts it a tenth of a metre, and it
+  slides the rest of the way up in the hand, `HelmetOff.LIFT_EXTRA`), holds
+  it out, tosses it. Test: `_helmet_grab`.
+- `_ragdoll_getup` was flaky: its limits were tighter than physics joints
+  stretch in a hard fall (up to ~8 cm). Now 12 cm falling, 4 cm getting up
+  (the bug it guards against was metres).
+- `Combatant.in_cutscene`: no reach ring during a scene inside a fight.
+- Floating names in fights (Thiago: they cluttered the screen): hidden,
+  except for whoever the target marker's on while choosing (an item's,
+  an Art's or an Ability's target, which enemy to go after, the ally a spot
+  snaps to): `BattleArena._update_name_labels`.
+- Tests: `_haywire` (the helmet stays on into the first part, the sword
+  drawn; it comes off after Aurora's space, before the second part, held
+  then tossed; back to the fight's camera; nothing left of the claw's grip);
+  `_names` (no names in a fight; only the target's while choosing, for an
+  item and for an attack; gone once chosen).
+
+## Cutscene animation sweep: elbows, knees and the waist (29 Nov)
+
+- Thiago: a full sweep of the cutscenes for the new limbs, to make them
+  more fluid. What was wrong, and what changed:
+- **Held poses snapped on and off.** Sitting, kneeling, holding an arm and
+  the like popped into place in one frame. They now ease in and out
+  (`FigureAnim._extra_now`, `EXTRA_RATE`), with a lean forward from the
+  waist on the way down or up (`Actor.SETTLE`). A figure set up already
+  sitting or kneeling is that way as the scene opens (no easing, no lean);
+  `snap_extra()` skips the easing on purpose (the helmet's arm tweens).
+- **Wyr couldn't sit.** `Actor.sit` assumed every figure's hips were 0.55
+  up; Wyr's are lower, so their legs swung out at standing height. Sitting,
+  kneeling and crouching are now worked out from each figure's own legs
+  (`Actor.legs`, `Actor.leg_ik`): hips on the seat, knees bent, feet on the
+  floor, whatever the seat height (bench, log, the ground). Kneeling puts a
+  knee on the floor with the shin resting on it and the toes tucked; robed
+  figures (the Mage, the Cleric) still sit down.
+- **Gestures and work moves use the elbows and knees**: talking (the
+  forearm up from the elbow), the salute (hand to the brow), halt (palm
+  out), the head scratch (hand behind the head), the belt tug, the toss,
+  the weight shift (the other knee easing), hauling, digging with a pickaxe
+  or shovel and prying (elbows bent, the front knee braced). Holding a
+  grab pole and holding the broken arm (forearm across the belly, the
+  other hand under it) bend at the elbow.
+- **Fidgets suit the pose**: sitting or kneeling, only the hand ones;
+  holding the broken arm, none (it'd let go of it).
+- **Wyr after the fall** (compound): lying slack, not a plank; propped up on
+  the good arm with the broken one across the belly and a knee drawn up;
+  onto a knee holding the arm; up, still holding it while saying it hurts.
+  The sword's away for it (it used to stick up through their face while
+  they held the arm); drawn again after the helmet, as before.
+- **The helmet off**: the elbow bends, so the hand really reaches the side
+  of the helmet, lifts it overhead, holds it out and flings it.
+- **Tamsin**: lies slack (arms a little out, knees soft). Gritt and Vessa
+  crouch to her, bending at the knees, and stand with her; Gritt, leading,
+  now holds her behind him (his arms were out in front, holding air).
+- **The wounded soldier**: the arms were on the wrong side (he reached away
+  from the helper). He now leans onto the helper with his arm over the
+  helper's shoulders, the other hand at his side, favouring one leg; the
+  helper's arm goes round his back.
+- **In the claw**: Wyr's elbows bent, pinned, legs dangling with loose knees.
+- New: `Actor.lie`, `Actor.crouch`, `Actor.legs`, `Actor.leg_ik`,
+  `Actor.SEATED_FIDGETS`, `Actor.SETTLE`, `FigureAnim.snap_extra`.
+- Test: `_cutscene_limbs` (set up seated is seated at once; sitting eases
+  down; Wyr and a soldier sit with hips on the seat, knees bent, feet on the
+  floor; the Mage sits; no weight shift while sitting; kneeling: a knee on
+  the floor, nothing through it; kneeling and holding the arm together; no
+  fidgets holding the arm; back up; the salute brings the hand to the head).
+
+## Fix: limbs coming apart when getting up from a knockdown (29 Nov)
+
+- Thiago: when a character got knocked down, their limbs came apart for a
+  moment, then snapped back together. Since the waist was added, the head
+  and arms hang off the Chest, not the torso itself. While getting up,
+  `Ragdoll.blend_to_stand` aimed them at the Chest where it still lay on
+  the floor, while the torso stood up, so they floated off by up to 2.8 m
+  and jumped back when the rig handed the parts back.
+- Now each part's standing place comes from the nearest moved part above it
+  (`Ragdoll._goal_of`), and the limbs ease in the torso's frame while the
+  torso eases up, so they stay on it the whole way.
+- Test: `_ragdoll_getup` (all six party members: limbs stay on the torso
+  while falling and getting up, and nothing jumps when they're back up).
+
 ## Wyr's moves reworked (29 Nov)
 
 - Thiago: new and improved animations for the Knight, built for the new

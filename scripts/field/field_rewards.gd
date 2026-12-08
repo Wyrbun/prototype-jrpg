@@ -1,8 +1,14 @@
 class_name FieldRewards
 extends RefCounted
 ## What beating an enemy on the field is worth: experience, and the items
-## it may drop (enemies don't drop Credits). Placeholder numbers until
-## levels exist; by the enemy's name (copies' letters ignored).
+## it may drop (enemies don't drop Credits); by the enemy's name (copies'
+## letters ignored).
+##
+## The Prologue (Thiago, 5 Dec): its five fights are the intake hall's
+## sentry, the storage hall's three and the Haywire Automaton. A sentry is
+## 30, the Automaton 60: Lv 2 after the intake hall, Lv 4 after the
+## storage hall, Lv 5 after the Automaton (180). The rest are for the test
+## rooms and later.
 
 ## Name -> [experience, [[item, chance 0-1], ...]].
 const TABLE := {
@@ -11,6 +17,8 @@ const TABLE := {
 	"Bandit Arcanist": [18, [["Ether", 0.3]]],
 	"Living Armor": [40, [["Revive", 0.25], ["Potion", 0.5]]],
 	"Stone Golem": [40, [["Potion", 0.5]]],
+	"Defective Sentry": [30, [["Potion", 0.35], ["Ether", 0.15]]],
+	"Haywire Automaton": [60, [["Potion", 1.0]]],
 }
 const DEFAULT := [10, [["Potion", 0.2]]]
 

@@ -117,9 +117,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 		distance = minf(distance * 1.1, MAX_DISTANCE)
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("camera_reset"):
+	elif event.is_action_pressed("camera_reset") or _double_right(event):
 		reset_view()
 		get_viewport().set_input_as_handled()
+
+
+## A double click of the right mouse button (Thiago, 5 Dec: resets the
+## camera, like Reset camera's key or R3).
+static func _double_right(event: InputEvent) -> bool:
+	return event is InputEventMouseButton and event.pressed and event.double_click and event.button_index == MOUSE_BUTTON_RIGHT
 
 
 ## Turns a stick / WASD input into a direction on the floor, relative to the

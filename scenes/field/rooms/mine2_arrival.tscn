@@ -22,6 +22,7 @@ size = Vector3(4.350, 3, 0.8)
 [node name="Mine2Arrival" type="Node3D"]
 script = ExtResource("1_room")
 room_name = "Geldast's Coal Mines"
+sub_name = "Floor 2: Cutstone Landing"
 battle_area = Rect2(-9.9, -11.6, 21.4, 20.1)
 camera_yaw = 0
 camera_pitch = 58

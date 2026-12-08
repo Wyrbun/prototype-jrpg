@@ -64,6 +64,18 @@ const BEHIND_DOT := -0.5
 ## Notices no one, shows no sight (the sorting floor's automatons, set to
 ## their work).
 @export var blind := false
+## Runs on a track (its patrol points: the round automatons' grooves). A
+## knock can push it onto the plates beside the groove (TRACK_SLACK), never
+## off it altogether, and it rolls back onto the groove before going on
+## (Thiago, 6 Dec: one was knocked clean off its track).
+@export var on_track := false
+## On a track, knocks only ever push it along the groove: hit side-on it
+## just stops where it is (the sorting floor's automatons; Thiago, 8 Dec:
+## they were knocked off their grooves).
+var knock_along_track := false
+## Held still by a scene (it can still be stunned and turned).
+var hold := false
+const TRACK_SLACK := 0.55
 ## A marble's knock: seconds stunned, metres pushed.
 const STUN_SECONDS := 2.5
 const KNOCK_METRES := 1.2
@@ -88,6 +100,9 @@ var pace := 0.0
 var leader_running := false
 ## Out of play (beaten, or taken out for now).
 var gone := false
+## Switched off (Thiago, 5 Dec: the Compound's constructs, once their room's
+## fight is won): it stays where it is, sees nothing, can't be fought.
+var off := false
 ## Seconds it can't notice anyone (the party just escaped a fight).
 var calm_left := 0.0
 
@@ -225,10 +240,16 @@ func is_aware() -> bool:
 ## little, stunned for a moment (it stops and sees nothing; its sight goes
 ## grey), then carries on, unaware, from where it ended up.
 func marble_hit(dir: Vector3) -> void:
+	if off:
+		return
 	if gone:
 		return
 	dir.y = 0.0
+	set_meta("hit_dir", dir.normalized())  # (the marble's own way, before any track bends it)
 	_knock = Vector3.ZERO if no_knock else dir.normalized() * KNOCK_METRES
+	if knock_along_track and on_track:
+		var along := track_dir(global_position)
+		_knock = along * _knock.dot(along)  # (side-on: about nothing; it just stops)
 	stunned_left = STUN_SECONDS
 	if state == State.NOTICED or state == State.CHASE:
 		state = State.RETURN
@@ -258,12 +279,29 @@ func hear(point: Vector3) -> void:
 	heard_left = HEAR_SECONDS
 
 
+## Switches it off for good (see `off`): still, its sight gone.
+func switch_off() -> void:
+	off = true
+	blind = true
+	state = State.UNAWARE
+	velocity = Vector3.ZERO
+	if _cone:
+		_cone.visible = false
+	if _alert:
+		_alert.visible = false
+
+
+## A construct (an automaton, a sentry): what a won fight switches off.
+func is_construct() -> bool:
+	return alarm_only or (fighter_scene != null and fighter_scene.resource_path.contains("sentry"))
+
+
 func is_stunned() -> bool:
 	return stunned_left > 0.0
 
 
 func _physics_process(delta: float) -> void:
-	if gone:
+	if gone or off:
 		return
 	var want := Vector3.ZERO
 	calm_left = maxf(calm_left - delta, 0.0)
@@ -281,10 +319,15 @@ func _physics_process(delta: float) -> void:
 		if not is_on_floor():
 			velocity.y -= GRAVITY * delta
 		move_and_slide()
+		_keep_on_track()
 		_stunned_look(true)
 		if stunned_left <= 0.0:
 			_stunned_look(false)
 			_update_cone()
+		return
+	if hold:
+		velocity.x = 0.0
+		velocity.z = 0.0
 		return
 	match state:
 		State.UNAWARE:
@@ -372,13 +415,86 @@ func _unaware(delta: float) -> Vector3:
 		return _walk_to(_home, patrol_speed * pace, delta) if global_position.distance_to(_home) > 0.3 else Vector3.ZERO
 	if _wait > 0.0:
 		_wait -= paced
+		# Stopped at the end of its round: it looks out over the room, not at
+		# the wall or the shelf end in front of it (Thiago, 5 Dec).
+		var out := _room_middle()
+		if out != Vector3.INF:
+			var to := out - global_position
+			to.y = 0.0
+			if to.length() > 0.5:
+				facing = rotate_toward(facing, atan2(-to.x, -to.z), TURN_SPEED * paced)
 		return Vector3.ZERO
+	if on_track:
+		# Knocked aside: back onto the groove first.
+		var near := track_nearest(global_position)
+		if Vector2(global_position.x - near.x, global_position.z - near.z).length() > 0.08:
+			return _walk_to(near, patrol_speed * pace, delta)
 	var target := _points[_point_i]
 	if Vector2(global_position.x - target.x, global_position.z - target.z).length() < 0.2:
 		_wait = pause_at_points
 		_next_point()
 		return Vector3.ZERO
 	return _walk_to(target, patrol_speed * pace, delta)
+
+
+## The nearest point of its track (the patrol's line, round if it loops).
+func track_nearest(at: Vector3) -> Vector3:
+	if _points.size() < 2:
+		return _home
+	var best := _points[0]
+	var best_d := INF
+	var n := _points.size() if patrol_loop else _points.size() - 1
+	for i in n:
+		var a := _points[i]
+		var b := _points[(i + 1) % _points.size()]
+		var q := Geometry3D.get_closest_point_to_segment(Vector3(at.x, a.y, at.z), a, b)
+		var d := Vector2(q.x - at.x, q.z - at.z).length()
+		if d < best_d:
+			best_d = d
+			best = q
+	return Vector3(best.x, at.y, best.z)
+
+
+## The way its track runs where it's nearest to `at` (flat, unit), or ZERO.
+func track_dir(at: Vector3) -> Vector3:
+	if _points.size() < 2:
+		return Vector3.ZERO
+	var best := Vector3.ZERO
+	var best_d := INF
+	var n := _points.size() if patrol_loop else _points.size() - 1
+	for i in n:
+		var a := _points[i]
+		var b := _points[(i + 1) % _points.size()]
+		var q := Geometry3D.get_closest_point_to_segment(Vector3(at.x, a.y, at.z), a, b)
+		var d := Vector2(q.x - at.x, q.z - at.z).length()
+		if d < best_d:
+			best_d = d
+			best = Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+	return best
+
+
+## On a track: pushed no further than TRACK_SLACK from it.
+func _keep_on_track() -> void:
+	if not on_track or _points.size() < 2:
+		return
+	var near := track_nearest(global_position)
+	var off := global_position - near
+	off.y = 0.0
+	if off.length() > TRACK_SLACK:
+		global_position = near + off.normalized() * TRACK_SLACK + Vector3(0, global_position.y - near.y, 0)
+		_knock = Vector3.ZERO
+
+
+## The middle of the room it's in (its fight area's), or INF.
+func _room_middle() -> Vector3:
+	var n: Node = get_parent()
+	while n != null and not (n is FieldRoom):
+		n = n.get_parent()
+	if n == null:
+		return Vector3.INF
+	var room := n as FieldRoom
+	var c := room.battle_area.get_center()
+	return room.to_global(Vector3(c.x, 0.0, c.y))
 
 
 func _next_point() -> void:
@@ -407,6 +523,14 @@ func _turn_to(point: Vector3, delta: float, turn_pace: float) -> void:
 	if Vector2(to.x, to.z).length() < 0.01:
 		return
 	facing = rotate_toward(facing, atan2(-to.x, -to.z), TURN_SPEED * 2.0 * turn_pace * delta)
+
+
+## Turns its body, head and sight cone to look this way (yaw), even while
+## it's held still for a scene (Thiago, 5 Dec: the cone goes where it looks).
+func look_toward(yaw: float) -> void:
+	facing = yaw
+	_face_figure()
+	_update_cone()
 
 
 func _face_figure() -> void:

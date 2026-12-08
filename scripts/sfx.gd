@@ -46,7 +46,14 @@ var _fade: Tween
 ## Plays a sound (a name from res://audio/sfx, without the number or
 ## extension). volume_db: louder or softer than usual; pitch: 1 = as recorded,
 ## with a little random wobble on top so repeats don't sound identical.
+## (Tests) The latest sounds asked for, newest last.
+static var recent: Array = []
+
+
 static func play(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
+	recent.append(sound)
+	if recent.size() > 64:
+		recent.pop_front()
 	var node := _instance()
 	if node != null:
 		node._play(sound, volume_db, pitch)

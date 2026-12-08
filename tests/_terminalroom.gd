@@ -1,7 +1,7 @@
 extends SceneTree
 # The Compound, stage 5: the terminal room. The save terminal on the wall
-# (the party's first words, the camera turning to its screen, "SESSION
-# STORED", HP restored, a lost fight returns here, not the pouch); the
+# (the party's first words, the camera turning to its screen, saving in
+# a slot, HP restored, a lost fight returns here, not the pouch); the
 # cracked window onto the assembly hall (looking out); now and then a thud
 # in the walls (the party hears it, once); the way west to the assembly hall.
 var t := 0.0
@@ -15,6 +15,7 @@ func check(c, l):
 	print(("OK   " if c else "FAIL ") + l)
 	if not c: fails += 1
 func _initialize():
+	PrologueSave.folder = "user://test_"  # (never the player's own saves)
 	FieldScene.fights_on = false
 	FieldState.new_game(FieldScene.PROLOGUE_PARTY, FieldScene.OUTSKIRTS, FieldScene.OUTSKIRTS_ENTRY)
 	for n in ["marble_bag", "compound_sort_solved", "compound_storage_seen"]:
@@ -46,6 +47,8 @@ func _process(d) -> bool:
 			lines_seen.append([f.talk_ui.speaker, f.talk_ui.text])
 		if f.talk_ui.waiting:
 			f.talk_ui.advance()
+		if f.talk_ui.options.size() > 0:  # the terminal: save in slot 1 (over it, if asked)
+			f.talk_ui.pick(0)
 	if t > 30.0:
 		check(false, "step %d timed out" % step)
 		print("FAILS: ", fails)
@@ -70,7 +73,8 @@ func _process(d) -> bool:
 			if f.in_scene and t < 20.0: return false
 			check(said("Like the one in the mine") and said("look out of place"), "the party's first words")
 			check(cam_on_screen, "the camera turns to its screen")
-			check(dec.screen.text.contains("SESSION STORED") or FieldState.flag("compound_terminal_seen"), "SESSION STORED")
+			check(PrologueSave.exists("1") and PrologueSave.info("1")["kind"] == "terminal", "saved in slot 1")
+			PrologueSave.delete("1")
 			check(FieldState.hp[0] == -1 and int(FieldState.pouch.get("Potion", 0)) == 0, "HP restored, not the pouch")
 			check(FieldState.respawn_room.ends_with("compound_terminal.tscn") and FieldState.respawn_entry == "from_storage", "a lost fight comes back here")
 			check(said("Rested again"), "and after")

@@ -135,6 +135,7 @@ static func make(parent: Node3D, look: Dictionary, pos: Vector3, yaw := 0.0) -> 
 	c.position = pos
 	c.rotation.y = yaw
 	c.hide_reach = true
+	c.add_to_group("people")  # (scripted walkers keep clear of them: FieldWalker)
 	Actor._when_ready(c, func():
 		Actor._tidy(c)
 		_build(c, full))
@@ -363,9 +364,24 @@ static func _build(c: Combatant, look: Dictionary, animate := true) -> void:
 			["box", Vector3(0.07, 0.06, 0.03), Vector3(0.09, 0.75, -0.16), Vector3.ZERO, blood],
 			["box", Vector3(0.15, 0.2, 0.16), Vector3(-0.36, 0.0, -0.01), Vector3(0, 0, -6), blood.darkened(0.15)],
 		]
+	# A bandage wound round the head (Thiago, 5 Dec: Tamsin's sat on top of
+	# it like a tile): a band over the brow, slanting, and a pad over the
+	# wound at the side.
+	if bool(look.get("bandage", false)):
+		var gauze := Color(0.86, 0.84, 0.78)
+		parts += [
+			["cyl", 0.14, 0.158, 0.07, 8, Vector3(0, 0.855, 0.0), Vector3(-6, 0, 12), gauze],
+			["box", Vector3(0.05, 0.11, 0.1), Vector3(0.15, 0.84, -0.02), Vector3(0, 0, 18), gauze.darkened(0.05)],
+		]
 	var tool := _tool(String(look.get("tool", "none")))
 	if not tool.is_empty():
 		parts.append(["subj", "WeapR", Vector3(0.38, -0.16, -0.12), tool[0], tool[1]])
+	# Something in hand (a lantern, a tool): no talking with the hands
+	# (Thiago, 5 Dec: they waved the lamp about).
+	if tool.is_empty():
+		c.remove_meta("holding")
+	else:
+		c.set_meta("holding", true)
 	body.mesh = Figure._shape(torso, Transform3D(Basis(), torso[torso.size() - 1]))
 	body.material_override = Figure.material(top)
 	Figure.dress(body, parts)

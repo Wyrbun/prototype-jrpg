@@ -27,6 +27,7 @@ size = Vector3(3.2, 3, 0.8)
 [node name="CompoundStorage" type="Node3D"]
 script = ExtResource("1_room")
 room_name = "Abandoned Subterranean Compound"
+sub_name = "Storage Hall"
 battle_area = Rect2(-10.0, -6.0, 20.0, 12.0)
 background = Color(0.03, 0.03, 0.035, 1)
 ambient = Color(0.5, 0.55, 0.6, 1)
@@ -227,7 +228,7 @@ look_angles = PackedFloat32Array(0, 70, 0, -70)
 look_seconds = 2.5
 
 [node name="NorthWalker" type="CharacterBody3D" parent="Enemies"]
-position = Vector3(-3.000, 0, -4.100)
+position = Vector3(-5.000, 0, -3.600)
 rotation = Vector3(0, -1.57080, 0)
 script = ExtResource("5_enemy")
 fighter_scene = ExtResource("6_sentry")
@@ -235,7 +236,7 @@ sight_range = 5.0
 sight_angle = 60.0
 hear_radius = 1.8
 patrol_loop = false
-pause_at_points = 1.2
+pause_at_points = 2.0
 
 [node name="Patrol" type="Node3D" parent="Enemies/NorthWalker"]
 
@@ -243,10 +244,10 @@ pause_at_points = 1.2
 position = Vector3(0.000, 0, 0.000)
 
 [node name="P1" type="Marker3D" parent="Enemies/NorthWalker/Patrol"]
-position = Vector3(6.000, 0, 0.000)
+position = Vector3(0.000, 0, -9.500)
 
 [node name="SouthWalker" type="CharacterBody3D" parent="Enemies"]
-position = Vector3(2.000, 0, 4.100)
+position = Vector3(5.000, 0, 3.600)
 rotation = Vector3(0, 1.57080, 0)
 script = ExtResource("5_enemy")
 fighter_scene = ExtResource("6_sentry")
@@ -254,7 +255,7 @@ sight_range = 5.0
 sight_angle = 60.0
 hear_radius = 1.8
 patrol_loop = false
-pause_at_points = 1.2
+pause_at_points = 2.0
 
 [node name="Patrol" type="Node3D" parent="Enemies/SouthWalker"]
 
@@ -262,4 +263,4 @@ pause_at_points = 1.2
 position = Vector3(0.000, 0, 0.000)
 
 [node name="P1" type="Marker3D" parent="Enemies/SouthWalker/Patrol"]
-position = Vector3(-6.000, 0, 0.000)
+position = Vector3(0.000, 0, -10.000)

@@ -35,6 +35,7 @@ var _style: StyleBoxFlat
 
 
 func _ready() -> void:
+	MenuRepeat.ensure(self)  # (hold a direction: the cursor keeps going)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS  # works while the fight is paused
 	mouse_filter = Control.MOUSE_FILTER_STOP

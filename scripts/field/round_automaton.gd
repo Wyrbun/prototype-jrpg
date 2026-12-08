@@ -32,6 +32,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	on_track = true  # (its groove: knocked aside a little at most)
 	super._ready()
 	body_radius = RADIUS
 	# (The capsule FieldEnemy made fits a person: a smaller one for a ball.)
@@ -62,9 +63,20 @@ func _ready() -> void:
 	_last_pos = global_position
 
 
+func look_toward(yaw: float) -> void:
+	super.look_toward(yaw)
+	var head := get_node_or_null("Model/Eye") as Node3D
+	if head:
+		head.rotation.y = yaw
+
+
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if gone:
+		return
+	if off:
+		if _eye:
+			_eye.material_override = Figure.material(EYE_OFF)  # (switched off: its eye dark)
 		return
 	var head := get_node_or_null("Model/Eye") as Node3D
 	if head:
