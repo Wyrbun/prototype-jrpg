@@ -55,9 +55,9 @@ func _ready() -> void:
 		"cave":
 			_cave()
 			_secret_way()
-			# (Thiago, 6 Dec) The Prologue's accessory, and some Credits.
+			# (Thiago, 6 Dec) The Prologue's accessory, and some Marks.
 			_chest("cave_token", Vector3(-8.0, 0, -3.6), -90.0, {"item": "miners_token"})
-			_chest("cave_credits", Vector3(5.6, 0, 0.6), 90.0, {"credits": 40})
+			_chest("cave_credits", Vector3(5.6, 0, 0.6), 90.0, {"marks": 40})  # (the id kept: old saves)
 		"passage":
 			_passage()
 	_wall_dressing()
@@ -662,7 +662,7 @@ const LID_OFF := [Vector3(0.62, 0.0, 0.29), Vector3(0, 0, -72)]
 
 
 ## A chest: a low wooden box with iron bands and a lid on a hinge at the
-## back. `contents`: {"item": Equipment id} or {"credits": n}. Opened once
+## back. `contents`: {"item": Equipment id} or {"marks": n}. Opened once
 ## (flag "chest:<id>"), its lid stays up and it's empty.
 ## locked_by: a flag (a lever's gate) that has to be set before it can be
 ## opened; until then it can't be reached through the bars (Thiago, 6 Dec).
@@ -720,9 +720,9 @@ func _open_chest(f: FieldScene, c: Node3D) -> void:
 		var item_id := String(contents["item"])
 		FieldState.gain_item(item_id)
 		await f.announce("Found the *%s*." % Equipment.item_name(item_id))
-	elif contents.has("credits"):
-		FieldState.credits += int(contents["credits"])
-		await f.announce("Found *%d Credits*." % int(contents["credits"]))
+	elif contents.has("marks"):
+		FieldState.marks += int(contents["marks"])
+		await f.announce("Found *%d Marks*." % int(contents["marks"]))
 
 
 ## A gate of bars that a lever opens (flag `flag`): the bars slide down into

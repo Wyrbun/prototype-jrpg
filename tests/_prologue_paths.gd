@@ -164,8 +164,9 @@ func _process(d) -> bool:
 				finish()
 				return true
 			var title := root.get_children().any(func(n): return n.scene_file_path.ends_with("title_menu.tscn"))
-			if not until(title, "the end card and the title", 200.0): return false
+			if not until(title, "the end card and the title (through the morning)", 500.0): return false
 			check(FieldState.flag("prologue_over"), "the Prologue's over, the hunters let go")
+			check(said("you let them walk") and not said("Your treasure hunters."), "the Captain on the hunters let go")
 			paths_done.append("the night, hunters let go")
 			check(paths_done.size() == 4, "every path played (%d)" % paths_done.size())
 			finish()

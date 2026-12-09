@@ -22,7 +22,8 @@ built; see the build order. The **Open questions** are at the bottom.
 ## The Prologue's story
 
 - **Wyr** (the Knight; *they*), child of engineers, has enlisted in the
-  **Morath Empire's** army. Wyr and two unnamed soldiers are sent to look
+  **Geldarian Kingdom's** army (the King and Queen rule from Geldast;
+  it was "the Morath Empire" until 8 Dec). Wyr and two unnamed soldiers are sent to look
   into clandestine treasure hunters raiding a nearby **coal mine**.
 - The mine hides an **Ancient Ruin** beneath it, guarded by constructs,
   with a malfunctioning golem-like automaton, the **Haywire Automaton**,
@@ -54,14 +55,15 @@ built; see the build order. The **Open questions** are at the bottom.
   robe. Fights with a spellbook (Thiago: not the Mage's long staff). Chatty, curious, a bit nervous.
 - **Merlowe** (the Cleric, *she*): a domestic cat in a long blue coat
   with a satchel; carries a short staff (a short sword's length); the practical one. Introduces herself (cutting Albert off).
-- Both are the Empire's soldiers, the mine's hunters' opposite numbers.
+- Both are **the Crown's scholars, from the Academy at Geldast** (8 Dec):
+  every find of Ancient work gets a pair of them; Wyr is their escort.
   They fight alongside Wyr in some parts of the dungeon (as the Mage and
   the Cleric, in their own looks) and leave the party before the
   Automaton. They are always AI: **you play as Wyr only, for the whole
   Prologue** (Thiago, 22 Nov; no switching to the others).
 - **The Captain** (*he*): a golden retriever in red, more intricate armour
   (cape, gold trim, big pauldrons). Name not known yet.
-- **The Empire's colours** (Thiago, 22 Nov): soldiers wear blue, the same
+- **The Kingdom's colours** (Thiago, 22 Nov): soldiers wear blue, the same
   blue as Wyr (and steel); **red is for high-ranking officers** like the
   Captain. In the camp, the officers' tent is red.
 - Wyr is always *they*. If Thiago's notes say "he" for Wyr, it's a slip
@@ -592,7 +594,7 @@ Ancient Ruins:
   enemy comes back. Until then, beaten enemies stay beaten, even if you
   leave the room and come back.
 - **After a win:** a Victory screen with the experience earned and the
-  items found (enemies don't drop Credits, the currency).
+  items found (enemies don't drop Marks, the currency; "Credits" until 9 Dec).
 - **Losing:** back to the last save point, or the dungeon's entrance if
   you haven't reached one, healed. Everything you beat stays beaten.
   Bosses allow several retries when the party is defeated.
@@ -707,3 +709,31 @@ cart. Albert and Merlowe are there with two soldiers (lanterns); Wyr tells
 them about Aurora (they don't quite believe it). Then the camp at night:
 the Captain's word with Wyr, the treasure hunters there if Wyr sent them;
 "End of the Prologue" and back to the title. Built: see the CHANGELOG.
+
+## The Prologue's ending: the Captain's debriefing (8 Dec)
+
+The approved script is `claude/prologue-debriefing-script.md` in the
+project (and the lore behind it, `claude/lore-pandora.md`). In short:
+
+- After the camp night, Wyr turns in at the soldiers' tent by the fire.
+  Inside (two soldiers asleep), Wyr whispers to Aurora: she opened the
+  Mysterious Door, not knowing exactly why; she couldn't stop the machines,
+  only open doors and watch.
+  Next morning (cold, grey, the fire out) they walk to the Captain's
+  fuselage. Inside (`DebriefSets`: bigger on the inside, a map table, a
+  lamp, crates, a cot), Wyr tells it all again while six **memory panels**
+  slide in (`MemoryPanel`, `DebriefPanels`): live 3D comic-style panels,
+  the real rooms of the Ruins re-staged, the Captain reacting behind them.
+- Wyr sets Aurora's core on the table. The Captain names it: a **Pense** to the scholars (from the Portuguese
+  *pensar*, to think), an **Old Mind** to everyone else (Thiago, 9 Dec; it
+  was "relic"):
+  what the Kingdom has looked for as long as there's been a Kingdom. It
+  goes to the King and Queen. **Nothing about Pandora yet.**
+- Three questions, each once, or "That's all". The treasure hunters get a
+  line or two if they were sent to the camp or let go.
+- The transport (the tank-tread bus from the opening) arrives; the party
+  boards; "We ride for Geldast."; end card.
+- **Geldast** is built of pieces of old human towns, cities and objects,
+  repurposed (a plane as housing, cars as store-fronts). It grew up around
+  a buried city nobody has found the bottom of. Every kingdom on Haidran
+  grew up around something the Ancients left behind.

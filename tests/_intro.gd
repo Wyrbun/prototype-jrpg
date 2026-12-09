@@ -4,7 +4,7 @@ extends SceneTree
 # into view, the Captain's orders); lines type out with blips and wait for
 # Confirm (Confirm while typing shows the rest); the field then opens in
 # the Outskirts. Also: voices made in code, the bus soldiers in the
-# Empire's red, names shown once introduced, *highlights*, the No branch.
+# Kingdom's red, names shown once introduced, *highlights*, the No branch.
 var t := 0.0
 var step := 0
 var fails := 0
@@ -97,7 +97,7 @@ func _process(d) -> bool:
 				check(cap and cap.get_meta("look", {}).get("species") == "dog" and cap.get_meta("look", {}).get("rank") == "captain" and not cap.visible, "the Captain (a golden retriever) waits out of sight")
 				var red := 0
 				for k in s.get_meta("extras"):
-					if (k as Combatant).get_meta("look", {}).get("cloth") == Npc.EMPIRE_BLUE and k.get_meta("look", {}).get("outfit") == "armor":
+					if (k as Combatant).get_meta("look", {}).get("cloth") == Npc.KINGDOM_BLUE and k.get_meta("look", {}).get("outfit") == "armor":
 						red += 1
 				check(red >= 7, "the other soldiers wear blue armour, like Wyr (%d)" % red)
 				var seated := 0
@@ -112,7 +112,7 @@ func _process(d) -> bool:
 						in_aisle += 1
 				check(seated >= 8 and standing >= 3, "some soldiers seated (%d), some standing at the poles (%d)" % [seated, standing])
 				check(in_aisle == 0, "the aisle is clear for the Captain")
-				check(albert.get_meta("look").get("cloth") == Npc.EMPIRE_BLUE and cap.get_meta("look").get("cloth") == Npc.EMPIRE_RED, "Albert and Merlowe in blue; red is the Captain's (an officer)")
+				check(albert.get_meta("look").get("cloth") == Npc.KINGDOM_BLUE and cap.get_meta("look").get("cloth") == Npc.KINGDOM_RED, "Albert and Merlowe in blue; red is the Captain's (an officer)")
 				bus_checked = true
 			if c.shot == 10 and not safe_checked and c.current_set and c.ui.text.begins_with("As for you") and c.ui.waiting:
 				var cap := c.current_set.get_node("Captain") as Node3D

@@ -8,7 +8,7 @@ var hold := 0.0
 # out through a slab in the mine cave's wall by the cart; Albert, Merlowe
 # and two soldiers with lanterns find Wyr; Wyr tells them about Aurora; the
 # camp at night (the hunters there, sent by Wyr), the Captain's word;
-# "End of the Prologue"; the title screen. (_shotending: pictures, SHOT=prefix.)
+# Wyr turns in (the morning after is _debriefing). (_shotending: pictures, SHOT=prefix.)
 var t := 0.0
 var step := 0
 var fails := 0
@@ -31,7 +31,7 @@ func _initialize():
 	FieldScene.start_party = FieldScene.PROLOGUE_PARTY
 	change_scene_to_file(FieldScene.SCENE)
 const SHOTS := {"back in the mine": "slab_open", "open doors, too": "door", "smell coal": "shaft", "Wyr! You're alive": "reunion",
-	"She's called Aurora": "aurora_told", "Sit down, Wyr": "night", "voice in your head": "captain", "Tomorrow awaits us": "last"}
+	"She's called Aurora": "aurora_told", "Sit down, Wyr": "night", "voice in your head": "captain", "Was that you?": "tent", "I'll keep watch": "last"}
 func save(n: String) -> void:
 	if saved.has(n): return
 	saved[n] = true
@@ -114,12 +114,11 @@ func _process(d) -> bool:
 			if f and is_instance_valid(f) and f.room_path.ends_with("outskirts.tscn") and not _seen_night:
 				_seen_night = true
 				check(f._env.background_color.v < 0.1, "the camp, at night")
-			if not title: return false
+			if not FieldState.flag("prologue_morning") and not title: return false
 			check(said("Glad you made it") and said("Their medic says I'll be fine"), "the hunters at the camp (sent there)")
 			check(said("Soldier.") and said("voice in your head") and said("tell me everything again"), "the Captain's word")
-			check(said("Tomorrow awaits us"), "Aurora, last")
-			check(FieldState.flag("prologue_over"), "the Prologue's over")
-			check(true, "End of the Prologue, then the title screen")
+			check(said("Was that you?") and said("I could only watch") and said("I'll keep watch"), "in the tent: Wyr asks Aurora about the door")
+			check(FieldState.flag("prologue_morning"), "Wyr turns in: the morning next")
 			print("FAILS: ", fails)
 			quit()
 			return true

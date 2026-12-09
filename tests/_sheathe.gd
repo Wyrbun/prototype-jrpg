@@ -7,6 +7,8 @@ extends SceneTree
 var t := 0.0
 var rest0 := Vector3.ZERO
 var step := 0
+var upper_before := Vector3.ZERO
+var upper_piece: Node3D = null
 var fails := 0
 var f: FieldScene
 func check(c, l):
@@ -39,7 +41,7 @@ func _process(d):
 			check(f.room.dungeon and f.party.all(func(w): return Actor.is_sheathed(w.figure)), "exploring a dungeon: everyone's weapon away")
 			var pivot := wyr.get_node("Body").find_child("ShieldPivot", true, false) as Node3D
 			check(pivot != null and pivot.get_parent() == wyr.get_node("Body") and pivot.position.z > 0.25, "Wyr's shield on their back")
-			# (6 Dec) The Empire's crest: the kite, the star's two squares and
+			# (6 Dec) The Kingdom's crest: the kite, the star's two squares and
 			# stud, the ring's 12 pieces, all on the shield and moved with it.
 			var pieces := WyrGear._shield(wyr)
 			check(pieces.size() == 16 and pieces.all(func(p): return pivot.is_ancestor_of(p)), "the shield's 16 pieces (kite, star, ring) all on the back together (%d)" % pieces.size())
@@ -90,9 +92,10 @@ func _process(d):
 			# (6 Dec) The sword arm hangs straight with the sword away, and
 			# goes back to its grip when it's drawn.
 			Actor.sheathe(wyr, true)
-			var hanging: bool = wyr.anim.relax.get("ArmR") == Actor.SWORD_ARM_EMPTY["ArmR"] and wyr.anim.relax.has("ForearmR")
+			# (9 Dec: by laying its pieces out as the left arm's, not an offset.)
+			var hanging: bool = wyr.has_meta("sword_arm_built") and not wyr.anim.relax.has("ArmR")
 			Actor.sheathe(wyr, false)
-			check(hanging and not wyr.anim.relax.has("ArmR") and not wyr.anim.relax.has("ForearmR"), "Wyr's sword arm: hanging straight with the sword away, back to the grip drawn")
+			check(hanging and not wyr.has_meta("sword_arm_built"), "Wyr's sword arm: hanging straight with the sword away, back to the grip drawn")
 			Actor.lie(wyr)
 			check(wyr.anim.still and not wyr.anim._base_pose().has("ArmL"), "lying down: the arms don't sway as if standing")
 			var rng := RandomNumberGenerator.new()
@@ -128,6 +131,26 @@ func _process(d):
 		5:
 			if t < 2.4: return false
 			check(f.party.all(func(w): return Actor.is_sheathed(w.figure)), "a scene that drew them ends, no fight after: Albert and Merlowe (and Wyr) put theirs away")
+			f.in_scene = false
+			# (9 Dec) Wyr's sword arm is built bent round the sword: put away,
+			# its pieces hang like the left arm's (mirrored); drawn, back.
+			var wf: Combatant = f.party[0].figure
+			var right := Actor._arm_parts(wf.anim.joints["ArmR"], wf.anim.joints["ForearmR"])
+			var left := Actor._arm_parts(wf.anim.joints["ArmL"], wf.anim.joints["ForearmL"])
+			var mirrored := right.size() == 5 and left.size() == 5
+			for i in right.size():
+				var rp: Vector3 = right[i].position
+				var lp: Vector3 = left[i].position
+				mirrored = mirrored and rp.distance_to(Vector3(-lp.x, lp.y, lp.z)) < 0.001
+			check(mirrored and wf.has_meta("sword_arm_built"), "sword away: Wyr's right arm hangs like the left (its pieces mirrored)")
+			upper_before = (wf.get_meta("sword_arm_built") as Array)[0].origin
+			upper_piece = right[0]
+			Actor.draw_weapon(wf, true, 0.0)
+			next()
+		6:
+			if t < 1.0: return false
+			var wf: Combatant = f.party[0].figure
+			check(not wf.has_meta("sword_arm_built") and upper_piece.position.distance_to(upper_before) < 0.001, "drawn: the sword arm built round the sword again")
 			f.in_scene = false
 			print("FAILS: %d" % fails)
 			quit()

@@ -1,7 +1,7 @@
 class_name FieldRewards
 extends RefCounted
 ## What beating an enemy on the field is worth: experience, and the items
-## it may drop (enemies don't drop Credits); by the enemy's name (copies'
+## it may drop (enemies don't drop Marks); by the enemy's name (copies'
 ## letters ignored).
 ##
 ## The Prologue (Thiago, 5 Dec): its five fights are the intake hall's

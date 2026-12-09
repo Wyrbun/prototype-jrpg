@@ -23,6 +23,13 @@ Last updated: 20 Nov 2026, after the Prologue's opening cutscene.
   Versions follow MAJOR.MINOR.PATCH (see `RELEASES.md`). The 1.0.1 builds
   were exported from 1.0.0 plus the 1.0.1 fixes: they **don't include the
   Prologue** (New Game, the field), which is in the repo but unreleased.
+- **After 1.1.0 (8 Dec, unreleased):** the Prologue's real ending, the
+  Captain's debriefing the morning after the camp night: the fuselage's
+  inside, six live 3D memory panels (`MemoryPanel`, `DebriefPanels`),
+  Aurora's core on the table, questions each once, the transport to
+  Geldast, end card (`Debriefing`; `tests/_debriefing.gd`). And the Morath
+  Empire is now **the Geldarian Kingdom** everywhere. Next in the story:
+  Geldast (layout, shops, people) — talk it over with Thiago first.
 - Play-testers: Thiago, and Coryn (19 Nov: requests and a crash report
   that led to the 1.0.1 fixes).
 - Thiago's PC: the project is at `C:\Users\thiag\Documents\prototype-jrpg`;
@@ -76,7 +83,7 @@ Last updated: 20 Nov 2026, after the Prologue's opening cutscene.
   Thiago's reference sheet), Mage (goat
   lady, purple hair), Assassin (grey wolf, scar, red eyes), Archer (tall
   brown bear lady, green clothes), Monk (tall snapping turtle).
-- Prologue only: the Empire's soldiers Albert (the Mage, he; a fox in a
+- Prologue only: the Crown's scholars (from the Academy at Geldast) Albert (the Mage, he; a fox in a
   blue robe, a spellbook) and Merlowe (the Cleric, she; a domestic cat in
   a long blue coat, a short staff), who fight as the Mage and Cleric in their own looks
   (`Npc.restyle`); the Captain (he; a golden retriever in red armour,
@@ -233,7 +240,8 @@ Last updated: 20 Nov 2026, after the Prologue's opening cutscene.
   (`Face`). Wyr's new look from Thiago's reference sheet.
 - The bus scene (Thiago's dialogue; a Yes/No answer for Wyr, names shown
   once known, highlighted phrases, the camp arriving, the Captain's
-  orders), Albert, Merlowe and the Captain, the Empire's soldiers, the
+  orders), Albert, Merlowe and the Captain (the Geldarian Kingdom; it was
+  "the Empire" until 8 Dec), the
   Outskirts camp as New Game's first room, Albert and Merlowe in their
   own looks on the field and in fights.
 
@@ -301,7 +309,7 @@ Last updated: 20 Nov 2026, after the Prologue's opening cutscene.
   and the field battle theme, experience / levels, the field menu
   reference, the Automaton, the three sentries). The field menu is built
   from Thiago's mock-up (`FieldMenu`); Equipment is greyed until there's
-  equipment, Credits show 0 until something gives them, and the Backline
+  equipment, Marks (the currency, "Credits" until 9 Dec) show 0 until something gives them, and the Backline
   is empty. Levels (`PartyLevels`) are a first table to tune. The party's
   stats are in `PartyStats` (levels raise all but AP). AP per turn is per
   member and saved; it will grow from Skill Points spent on a skill tree

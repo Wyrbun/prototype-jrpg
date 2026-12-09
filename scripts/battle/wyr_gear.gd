@@ -19,7 +19,7 @@ static func _box_is(mi: MeshInstance3D, size: Vector3) -> bool:
 	return mi.mesh is BoxMesh and (mi.mesh as BoxMesh).size.is_equal_approx(size)
 
 
-## The shield's boxes: the kite, and the Empire's crest on it (the star's
+## The shield's boxes: the kite, and the Kingdom's crest on it (the star's
 ## arms and the ring's segments; Thiago, 6 Dec).
 static func _shield(fig: Node) -> Array:
 	return _meshes(fig).filter(func(mi): return _box_is(mi, Vector3(0.07, 0.62, 0.44)) \

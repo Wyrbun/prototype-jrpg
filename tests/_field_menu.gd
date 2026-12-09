@@ -1,6 +1,6 @@
 extends SceneTree
 # The Prologue's field menu (Thiago's mock-up, 1 Dec): Esc opens it and
-# pauses. The area and the room's own name, Credits (0) and the play time;
+# pauses. The area and the room's own name, Marks (0) and the play time;
 # Item, Equipment, Arts, Skills, Status, Save (only at a save terminal),
 # Load and Options; a card for each member there is (no empty ones) with
 # their model walking, Level, HP, AP per turn and Next Lv; the leader's card
@@ -8,7 +8,7 @@ extends SceneTree
 # and that member cheers. Options holds the settings, Quick Save, Change
 # Keys and Quit to title; Load the slots; both come back to the menu.
 # Levels: Lv 2 at 30, 3 at 70, 4 at 120, 5 at 180, 6 at 250 (the stats: the
-# _party_stats test). Credits and the AP per turn are saved.
+# _party_stats test). Marks and the AP per turn are saved.
 var t := 0.0
 var step := 0
 var fails := 0
@@ -93,7 +93,7 @@ func _process(d) -> bool:
 			if t < 0.3: return false
 			check(m.visible and paused, "Esc opens the field menu and pauses")
 			check(m.area_name() == "Abandoned Subterranean Compound" and m.sub_name() == "Terminal Room", "the area and the room's own name (%s / %s)" % [m.area_name(), m.sub_name()])
-			check(FieldState.credits == 0 and FieldMenu.clock(PrologueSave.play_time) == "1:02:05", "Credits 0 and the play time (1:02:05)")
+			check(FieldState.marks == 0 and FieldMenu.clock(PrologueSave.play_time) == "1:02:05", "Marks 0 and the play time (1:02:05)")
 			check(m.cards.size() == 3, "a card for each member, no empty ones (%d)" % m.cards.size())
 			check(m.member_label(0) == "Wyr" and m.member_label(1) == "Albert" and m.member_label(2) == "Merlowe", "Wyr, Albert and Merlowe")
 			check(m.member_max_hp(0) == 170 and m.member_hp(0) == 100 and m.member_hp(1) == m.member_max_hp(1), "HP at Lv 3: Wyr 100 / 170 (162 + 5%% from Steadfast), Albert full")
@@ -282,14 +282,23 @@ func _process(d) -> bool:
 			m.open()
 			check(m.usable("Save"), "at the terminal, Save can be used (%s)" % f.talk_target)
 			m.close()
-			# Credits and the AP per turn go in the save.
-			FieldState.credits = 12
+			# Marks and the AP per turn go in the save.
+			FieldState.marks = 12
 			FieldState.ap = [70, -1, -1]
 			check(PrologueSave.save("1", f, false), "saved")
-			FieldState.credits = 0
+			FieldState.marks = 0
 			FieldState.ap = []
 			PrologueSave.restore("1")
-			check(FieldState.credits == 12 and FieldState.ap == [70, -1, -1], "Credits and AP per turn come back from the save")
+			check(FieldState.marks == 12 and FieldState.ap == [70, -1, -1], "Marks and AP per turn come back from the save")
+			# (9 Dec) A save from before Marks: its "credits" still count.
+			var old := ConfigFile.new()
+			old.load(PrologueSave.path("1"))
+			old.erase_section_key("state", "marks")
+			old.set_value("state", "credits", 33)
+			old.save(PrologueSave.path("1"))
+			FieldState.marks = 0
+			PrologueSave.restore("1")
+			check(FieldState.marks == 33, "an older save's Credits come back as Marks")
 			FieldState.ap = [-1, -1, -1]
 			# Quit to title asks first (Thiago, 7 Dec).
 			m.open()

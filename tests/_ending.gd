@@ -4,7 +4,7 @@ extends SceneTree
 # out through a slab in the mine cave's wall by the cart; Albert, Merlowe
 # and two soldiers with lanterns find Wyr; Wyr tells them about Aurora; the
 # camp at night (the hunters there, sent by Wyr), the Captain's word;
-# "End of the Prologue"; the title screen. (_shotending: pictures, SHOT=prefix.)
+# Wyr turns in (the morning after is _debriefing). (_shotending: pictures, SHOT=prefix.)
 var t := 0.0
 var step := 0
 var fails := 0
@@ -126,13 +126,15 @@ func _process(d) -> bool:
 					door_opened_night = true
 				if door_opened_night and dd and absf(dd.rotation_degrees.y) < 1.0 and said("tell me everything again"):
 					door_shut_night = true
-			if not title: return false
+			# (8 Dec) The night now ends with Wyr turning in; the morning's
+			# debriefing and the end card are _debriefing's.
+			if not FieldState.flag("prologue_morning") and not title: return false
 			check(said("Glad you made it") and said("Their medic says I'll be fine"), "the hunters at the camp (sent there)")
 			check(said("Soldier.") and said("voice in your head") and said("tell me everything again"), "the Captain's word")
 			check(door_opened_night and door_shut_night, "the barracks door opens for the Captain and shuts behind him")
-			check(said("Tomorrow awaits us"), "Aurora, last")
-			check(FieldState.flag("prologue_over"), "the Prologue's over")
-			check(true, "End of the Prologue, then the title screen")
+			check(said("Was that you?") and said("I heard every attempt") and said("I could only watch") and said("I'm sorry, Wyr.") and said("I'll keep watch"), "in the tent: Wyr asks Aurora about the door")
+			check(not said("Tomorrow awaits us"), "Aurora's old last line at the fire is gone")
+			check(FieldState.flag("prologue_morning"), "Wyr turns in: the morning next")
 			print("FAILS: ", fails)
 			quit()
 			return true

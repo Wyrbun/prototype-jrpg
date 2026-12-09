@@ -1,7 +1,7 @@
 class_name FieldResultPanel
 extends Control
 ## After a fight on the field: VICTORY with the experience earned and the
-## items found (enemies don't drop Credits) and a level up, or the defeat. Confirm (or a
+## items found (enemies don't drop Marks) and a level up, or the defeat. Confirm (or a
 ## click) goes back to exploring.
 
 signal closed

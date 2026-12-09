@@ -35,12 +35,12 @@ const OUTFITS := ["tunic", "apron", "overalls", "robe", "cloak", "hoodie", "vest
 ## Outfits for those in service (not picked at random for townsfolk).
 const UNIFORMS := ["armor", "coat"]
 const HATS := ["none", "hard_hat", "goggles", "hood", "cap", "straw_hat", "headscarf"]
-## The Morath Empire's colours: everyone in its service wears them.
-## The Empire's soldiers wear blue (Wyr's blue); red is for high-ranking
+## The Geldarian Kingdom's colours: everyone in its service wears them.
+## The Kingdom's soldiers wear blue (Wyr's blue); red is for high-ranking
 ## officers (the Captain).
-const EMPIRE_BLUE := Color(0.25, 0.45, 0.9)
-const EMPIRE_RED := Color(0.44, 0.2, 0.18)
-const EMPIRE_DARK := Color(0.24, 0.21, 0.2)
+const KINGDOM_BLUE := Color(0.25, 0.45, 0.9)
+const KINGDOM_RED := Color(0.44, 0.2, 0.18)
+const KINGDOM_DARK := Color(0.24, 0.21, 0.2)
 const GOLD := Color(0.64, 0.53, 0.32)
 const TOOLS := ["none", "shovel", "pickaxe", "crowbar", "lantern", "basket"]
 ## Not picked at random: a guard's spear.
@@ -87,11 +87,11 @@ const STEEL := Color(0.55, 0.57, 0.6)
 const WOOD := Color(0.45, 0.32, 0.2)
 
 
-## A soldier of the Empire (its red, armour, maybe a helmet): any species.
+## A soldier of the Kingdom (its red, armour, maybe a helmet): any species.
 static func soldier_look(seed: int, keep := {}) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed * 31 + 7
-	var look := random_look(seed, {"child": false, "outfit": "armor", "cloth": EMPIRE_BLUE, "cloth2": STEEL.darkened(0.3),
+	var look := random_look(seed, {"child": false, "outfit": "armor", "cloth": KINGDOM_BLUE, "cloth2": STEEL.darkened(0.3),
 			"hat": "helmet" if rng.randf() < 0.6 else "none", "tool": "none", "tool_belt": false, "sidearm": "sword"})
 	for k in keep:
 		look[k] = keep[k]

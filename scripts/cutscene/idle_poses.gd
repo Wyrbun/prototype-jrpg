@@ -66,6 +66,13 @@ const SHIELD_CHECK_BACK := {"len": 2.7, "impact": 0.5, "keys": [
 	[2.1, {"ArmL": Vector3(-44, 0, 20), "ForearmL": Vector3(-84, 0, 0), "ArmR": Vector3(-4, 0, 0), "Head": Vector3(24, -18, 0), "Chest": Vector3(0, -6, 0)}],
 ]}
 
+## Wyr without the shield, Aurora on the left arm: the forearm up, a look
+## at her, and down.
+const BRACER_GLANCE := {"len": 2.2, "impact": 0.5, "keys": [
+	[0.6, {"ArmL": Vector3(-44, 0, 20), "ForearmL": Vector3(-84, 0, 0), "Head": Vector3(24, -18, 0), "Chest": Vector3(0, -6, 0)}],
+	[1.5, {"ArmL": Vector3(-44, 0, 20), "ForearmL": Vector3(-84, 0, 0), "Head": Vector3(24, -18, 0), "Chest": Vector3(0, -6, 0)}],
+]}
+
 ## Albert: the right hand down to the book on his belt (taken at
 ## BOOK_TAKE), up in front to read, the left hand turning pages, and back
 ## to the belt (left there at BOOK_LEAVE).
@@ -116,12 +123,23 @@ static func who(c: Combatant) -> String:
 static func own(c: Combatant) -> Dictionary:
 	match who(c):
 		"wyr":
+			# The shield gone (broken in the Ruins): no reaching for its strap
+			# (Thiago, 9 Dec: the right arm up at the left shoulder, for
+			# nothing, looked wrong). Just the glance at Aurora, if she's on
+			# the arm.
+			if c.has_meta("gear_broken") or c.has_meta("aurora_arm"):
+				return BRACER_GLANCE if c.has_meta("aurora_arm") else {}
 			return SHIELD_CHECK_BACK if Actor.is_sheathed(c) else SHIELD_CHECK
 		"albert":
 			return BOOK_FLIP
 		"merlowe":
 			return PAW_LICK
 	return {}
+
+
+## Meta: this figure has a part in the cutscene playing (it's spoken): no
+## idle fidgets till the scene ends. (Chats on the field don't set it.)
+const STILL := "scene_still"
 
 
 ## Everything they might pick: Actor's fidgets, the shared set and their own
@@ -142,6 +160,9 @@ static func choices(c: Combatant, low := false) -> Array:
 ## Plays one at random. Returns it ({} if it couldn't).
 static func play_random(c: Combatant, rng: RandomNumberGenerator, low := false) -> Dictionary:
 	if c == null or not is_instance_valid(c) or c.anim == null:
+		return {}
+	# Speaking in a cutscene: still (Thiago, 8 Dec).
+	if c.has_meta(STILL):
 		return {}
 	# Lying down: nothing at all (Thiago, 6 Dec: Wyr, on their back, put
 	# their hands behind their head).

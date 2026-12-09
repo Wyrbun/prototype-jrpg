@@ -189,7 +189,7 @@ Every spoken line in the Prologue, scene by scene, in the order they're written 
 
 - Merlowe: Wyr... what do we do with them?
 - Merlowe: Tamsin needs a medic. There's one at our camp, just outside the mine.
-- Gritt: The Empire's camp? They'll lock us up the moment we show our faces!
+- Gritt: The Kingdom's camp? They'll lock us up the moment we show our faces!
 - Albert: Not if you tell the guards Albert sent you. You're witnesses, not thieves.
 - Vessa: ...Witnesses. Fine. For Tamsin.
 - Albert: Just... let them go? We were sent down here for people like them.
@@ -199,7 +199,7 @@ Every spoken line in the Prologue, scene by scene, in the order they're written 
 
 **Back from the fight: they've worked out the party isn't it (how depends on what Wyr did), then they tell them about the door.** (`_hunters_after`)
 
-- Albert: We're with the Empire. We came down because the night shift keeps going missing.
+- Albert: We're with the Kingdom. We came down because the night shift keeps going missing.
 - Gritt: Missing? Then it's not just us.
 - Merlowe: What attacked you?
 - Vessa: We don't know. It was dark, and it was fast. We only saw it for a moment.

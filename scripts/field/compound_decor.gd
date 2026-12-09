@@ -81,7 +81,7 @@ func _ready() -> void:
 			_intake()
 		"junction":
 			_junction()
-			_chest("junction_credits", Vector3(-3.2, 0, 3.2), 0.0, {"credits": 60})
+			_chest("junction_credits", Vector3(-3.2, 0, 3.2), 0.0, {"marks": 60})  # (the id kept: old saves)
 		"sorting":
 			_sorting()
 		"storage":

@@ -23,8 +23,12 @@ static var pouch := {}
 static var flags := {}
 ## Experience earned so far, shared by the party (PartyLevels: the level).
 static var experience := 0
-## Credits, the currency (nothing gives any yet: the field menu shows 0).
-static var credits := 0
+## Marks, the currency (Thiago, 9 Dec; it was "Credits"): the Ancients' own
+## coins, dug out of the ruins. Nobody alive can make them (nobody can match
+## the metal or the stamping), and every kingdom finds the same ones, so
+## they're good everywhere and no king can cheapen them. Named for the
+## markings on them nobody can read. Found in chests.
+static var marks := 0
 ## How much AP each member can spend in a turn (same order as party);
 ## -1 = their class's own (combo_limit in the fighter scene). Abilities
 ## will raise it later (Thiago, 1 Dec).
@@ -77,7 +81,7 @@ static func new_game(members: Array, room: String, entry: String) -> void:
 	pouch = START_POUCH.duplicate()
 	flags = {}
 	experience = 0
-	credits = 0
+	marks = 0
 	skills = SkillPaths.start_taken("knight") if prologue else []
 	skills_seen = false
 	equipped = Equipment.START_EQUIPPED.duplicate(true) if prologue else {}

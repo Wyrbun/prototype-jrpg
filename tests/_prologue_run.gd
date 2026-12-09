@@ -12,7 +12,7 @@ extends SceneTree
 ## you); everything else is the game's own scenes and triggers.
 
 const R := "res://scenes/field/rooms/"
-const LIMIT := 900.0  # (game seconds for the whole run)
+const LIMIT := 1200.0  # (game seconds for the whole run; 8 Dec: + the debriefing)
 var f: FieldScene = null
 var b: BattleArena = null
 var step := "intro"
@@ -544,9 +544,11 @@ func _process(d) -> bool:
 			go("end")
 		"end":
 			var title := root.get_children().any(func(n): return n.scene_file_path.ends_with("title_menu.tscn"))
-			if not until(title, "the end card and the title", 200.0): return false
+			if not until(title, "the end card and the title (through the morning's debriefing)", 500.0): return false
 			check(FieldState.flag("prologue_over"), "the Prologue's over")
 			check(FieldState.flag("prologue_night"), "the night at the camp")
+			check(FieldState.flag("prologue_morning"), "the morning after: the debriefing")
+			check(said("From the start, soldier.") and said("Mount up. We ride for Geldast."), "the Captain's debriefing and the transport")
 			check(fights_won >= 2, "the set fights won along the way (the intake, the machine): %d" % fights_won)
 			check(loaded, "saved and loaded on the way")
 			for r in ["outskirts", "mine_tunnel", "mine_cave", "mine_passage", "mine2_arrival", "mine2_hall", "mine2_puzzle", "mine2_hunters",

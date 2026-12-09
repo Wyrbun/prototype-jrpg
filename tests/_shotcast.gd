@@ -1,6 +1,6 @@
 extends SceneTree
 # Screenshot: the Prologue's cast (Albert, Merlowe, the Captain) beside
-# Wyr and a few of the Empire's soldiers. SHOT_1.png.
+# Wyr and a few of the Kingdom's soldiers. SHOT_1.png.
 var t := 0.0
 func _initialize():
 	var world := Node3D.new()

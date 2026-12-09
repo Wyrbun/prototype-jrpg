@@ -318,6 +318,14 @@ var _tip_ms := 0
 var _tip_line := ""
 
 
+## The balloon's tail: at most this long; under this (no room below the
+## box), none.
+const TAIL_MAX := 18.0
+const TAIL_MIN := 6.0
+## (Tests) The tail drawn last: its length (0: none).
+var last_tail_len := -1.0
+
+
 ## The line in a speech balloon over the anchor's head (popping up, a
 ## tail down to them; kept on screen). False if there's no anchor on
 ## screen (then the bottom subtitles show it).
@@ -393,16 +401,26 @@ func _balloon(font: Font) -> bool:
 	s *= minf(k * 1.6, 1.0) * 0.85 + 0.15
 	draw_set_transform(tip * (1.0 - s), 0.0, Vector2(s, s))
 	var foot := clampf(tip.x, box.position.x + 18.0, box.end.x - 18.0)
-	var tail := PackedVector2Array([Vector2(foot - 10.0, box.end.y - 1.0), Vector2(foot + 10.0, box.end.y - 1.0), Vector2(tip.x, minf(tip.y - 4.0, box.end.y + 18.0))])
+	# The tail, down to the speaker: as long as there's room for under the
+	# box (up to 18 px). Pushed down onto them (no room above their head),
+	# it'd have pointed up through the words: shorter, or none at all
+	# (Thiago, 9 Dec).
+	var tail_len := minf(tip.y - 4.0 - box.end.y, TAIL_MAX)
+	var half := 10.0 * clampf(tail_len / TAIL_MAX, 0.5, 1.0)
+	var tail := PackedVector2Array([Vector2(foot - half, box.end.y - 1.0), Vector2(foot + half, box.end.y - 1.0), Vector2(tip.x, box.end.y + tail_len)])
+	var has_tail := tail_len >= TAIL_MIN
+	last_tail_len = tail_len if has_tail else 0.0
 	# (Small talk a touch lighter than a scene's lines, but solid enough to
 	# read over a moving room.)
 	var bg := Color(BALLOON_BG, 0.86) if small else BALLOON_BG
 	var edge := Color(BALLOON_EDGE, 0.6) if small else BALLOON_EDGE
 	draw_rect(box, bg)
-	draw_colored_polygon(tail, bg)
+	if has_tail:
+		draw_colored_polygon(tail, bg)
 	draw_rect(box, edge, false, 1.5)
-	draw_polyline(PackedVector2Array([tail[0], tail[2], tail[1]]), edge, 1.5)
-	draw_line(tail[0] + Vector2(1, 0), tail[1] - Vector2(1, 0), bg, 2.0)
+	if has_tail:
+		draw_polyline(PackedVector2Array([tail[0], tail[2], tail[1]]), edge, 1.5)
+		draw_line(tail[0] + Vector2(1, 0), tail[1] - Vector2(1, 0), bg, 2.0)
 	var x0 := box.position.x + pad
 	var y := box.position.y + pad + fs * 0.85
 	if name_h > 0.0:

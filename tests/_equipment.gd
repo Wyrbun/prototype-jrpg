@@ -4,7 +4,7 @@ extends SceneTree
 # Path has an Accessory Slot node on its main line, two of them count at
 # most (three slots). The Prologue's gear is stats only: one armour and one
 # accessory, both from chests. Chests (opened once, saved) also hold
-# Credits; the armour's in a cage in the storage hall, opened by a lever on
+# Marks; the armour's in a cage in the storage hall, opened by a lever on
 # the far wall past the sentries.
 var f: FieldScene
 var m: FieldMenu
@@ -100,7 +100,7 @@ func _process(d):
 			if t < 0.8: return false
 			var tok: Node3D = decor().chests.get("cave_token")
 			var cr: Node3D = decor().chests.get("cave_credits")
-			check(tok != null and cr != null, "the cave: the token's chest and a Credits chest")
+			check(tok != null and cr != null, "the cave: the token's chest and a Marks chest")
 			check(reachable(tok) and reachable(cr), "both stand clear and can be walked to")
 			check(tok.get_node("Open").is_in_group("talkable") and String(tok.get_node("Open").get_meta("examine")) == "Open", "Confirm by one: Open")
 			decor()._open_chest(f, tok)
@@ -114,8 +114,8 @@ func _process(d):
 		10:
 			if t < 1.5: return false
 			var tok: Node3D = decor().chests.get("cave_token")
-			check(FieldState.owned.has("miners_token") and FieldState.flag("chest:cave_token") and FieldState.credits == 40, "the Miner's Token, and 40 Credits")
-			check(announced.has("Found the Miner's Token.") and announced.has("Found 40 Credits."), "each told in the text box, just what it is (%s)" % [announced])
+			check(FieldState.owned.has("miners_token") and FieldState.flag("chest:cave_token") and FieldState.marks == 40, "the Miner's Token, and 40 Marks")
+			check(announced.has("Found the Miner's Token.") and announced.has("Found 40 Marks."), "each told in the text box, just what it is (%s)" % [announced])
 			check(not announced.any(func(l): return l.contains("menu") or l.contains("Equipment")), "(no explaining: that's for the menu)")
 			check((tok.get_node("Lid") as Node3D).position.is_equal_approx(MineDecor.LID_OFF[0]) and not tok.get_node("Open").is_in_group("talkable"), "opened: the lid off, leaning on its side; nothing more to open")
 			f._load_room("res://scenes/field/rooms/mine_cave.tscn", "from_tunnel")

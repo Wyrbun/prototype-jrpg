@@ -116,6 +116,16 @@ func _process(d) -> bool:
 			var me: Combatant = f.party[2].figure
 			check(IdlePoses.who(wyr) == "wyr" and IdlePoses.who(al) == "albert" and IdlePoses.who(me) == "merlowe", "Wyr, Albert and Merlowe each have one of their own")
 			check(IdlePoses.choices(wyr).has(IdlePoses.SHIELD_CHECK_BACK) and IdlePoses.choices(al).has(IdlePoses.BOOK_FLIP) and IdlePoses.choices(me).has(IdlePoses.PAW_LICK), "(the shield strap, the book, a paw)")
+			# (8 Dec) Someone with a part in a cutscene: no fidgets.
+			al.set_meta(IdlePoses.STILL, true)
+			check(IdlePoses.play_random(al, RandomNumberGenerator.new()).is_empty(), "a speaker in a cutscene doesn't fidget")
+			al.remove_meta(IdlePoses.STILL)
+			# (9 Dec) The shield gone: no reaching back for its strap.
+			wyr.set_meta("gear_broken", true)
+			wyr.set_meta("aurora_arm", true)
+			check(IdlePoses.own(wyr) == IdlePoses.BRACER_GLANCE and not IdlePoses.choices(wyr).has(IdlePoses.SHIELD_CHECK_BACK) and not IdlePoses.choices(wyr).has(IdlePoses.SHIELD_CHECK), "the shield broken: Wyr glances at Aurora instead of reaching for a strap that isn't there")
+			wyr.remove_meta("gear_broken")
+			wyr.remove_meta("aurora_arm")
 			check(IdlePoses.choices(wyr).has(IdlePoses.BRUSH) and IdlePoses.choices(al).has(IdlePoses.THINK) and IdlePoses.choices(me).has(IdlePoses.STRETCH) and IdlePoses.choices(me).has(IdlePoses.LOOK_AROUND), "and everyone has the shared ones")
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 7

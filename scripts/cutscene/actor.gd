@@ -516,8 +516,81 @@ static func turn_in_place(c: Combatant, yaw: float) -> Tween:
 	return tween
 
 
-## Wyr's sword arm with the sword away: back to hanging by the side.
-const SWORD_ARM_EMPTY := {"ArmR": Vector3(-10, 0, -3), "ForearmR": Vector3(22, 0, 0)}
+## Wyr's sword arm with the sword away: no offset any more (9 Dec: the
+## arm's own pieces are rebuilt to hang instead, _sword_arm_hanging).
+const SWORD_ARM_EMPTY := {}
+
+
+## Wyr's sword arm is *built* bent, holding the sword out front: the upper
+## arm, the elbow, the forearm and the fist all modelled at an angle (the
+## battle model). With the sword away no turn of the joints could make it
+## hang like the left arm, so it always looked wrong (Thiago, 9 Dec: "the
+## arm that holds the sword", ever since the start). Sword away: its
+## pieces are laid out as the left arm's, mirrored (the pieces as they
+## were kept, and put back when the sword comes out).
+static func _sword_arm_hanging(c: Combatant, on: bool) -> void:
+	if c.class_id != "knight" or c.anim == null:
+		return
+	var arm_r: Node3D = c.anim.joints.get("ArmR")
+	var arm_l: Node3D = c.anim.joints.get("ArmL")
+	var fore_r: Node3D = c.anim.joints.get("ForearmR")
+	var fore_l: Node3D = c.anim.joints.get("ForearmL")
+	if arm_r == null or arm_l == null or fore_r == null or fore_l == null:
+		return
+	var parts := _arm_parts(arm_r, fore_r)
+	if parts.is_empty():
+		return
+	if not on:
+		if c.has_meta("sword_arm_built"):
+			var kept: Array = c.get_meta("sword_arm_built")
+			for i in parts.size():
+				(parts[i] as Node3D).transform = kept[i]
+			c.remove_meta("sword_arm_built")
+		return
+	if c.has_meta("sword_arm_built"):
+		return
+	var left := _arm_parts(arm_l, fore_l)
+	if left.size() != parts.size():
+		return
+	c.set_meta("sword_arm_built", parts.map(func(n): return (n as Node3D).transform))
+	for i in parts.size():
+		var l := left[i] as Node3D
+		var r := parts[i] as Node3D
+		var keep_scale := r.scale
+		r.position = Vector3(-l.position.x, l.position.y, l.position.z)
+		r.rotation_degrees = Vector3(l.rotation_degrees.x, -l.rotation_degrees.y, -l.rotation_degrees.z)
+		r.scale = keep_scale
+
+
+## The pieces of an arm, in order: the upper arm (a box under the shoulder
+## joint), the elbow (a ball halfway down), the forearm joint itself, the
+## forearm (the longer box) and the fist (the small box at its end).
+static func _arm_parts(arm: Node3D, fore: Node3D) -> Array:
+	var upper: Node3D = null
+	var elbow: Node3D = null
+	# (Only the arm's own pieces, along its line: the shield's and the
+	# bracer's sit well out to the side.)
+	for n in arm.get_children():
+		if not n is MeshInstance3D or absf((n as Node3D).position.x) > 0.05:
+			continue
+		var mesh := (n as MeshInstance3D).mesh
+		if mesh is BoxMesh and (mesh as BoxMesh).size.y > 0.2 and (mesh as BoxMesh).size.y < 0.3 and upper == null:
+			upper = n
+		elif mesh is SphereMesh and (n as Node3D).position.y < -0.2:
+			elbow = n
+	var forearm: Node3D = null
+	var fist: Node3D = null
+	for n in fore.get_children():
+		if not (n is MeshInstance3D and (n as MeshInstance3D).mesh is BoxMesh) or absf((n as Node3D).position.x) > 0.05:
+			continue
+		var size: Vector3 = ((n as MeshInstance3D).mesh as BoxMesh).size
+		if absf(size.y - 0.12) < 0.02 and absf(size.x - 0.12) < 0.02:
+			fist = n
+		elif size.y > 0.18 and size.y < 0.3 and size.x < 0.2:
+			forearm = n
+	if upper == null or elbow == null or forearm == null or fist == null:
+		return []
+	return [upper, elbow, fore, forearm, fist]
 static func sheathe(c: Combatant, on := true) -> void:
 	_when_ready(c, func():
 		var body := c.get_node_or_null("Body") as Node3D
@@ -563,6 +636,7 @@ static func sheathe(c: Combatant, on := true) -> void:
 				# 6 Dec: it looked broken).
 				if sword:
 					c.anim.relax.merge(SWORD_ARM_EMPTY, true)
+					_sword_arm_hanging(c, true)
 				for trail in c.anim._trails:
 					trail.emitting = false
 		else:
@@ -574,7 +648,8 @@ static func sheathe(c: Combatant, on := true) -> void:
 				c.anim.joints["WeapR"] = weapon
 				c.anim.rest["WeapR"] = weapon.rotation_degrees
 				for key in SWORD_ARM_EMPTY:
-					c.anim.relax.erase(key))
+					c.anim.relax.erase(key)
+				_sword_arm_hanging(c, false))
 
 
 ## Where a fighter's weapon goes when put away, in its Body: [position,

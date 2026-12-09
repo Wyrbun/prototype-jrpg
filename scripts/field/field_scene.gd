@@ -864,8 +864,16 @@ const GATHER_PACE := 2.0
 
 ## gather: the others step up beside Wyr first (false when the scene places
 ## them itself, face_group: one walk, not two).
+## (Thiago, 8 Dec) In a cutscene, whoever speaks stands still: no idle
+## fidgets (they broke the scenes). A chat with someone on the field (no
+## letterbox) keeps them. The ones stilled, freed at scene_end.
+var scene_is_chat := false
+var _stilled: Array = []
+
+
 func scene_begin(letterbox := true, gather_party := true) -> void:
 	in_scene = true
+	scene_is_chat = not letterbox
 	stop_chatter()
 	talk_ui.remark = false
 	_remark_left = 0.0
@@ -1114,6 +1122,10 @@ func party_points() -> Array:
 ## The scene's over: the bars go, the camera follows the party again.
 func scene_end() -> void:
 	gaze_hold = null
+	for c in _stilled:
+		if is_instance_valid(c):
+			(c as Node).remove_meta(IdlePoses.STILL)
+	_stilled.clear()
 	talk_ui.clear()
 	talk_ui.anchor = null
 	if talk_ui.bars > 0.0:
@@ -1181,6 +1193,9 @@ func hold_gaze(at: Vector3) -> void:
 
 
 func say(speaker: String, line: String, voice := "default", who: Combatant = null, expression := "neutral") -> void:
+	if who and in_scene and not scene_is_chat and not who.has_meta(IdlePoses.STILL):
+		who.set_meta(IdlePoses.STILL, true)
+		_stilled.append(who)
 	if who:
 		var face := Face.of(who)
 		if face:

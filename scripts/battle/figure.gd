@@ -110,8 +110,8 @@ static func build(c: Combatant) -> bool:
 				["wyr_helm", "dome", 0, Vector3(0, 0.75, 0), Vector3.ZERO, STEEL],
 				["wyr_helm", "band", 0, Vector3(0, 0.75, 0), Vector3.ZERO, DARK_STEEL],
 				["box", Vector3(0.07, 0.14, 0.18), Vector3(0, 1.0, 0.02), Vector3.ZERO, main],
-				# kite shield on the left arm, in the class colour, with the Morath
-				# Empire's crest (Thiago, 6 Dec): a gold eight-point star (two squares
+				# kite shield on the left arm, in the class colour, with the Geldarian
+				# Kingdom's crest (Thiago, 6 Dec): a gold eight-point star (two squares
 				# turned 45° apart, a stud in the middle) in a ring
 				["box", Vector3(0.07, 0.62, 0.44), Vector3(-0.5, 0.0, -0.12), Vector3(0, -12, 0), main],
 				["box", Vector3(0.075, 0.18, 0.18), Vector3(-0.510, 0.040, -0.130), Vector3(0, -12, 0), GOLD],

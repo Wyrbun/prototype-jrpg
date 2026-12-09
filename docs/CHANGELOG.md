@@ -4,6 +4,177 @@ How the battle system evolved, including ideas that were tried and changed.
 Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
+## Penses and Old Minds (9 Dec)
+
+What Aurora is, to Haidran (Thiago, 9 Dec; it was "relic"): the Crown's
+scholars call such things **Penses** (from the Portuguese *pensar*, to
+think: "things that think"), everyone else **Old Minds**. The Captain now
+says "The scholars call them Penses: things the Ancients made that think.
+Everyone else says Old Minds.", and the question is "What is she? An Old
+Mind?". (The opening's "old relics" stays: it means anything dug up.)
+
+## Marks, the currency (9 Dec)
+
+"Credits" are now **Marks** (Thiago, 9 Dec), in name and in the story: the
+Ancients' own coins, dug out of the ruins. Nobody alive can make them
+(nobody can match the metal or the stamping) and every kingdom finds the
+same ones, so they're good everywhere and no king can cheapen them; named
+for the markings on them nobody can read. Found in chests (the cave's 40,
+the junction's 60).
+
+- `FieldState.marks` (was `credits`), the field menu's "Marks", "Found 40
+  Marks." from a chest. Saves keep them under "marks"; a save from before
+  still loads its "credits" as Marks. The two chests keep their ids, so a
+  chest opened in an old save stays opened.
+- Test: `_field_menu` checks Marks save and load, and that an older save's
+  Credits come back as Marks; `_equipment` checks the chest's 40 Marks.
+
+## Wyr's sword arm hangs like the other one (9 Dec)
+
+Thiago: "the arm that holds the sword" always looked wrong with the sword
+put away, ever since the start. The cause: that arm is *modelled* bent
+round the sword (the battle model): the upper arm tilted 25° forward, the
+elbow and fist set forward, the forearm angled. No turn of the joints can
+make a bent arm hang straight, so every offset tried (6 and 8 Dec) only
+moved the bend about. Now, with the sword away, the arm's pieces (upper
+arm, elbow, forearm joint, forearm, fist) are laid out as the left arm's,
+mirrored, and put back exactly as they were when the sword comes out
+(`Actor._sword_arm_hanging`). Standing, walking, sitting and fidgeting
+then work as for anyone.
+
+- Taken out with it, as no longer needed: the sword-away arm offset
+  (`SWORD_ARM_EMPTY` is now empty), Wyr's own seated arm
+  (`SEATED_SWORD_ARM`) and Wyr's own head scratch (`SCRATCH_KNIGHT`):
+  all three were working round the bent arm.
+- Test: `_sheathe` checks the pieces mirror the left arm with the sword
+  away, and are back as built when it's drawn.
+
+## The balloon's tail; Wyr's shield-strap reach (9 Dec)
+
+- **Speech balloons:** pushed down onto the speaker (no room above their
+  head, near the top of the screen), the balloon's tail pointed up
+  through the words. Now it's only as long as the room under the box
+  allows (up to 18 px, narrower when short), and gone when there's under
+  6 px (`CutsceneUI.TAIL_MAX` / `TAIL_MIN`). Test: `_balloon_tail` (new).
+- **Wyr's idle "shield strap check"** (the right hand up to the strap at
+  the left shoulder) still played after the shield broke in the Ruins:
+  the right arm up at the shoulder, reaching for nothing. With the shield
+  gone, Wyr glances at Aurora on their arm instead (`IdlePoses
+  .BRACER_GLANCE`). `_field_idle` checks it.
+- `docs/lines-to-review-ending.md` (new): every line from the tent to the
+  end card, for review, with a few notes.
+
+## Cutscenes: speakers hold still; the tent's camera (8 Dec)
+
+- **No idle fidgets for anyone with a part in a cutscene** (Thiago: they
+  broke the scenes). Whoever speaks in a scene stops picking idle poses
+  (scratching, shifting, stretching...) until the scene ends
+  (`IdlePoses.STILL`, set by `FieldScene.say` in letterboxed scenes, and
+  by the opening's lines). Chats with people on the field (no letterbox)
+  keep them, as before. Heads still turn to whoever speaks.
+- **The tent's shots** (Thiago: anything, as long as nothing from the
+  waist down shows the legs through the cot): wide, low behind Wyr's
+  pillow (it hides the legs; Thiago's tip), and close, from the aisle in
+  front, head and shoulders only. Wyr's lines (and "I'm sorry, Wyr.") on
+  the close one, Aurora's on the wide one (`Debriefing.TENT_SHOTS`).
+- Tests: `_field_idle` checks a speaker in a scene doesn't fidget;
+  `_debriefing` checks the Captain holds still while he speaks.
+
+## The tent, Wyr seated, the fuselage door (8 Dec)
+
+From Thiago's look at the new scenes:
+
+- **The tent is bigger:** wider (4.8 m), taller (3 m at the ridge) and
+  longer (5.6 m), with the cots moved out. The camera was clipping through
+  the canvas.
+- **Wyr sits on the cot properly:** on top of the blanket (it's 0.51 m up,
+  and they sat at 0.45, so their legs went through it), hips 10 cm inside
+  the edge so the legs come down in front of it, feet on the ground.
+- **Wyr's right arm.** The weird arm was the head-scratch fidget (standing
+  or seated): on Wyr (the big pauldron, the arm built for the sword) it
+  threw the hand out to the side, level with the head and nowhere near it.
+  Wyr now has their own (`Actor.SCRATCH_KNIGHT`): the elbow in, the hand
+  up behind the head. And seated with the sword away, the right arm rests
+  with the hand on the knee (`Actor.SEATED_SWORD_ARM`). `_field_idle`
+  checks Wyr gets their own scratch.
+- **The fuselage door shuts.** After "Close the door. Sit, if you like. I
+  won't." Wyr steps over and pulls it shut (the sound, the daylight gone),
+  then goes back to their place. The inside now has the door itself,
+  hinged, swung outside until then.
+
+## In the tent: Wyr asks Aurora about the door (8 Dec)
+
+Thiago's idea, lines approved the same day. After the Captain's word at
+the fire, Wyr goes into the soldiers' tent (its inside, `DebriefSets
+.tent_inside`: canvas slopes, a lantern turned low on the ridge, three
+cots, two soldiers asleep with their eyes shut, packs, the flap shut on
+the night; the fire heard through the canvas). Sitting on their cot, Wyr
+whispers to Aurora: was it her who opened the Mysterious Door? It was. She
+doesn't know exactly why; something told her to let them in, and she
+didn't want to be found by someone who'd only sell her. She couldn't stop
+the machines, only open doors and watch. She says sorry. "Sleep. I'll keep
+watch." Wyr lies down, the lantern dims, fade to the morning.
+
+- It answers the door's broken "Access granted" and the hunters' week of
+  trying (`mine2_decor`), and fits her "Old ones." at the service door.
+- Aurora's "Rest, Wyr. Tomorrow awaits us." at the fire is dropped
+  (Thiago): she has the tent's last word.
+- Tests: `_debriefing` checks every tent line, once; `_ending` and
+  `_shotending` check the tent talk and that the old line is gone.
+
+## The Prologue's ending: the Captain's debriefing (8 Dec)
+
+The Prologue no longer stops at the camp night. Thiago's idea, with the
+script approved on 8 Dec (`claude/prologue-debriefing-script.md` in the
+project):
+
+- **The night:** after Aurora's "Rest, Wyr", Wyr walks to the soldiers'
+  tent by the fire, and the screen fades. Then it's **the morning**: cold
+  and grey, the fire out with a thread of smoke, and a guard yawning at
+  the mine. Wyr walks to the Captain's fuselage and the door swings open.
+- **Inside the fuselage**, built for the first time (`DebriefSets`): a
+  ten-sided tube matching the outside, but roomier (bigger on the inside,
+  so the Captain can come and go behind his table). It has a map table with
+  Geldast marked, a hanging lamp, crates, a cot, the tarp over the broken
+  end, and daylight in the door. It's lit dim, by the lamp and the windows.
+- **Memory panels** (`MemoryPanel`, `DebriefPanels`): as Wyr tells it, six
+  live 3D comic-style panels slide in over the scene. Each one is a real
+  room of the Ruins in its own world, re-staged (the stairs and their lamp,
+  the sorting floor's automatons rolling, the machine through the wall, the
+  fall, Aurora's light, the machine gone dark), with the field's wall
+  cutaway and a slow camera drift. They have a cream paper border, an ink
+  line and a drop shadow, and are tilted, alternating a little. Each new one
+  pushes the one before off to the left as it slides in (stacked, the one
+  behind only showed as a sliver under the new one). The Captain reacts
+  behind them. Wyr's lines run along the bottom while a panel's up.
+- **Aurora's core on the table:** Wyr unclips it from the bracer (the
+  bracer's core and glow go out), it pulses slow, and the Captain leans in.
+  It goes back on the bracer before Wyr leaves.
+- **The questions:** three, each once, or "That's all" at any time.
+- **The hunters:** the Captain has two or three lines if they were sent to
+  the camp, and different ones if they were let go. If neither, nothing.
+- **The transport:** the tread bus comes in up the road (the way it left
+  in the opening, backwards) to the scholars waiting with their packs while
+  the camp packs up. "Mount up. We ride for Geldast." Everyone boards; the
+  bus pulls out east and through the gate, and the camera holds on the
+  mine. Aurora's last line, then "End of the Prologue".
+- **Jump to a chapter** has "The morning: the debriefing" (flag
+  `prologue_morning`).
+- **The Morath Empire is now the Geldarian Kingdom** (Thiago, 8 Dec), in
+  the lines (Gritt: "The Kingdom's camp?", Albert: "We're with the
+  Kingdom."), the gear descriptions, the code (`Npc.KINGDOM_BLUE` / `_RED`
+  / `_DARK`) and the docs. Albert and Merlowe are now the Crown's scholars
+  from the Academy at Geldast, with Wyr as their escort
+  (`prologue-design.md`). The opening's "entire Empires have laid waste"
+  stays: it's about the world's past, not the Kingdom.
+- Tests: `_debriefing.gd` (new) plays the night through to the title three
+  times: the hunters at the camp asking every question, let go asking one,
+  and neither saying "That's all" at once. It checks every panel shows,
+  the core goes on the table, the transport comes, each question is
+  answered once and leaves the list, the hunters' lines match, and no
+  "Empire" is said. `_prologue_run` and `_prologue_paths` now play through
+  the morning. `_ending` and `_shotending` end where Wyr turns in.
+
 ## Five fixes from Thiago's play-through (8 Dec)
 
 - **Plate chamber: a wire mesh behind the bars.** A marble could roll

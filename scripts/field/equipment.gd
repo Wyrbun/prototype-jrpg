@@ -23,11 +23,11 @@ const BASE_ACCESSORIES := 1
 const MAX_EXTRA_ACCESSORIES := 2
 
 const ITEMS := {
-	# Wyr's own: the Empire's issue (their stats are the class's own).
+	# Wyr's own: the Kingdom's issue (their stats are the class's own).
 	"imperial_sword": {"name": "Imperial Sword", "slot": "weapon", "class": "knight", "stats": {},
-		"desc": "The Empire's issue blade. Well kept."},
+		"desc": "The Kingdom's issue blade. Well kept."},
 	"imperial_plate": {"name": "Imperial Plate", "slot": "armour", "class": "knight", "stats": {},
-		"desc": "The Empire's issue plate and mail, in its blue."},
+		"desc": "The Kingdom's issue plate and mail, in its blue."},
 	# The Prologue's finds (chests).
 	"salvaged_plating": {"name": "Salvaged Plating", "slot": "armour", "class": "knight",
 		"stats": {"def": 4, "res": 3, "hp": 12},

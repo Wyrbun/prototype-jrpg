@@ -390,6 +390,9 @@ func _lines(inside: Node3D, lines: Array) -> void:
 		var node_name := {"Arcanist": "Albert", "Physician": "Merlowe", "Knight": "Wyr", "Albert & Merlowe": "Albert"}.get(who, who) as String
 		var speaker := inside.get_node_or_null(node_name) as Combatant
 		if speaker:
+			speaker.set_meta(IdlePoses.STILL, true)  # (no fidgets once they've a part: Thiago, 8 Dec)
+			if who == "Albert & Merlowe":
+				inside.get_node("Merlowe").set_meta(IdlePoses.STILL, true)
 			if who != "Knight" and who != "Wyr":
 				Actor.gesture(speaker, Actor.TALK)
 				if who == "Albert & Merlowe":

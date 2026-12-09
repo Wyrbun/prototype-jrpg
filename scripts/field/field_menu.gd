@@ -3,7 +3,7 @@ extends Control
 ## The Prologue's menu (Thiago's mock-up, 1 Dec): Esc on the field opens it
 ## and pauses.
 ##
-## Top: the area and the room's own name; Credits and the play time.
+## Top: the area and the room's own name; Marks and the play time.
 ## Left: Item, Equipment (not yet), Arts, Status, Save (at a save terminal),
 ## Quick Save, Load, Options (the PauseMenu's field pages: Display, Sound,
 ## Camera, Battle, Change Keys, Debug), Quit to title. Right: the Active Party's cards (only the
@@ -848,7 +848,7 @@ func _draw() -> void:
 	HudStyle.draw_panel(self, top, 0.95)
 	HudStyle.draw_header(self, top.position + Vector2(28, 50), area_name(), 28, Color(0.9, 0.9, 0.94))
 	_text(font, sub_name(), top.position + Vector2(30, 86), 19, SOFT)
-	_text_right(font, "Credits  %d" % FieldState.credits, Vector2(top.end.x - 28, top.position.y + 44), 20, GOLD)
+	_text_right(font, "Marks  %d" % FieldState.marks, Vector2(top.end.x - 28, top.position.y + 44), 20, GOLD)
 	_text_right(font, "Time  %s" % clock(PrologueSave.play_time), Vector2(top.end.x - 28, top.end.y - 24), 20, SOFT)
 	# The left column.
 	var l := _left()

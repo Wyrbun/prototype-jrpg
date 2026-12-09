@@ -3,7 +3,7 @@ extends Node3D
 ## The camp outside Geldast's Coal Mines (the Outskirts room's "Decor"):
 ## the mine's timber-framed mouth with rails running out of it, tents, a
 ## campfire, a plane's fuselage used as barracks, supplies, the parked
-## transport, fences, and the Empire's soldiers: two guarding the mine,
+## transport, fences, and the Geldarian Kingdom's soldiers: two guarding the mine,
 ## two on patrol, a few round the fire, a quartermaster by the supplies.
 ## Solid things get invisible collision boxes (the party walks round them).
 ##
@@ -316,12 +316,17 @@ func _tent(at: Vector3, yaw: float, color: Color) -> void:
 
 func _tents() -> void:
 	_tent(Vector3(-11.0, 0, -2.5), 90, Color(0.56, 0.5, 0.4))
-	_tent(Vector3(-11.5, 0, 3.5), 90, Npc.EMPIRE_RED)  # the officers' tent
+	_tent(Vector3(-11.5, 0, 3.5), 90, Npc.KINGDOM_RED)  # the officers' tent
 	_tent(Vector3(-7.0, 0, 7.5), 0, Color(0.56, 0.5, 0.4))
-	# The Empire's banner on a pole.
+	# The Kingdom's banner on a pole.
 	Props.box(self, Vector3(0.1, 4.0, 0.1), Vector3(-2.0, 2.0, 5.5), Color(0.3, 0.3, 0.32))
-	Props.box(self, Vector3(0.05, 1.4, 0.9), Vector3(-2.0, 3.2, 5.05), Npc.EMPIRE_BLUE)
+	Props.box(self, Vector3(0.05, 1.4, 0.9), Vector3(-2.0, 3.2, 5.05), Npc.KINGDOM_BLUE)
 	Props.box(self, Vector3(0.06, 0.3, 0.3), Vector3(-2.0, 3.3, 5.0), Npc.GOLD, Vector3(45, 0, 0))
+
+
+## The campfire's flame and light (out by morning: the debriefing).
+var fire_flame: MeshInstance3D = null
+var fire_light: OmniLight3D = null
 
 
 func _campfire() -> void:
@@ -344,10 +349,11 @@ func _campfire() -> void:
 	flame.material_override = mat
 	flame.position = at + Vector3(0, 0.45, 0)
 	add_child(flame)
+	fire_flame = flame
 	var flicker := flame.create_tween().set_loops()
 	flicker.tween_property(flame, "scale", Vector3(0.9, 1.15, 0.9), 0.18)
 	flicker.tween_property(flame, "scale", Vector3(1.05, 0.9, 1.05), 0.22)
-	Props.light(self, at + Vector3(0, 1.0, 0), Color(1.0, 0.65, 0.35), 2.0, 7.0)
+	fire_light = Props.light(self, at + Vector3(0, 1.0, 0), Color(1.0, 0.65, 0.35), 2.0, 7.0)
 	# Logs to sit on.
 	Props.box(self, Vector3(1.6, 0.3, 0.35), at + Vector3(0, 0.15, 1.6), Color(0.34, 0.24, 0.15), Vector3(0, 8, 0))
 	Props.box(self, Vector3(1.6, 0.3, 0.35), at + Vector3(-1.7, 0.15, 0), Color(0.34, 0.24, 0.15), Vector3(0, 80, 0))
@@ -368,7 +374,7 @@ func _supplies() -> void:
 	for x in [-0.8, 0.8]:
 		Props.box(self, Vector3(0.08, 0.85, 0.7), at + Vector3(0.9 + x, 0.42, 2.0), wood.darkened(0.2))
 	Props.box(self, Vector3(0.4, 0.3, 0.3), at + Vector3(0.5, 1.04, 2.0), Npc.LEATHER)
-	Props.box(self, Vector3(0.35, 0.25, 0.3), at + Vector3(1.3, 1.02, 2.0), Npc.EMPIRE_BLUE)
+	Props.box(self, Vector3(0.35, 0.25, 0.3), at + Vector3(1.3, 1.02, 2.0), Npc.KINGDOM_BLUE)
 	_solid(Vector3(3.6, 1.6, 2.0), at + Vector3(0.6, 0.8, 0.4))
 	_solid(Vector3(2.0, 1.0, 0.8), at + Vector3(0.9, 0.5, 2.0))
 
@@ -407,7 +413,7 @@ func _barracks() -> void:
 			var grip := hull_side(y, 1.66) - DOOR_HINGE
 			Props.box(door, Vector3(0.05, 0.05, 0.16), Vector3(grip.x, grip.y, 0.86), Color(0.25, 0.24, 0.24), Vector3(0, 0, tilt))
 	# A tarp over the broken end, and a wooden step.
-	Props.box(barracks, Vector3(3.3, 3.1, 0.06), Vector3(0, 1.6, 3.86), Npc.EMPIRE_BLUE.darkened(0.3))
+	Props.box(barracks, Vector3(3.3, 3.1, 0.06), Vector3(0, 1.6, 3.86), Npc.KINGDOM_BLUE.darkened(0.3))
 	Props.box(barracks, Vector3(0.75, 0.32, 1.0), Vector3(-1.52, 0.16, 0.3), Color(0.38, 0.28, 0.18))
 	if not arrival:
 		# Along the fuselage (it lies east-west).
@@ -488,7 +494,7 @@ func _people() -> void:
 	_soldier("fire_3", 15, {"hat": "none"})
 	_soldier("idle_1", 19)
 	_soldier("idle_2", 20, {"hat": "none"})
-	_soldier("quartermaster", 16, {"outfit": "apron", "cloth": Npc.EMPIRE_BLUE, "cloth2": Color(0.55, 0.5, 0.42), "hat": "cap"})
+	_soldier("quartermaster", 16, {"outfit": "apron", "cloth": Npc.KINGDOM_BLUE, "cloth2": Color(0.55, 0.5, 0.42), "hat": "cap"})
 	# Two on patrol, walking their rounds.
 	var a := Npc.make(self, Npc.soldier_look(17, {"hat": "helmet", "tool": "spear"}), Vector3(-14, 0, -8), 0.0)
 	var b := Npc.make(self, Npc.soldier_look(18, {"hat": "helmet", "tool": "spear"}), Vector3(14, 0, 14), 0.0)
@@ -565,6 +571,14 @@ func field_enter(f: FieldScene) -> void:
 		if not key.begins_with("patrol"):
 			c.add_to_group("talkable")
 	_set_lines()
+	if FieldState.flag("prologue_morning") and not FieldState.flag("prologue_over"):
+		# The next morning: the Captain's debriefing, then the transport.
+		_settled()
+		var d := Debriefing.new()
+		d.name = "Debriefing"
+		add_child(d)
+		d.morning.call_deferred(self)
+		return
 	if FieldState.flag("prologue_night") and not FieldState.flag("prologue_over"):
 		_settled()
 		_night_ending.call_deferred()
@@ -1316,11 +1330,23 @@ func _night_ending() -> void:
 	f.camera.hold_shot(Vector3(-1.4, 2.0, 2.6), Vector3(-3.4, 1.1, -0.2), 1.5)
 	f.face_toward(wyr, Vector3(-4.6, 0, 1.6))
 	await get_tree().create_timer(1.6).timeout
-	await f.say("Aurora", "Rest, Wyr. Tomorrow awaits us.", "aurora", null)
+	# (Thiago, 8 Dec) Wyr turns in: the soldiers' tent nearest the fire.
+	# (Aurora's "Rest, Wyr. Tomorrow awaits us." dropped: she has the
+	# tent's last word now.) Inside, Wyr asks her about the Mysterious
+	# Door; then the morning (the debriefing).
+	f.camera.hold_shot(Vector3(-2.2, 3.4, 11.2), Vector3(-6.4, 0.8, 5.2), 1.4)
+	await f.walk_party_to(Debriefing.TENT_DOOR, Debriefing.TENT_DOOR + Vector3(0, 0, 2.0), 1.5)
+	await get_tree().create_timer(0.3).timeout
 	await f._fade_to(1.0)
 	f.talk_ui.clear()
-	FieldState.set_flag("prologue_over")
-	await end_card(f)
+	if fire_sound:
+		fire_sound.volume_db -= 9.0  # (through the canvas)
+	await Debriefing.in_the_tent(self, f)
+	if fire_sound:
+		fire_sound.stop()
+	FieldState.set_flag("prologue_morning")
+	await get_tree().create_timer(0.1 if quick_end else 1.2).timeout
+	f._load_room(FieldScene.OUTSKIRTS, "from_mine")  # (the morning: this decor goes with the room)
 
 
 ## "End of the Prologue", then the title screen.

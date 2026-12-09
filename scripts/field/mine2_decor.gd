@@ -605,7 +605,7 @@ func _what_about_the_hunters(f: FieldScene) -> void:
 	if pick == 0:
 		FieldState.set_flag("hunters_to_camp")
 		await f.say("Merlowe", "Tamsin needs a medic. There's one at our camp, just outside the mine.", "merlowe", f.party[2].figure)
-		await f.say("Gritt", "The Empire's camp? They'll lock us up the moment we show our faces!", "gritt", gritt, "stressed")
+		await f.say("Gritt", "The Kingdom's camp? They'll lock us up the moment we show our faces!", "gritt", gritt, "stressed")
 		await f.say("Albert", "Not if you tell the guards Albert sent you. You're witnesses, not thieves.", "albert", f.party[1].figure)
 		await f.say("Vessa", "...Witnesses. Fine. For Tamsin.", "vessa", vessa)
 	else:
@@ -744,7 +744,7 @@ func _hunters_after() -> void:
 	f.frame([gritt.global_position, vessa.global_position, tamsin.global_position] + f.party_points())
 	# (Their first words, "you're not it", are said in the fight itself:
 	# FieldFightDirector.HUNTERS_LINES.)
-	await f.say("Albert", "We're with the Empire. We came down because the night shift keeps going missing.", "albert", f.party[1].figure)
+	await f.say("Albert", "We're with the Kingdom. We came down because the night shift keeps going missing.", "albert", f.party[1].figure)
 	await f.say("Gritt", "Missing? Then it's not just us.", "gritt", gritt, "worried")
 	await f.say("Merlowe", "What attacked you?", "merlowe", f.party[2].figure, "worried")
 	await f.say("Vessa", "We don't know. It was dark, and it was fast. We only saw it for a moment.", "vessa", vessa, "worried")
