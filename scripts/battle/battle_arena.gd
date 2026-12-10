@@ -5954,7 +5954,11 @@ func _path_guard(member: Combatant, amount: int) -> int:
 ## Wyr steps in for an ally and takes the hit at half damage (once a
 ## fight). Returns what the one hit now takes.
 func _path_last_stands(member: Combatant, amount: int) -> int:
-	if member.team != Combatant.Team.PARTY or amount < member.hp + member.shield or member.is_down:
+	if member.team != Combatant.Team.PARTY or member.is_down or member.cannot_fall or member.statuses.has("arcane_barrier"):
+		return amount
+	var braced := member.statuses.has("brace")
+	var effective := ceili(amount * 0.5) if braced else amount
+	if effective < member.hp + member.shield:
 		return amount
 	if SkillPaths.has(member, "unyielding") and not member.get_meta("unyielding_used", false) \
 			and member.hp > member.max_hp * UNYIELDING_ABOVE:
@@ -5962,7 +5966,8 @@ func _path_last_stands(member: Combatant, amount: int) -> int:
 		_popup(member, "UNYIELDING", Color(0.75, 0.85, 1.0))
 		_flash("%s won't go down! (Unyielding)" % member.display_name)
 		_count("unyielding")
-		return maxi(member.hp + member.shield - 1, 0)
+		var need := maxi(member.hp + member.shield - 1, 0)
+		return need * 2 if braced else need
 	for guard in _standing(party):
 		if guard == member or not SkillPaths.has(guard, "last_bastion") or guard.get_meta("last_bastion_used", false):
 			continue
@@ -6803,9 +6808,9 @@ func _tick_finale(delta: float) -> void:
 
 
 func _exit_tree() -> void:
-	if _slowmo_left > 0.0:
-		_slowmo_left = 0.0
-		Engine.time_scale = 1.0  # left mid slow motion (Restart, Quit)
+	_slowmo_left = 0.0
+	if Engine.time_scale < 1.0:
+		Engine.time_scale = 1.0  # left mid slow motion or hitstop (Restart, Quit)
 
 
 # --- Party attacks --------------------------------------------------------
@@ -8363,7 +8368,9 @@ func _hitstop() -> void:
 	if hitstop_seconds <= 0.0 or Engine.time_scale != 1.0:
 		return
 	Engine.time_scale = 0.05
-	get_tree().create_timer(hitstop_seconds, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
+	get_tree().create_timer(hitstop_seconds, true, false, true).timeout.connect(func():
+		if is_instance_valid(self) and _slowmo_left <= 0.0:
+			Engine.time_scale = 1.0)
 
 
 func _start_combo_slot(slot: int) -> void:

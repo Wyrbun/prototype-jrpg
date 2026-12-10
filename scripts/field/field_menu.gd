@@ -199,15 +199,19 @@ func stat_detail(i: int, key: String) -> Dictionary:
 			var most := member_max_hp(i)
 			out["what"] = "Health. At 0 they're down, and can't act until revived."
 			var paths_pct := float(SkillPaths.bonuses(cid, FieldState.skills)["hp_pct"]) if i == 0 and SkillPaths.has_paths(cid) else 0.0
+			var eq_hp := int(Equipment.bonuses(FieldState.equipped)["hp"]) if i == 0 and not FieldState.equipped.is_empty() else 0
 			if base.has("hp"):
 				var from_level := int(PartyStats.at(cid, lv)["hp"])
+				var after_paths := roundi(float(from_level) * (1.0 + paths_pct))
 				out["formula"] = "Max HP = Lv 1 HP x (1 + 8%% for each level after the first)\n%d x (1 + 0.08 x %d) = %d" % [base["hp"], lv - 1, from_level]
 				if paths_pct > 0.0:
-					out["formula"] += "\nSkill Paths: +%d%%, so %d" % [roundi(paths_pct * 100.0), most]
+					out["formula"] += "\nSkill Paths: +%d%%, so %d" % [roundi(paths_pct * 100.0), after_paths]
+				if eq_hp != 0:
+					out["formula"] += "\nEquipment: %+d, so %d" % [eq_hp, most]
 			var potion := ceili(most * float(Items.info(Items.POTION)["heal"]))
 			out["examples"] = [
 				"A Potion heals 35%% of max HP: +%d." % potion,
-				"Next level: %d max HP." % roundi(float(PartyStats.at(cid, lv + 1)["hp"]) * (1.0 + paths_pct)) if base.has("hp") else "",
+				"Next level: %d max HP." % (roundi(float(PartyStats.at(cid, lv + 1)["hp"]) * (1.0 + paths_pct)) + eq_hp) if base.has("hp") else "",
 			]
 		"ap":
 			var ap := member_ap(i)
@@ -506,7 +510,6 @@ func _layout() -> void:
 		box.visible = visible and (not page or (i == member and mode != "journal"))
 		box.position = r.position
 		box.size = r.size
-		(c["view"] as SubViewport).size = Vector2i(maxi(int(r.size.x), 8), maxi(int(r.size.y), 8))
 
 
 func _row(i: int) -> Rect2:
@@ -668,9 +671,7 @@ func choose(item: String) -> void:
 		"Quit to title":
 			if not quit_armed:
 				quit_armed = true
-				message = QUIT_ASK
-				message_bad = true
-				Sfx.play("menu_error")
+				refuse(QUIT_ASK)
 				return
 			quit_armed = false
 			close()

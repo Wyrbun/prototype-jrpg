@@ -446,7 +446,7 @@ func take_damage(amount: int, recoverable_hit: bool) -> int:
 	recoverable = 0
 	var lost := mini(amount, hp)
 	if cannot_fall or unkillable:
-		lost = mini(lost, hp - 1)
+		lost = mini(lost, maxi(hp - 1, 0))
 	if hp_floor > 0:
 		lost = mini(lost, maxi(hp - hp_floor, 0))
 	hp -= lost

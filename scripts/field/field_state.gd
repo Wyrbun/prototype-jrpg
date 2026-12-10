@@ -160,7 +160,9 @@ static func equip(id: String, k := 0) -> bool:
 		if k < 0 or k >= accessory_slots():
 			return false
 		var acc: Array = equipped.get("accessory", []).duplicate()
-		acc.erase(id)  # (from another slot: moved)
+		var old := acc.find(id)
+		if old >= 0:
+			acc[old] = ""  # (from another slot: moved)
 		while acc.size() <= k:
 			acc.append("")
 		acc[k] = id

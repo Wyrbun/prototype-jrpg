@@ -85,6 +85,8 @@ func _ready() -> void:
 
 ## Types a line out and waits for Confirm.
 func say(line: String, voice_name := "default", who := "") -> void:
+	_form_line = ""
+	_tip_line = ""
 	_set_text(line)
 	speaker = who
 	voice = voice_name

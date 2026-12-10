@@ -341,7 +341,7 @@ func apply_screen_filter() -> void:
 const FALL_LIMIT := -10.0
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if room == null:
 		return
 	if _settle_frames > 0:
@@ -367,14 +367,14 @@ func _physics_process(_delta: float) -> void:
 		var turn := leader.steer
 		leader.steer = Vector3.ZERO
 		if turn.length() > 0.1:
-			leader.facing = rotate_toward(leader.facing, atan2(-turn.x, -turn.z), deg_to_rad(AIM_TURN) * get_process_delta_time())
+			leader.facing = rotate_toward(leader.facing, atan2(-turn.x, -turn.z), deg_to_rad(AIM_TURN) * delta)
 	var running := leader.pace > RUN_SHARE
 	for enemy in enemies:
 		enemy.leader = leader
 		enemy.pace = leader.pace
 		enemy.leader_running = running
 	if _swing_pending >= 0.0:
-		_swing_pending -= _delta
+		_swing_pending -= delta
 		if _swing_pending < 0.0:
 			_swing_lands()
 	if not _doors_armed and not changing:
@@ -698,7 +698,8 @@ func _update_talk_marker(delta: float) -> void:
 		_talk_hint.visible = talk_target != null or room_verb != ""
 		if talk_target:
 			# (Things say what you'd do with them: "Read", "Push"...)
-			_talk_hint.text = Keybinds.fill("{confirm}: " + String(talk_target.get_meta("examine", "Talk")))
+			var verb = talk_target.get_meta("examine", "Talk")
+			_talk_hint.text = Keybinds.fill("{confirm}: " + ("Look" if typeof(verb) == TYPE_BOOL else String(verb)))
 		elif room_verb != "":
 			_talk_hint.text = Keybinds.fill("{confirm}: " + room_verb)
 	if talk_target:

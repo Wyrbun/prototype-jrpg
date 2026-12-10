@@ -82,7 +82,7 @@ static func clock(seconds: float) -> String:
 ## room and where the leader stands). `at_terminal`: a terminal save (loads
 ## at the terminal's entry) rather than a Quick Save (loads at the leader's
 ## spot). Returns true if it was written.
-static func save(slot: String, field: FieldScene, at_terminal: bool) -> bool:
+static func save(slot: String, field: FieldScene, at_terminal: bool, entry_override := "") -> bool:
 	var file := ConfigFile.new()
 	file.set_value("meta", "version", VERSION)
 	file.set_value("meta", "room", field.room.room_name if field.room else "")
@@ -111,7 +111,7 @@ static func save(slot: String, field: FieldScene, at_terminal: bool) -> bool:
 	file.set_value("where", "room", field.room_path)
 	file.set_value("where", "music_hold", FieldScene.music_hold)
 	if at_terminal:
-		file.set_value("where", "entry", FieldState.respawn_entry)
+		file.set_value("where", "entry", entry_override if entry_override != "" else FieldState.respawn_entry)
 	else:
 		file.set_value("where", "entry", field.last_entry())
 		file.set_value("where", "at", field.leader.global_position)

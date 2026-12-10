@@ -511,7 +511,10 @@ func _set_lines() -> void:
 			_lines_for(people[k], [["Guard", "The Castle, keeper. Their Majesties' door is open to you.", "soldier", "neutral"]])
 		else:
 			_lines_for(people[k], [["Guard", "Their Majesties are expecting you, soldier. Straight on up.", "soldier", "neutral"]])
-	_lines_for(people["gate_s"], [["Guard", "The Captain went north, soldier. The Fields can wait.", "soldier2", "neutral"], ["", "(The Southern Fields come in a later part.)", "none", "neutral"]])
+	if FieldState.flag("geldast_audience"):
+		_lines_for(people["gate_s"], [["Guard", "The Southern Fields lie ahead, keeper. Watch yourself out there.", "soldier2", "neutral"], ["", "(The Southern Fields come in a later part.)", "none", "neutral"]])
+	else:
+		_lines_for(people["gate_s"], [["Guard", "The Captain went north, soldier. The Fields can wait.", "soldier2", "neutral"], ["", "(The Southern Fields come in a later part.)", "none", "neutral"]])
 	_lines_for(people["gate_e"], [["Guard", "The Royal Guard Base. Your squad's in the barracks, keeper.", "soldier", "neutral"]])
 
 
@@ -598,7 +601,7 @@ func sign_the_book(f: FieldScene) -> void:
 			var sure: int = await f.talk_ui.choose(PackedStringArray(["Sign over slot %s" % slot, "Pick another"]))
 			if sure != 0:
 				continue
-		if PrologueSave.save(slot, f, true):
+		if PrologueSave.save(slot, f, true, INN_ENTRY):
 			f.show_message("Saved in slot %s." % slot)
 		else:
 			f.show_message("Couldn't save.")
@@ -627,8 +630,7 @@ func _to_the_castle_only() -> void:
 ## Base (east) behind closed bars; the Harbor has its barricade. The north
 ## gate shut till the Castle's built.
 func _gate_bars() -> void:
-	for g in [[GATE_S, 0.0], [GATE_E, 90.0], [GATE_N, 0.0]]:
-		_solid(Vector3(7.0, 4.0, 0.6), g[0], g[1]).name = "GateBar"
+	_solid(Vector3(7.0, 4.0, 0.6), GATE_S, 0.0).name = "GateBar"
 
 
 func _companions() -> void:
@@ -658,6 +660,9 @@ func _party_at_the_gate() -> void:
 
 ## Warden Osk: a flat no, a little more, then the slip, once; and Aurora.
 func _osk(f: FieldScene, osk: Combatant) -> void:
+	if FieldState.flag("osk_slipped"):
+		await f.say("Warden Osk", "Still closed. I'd tell you if it wasn't. Probably.", "osk", osk)
+		return
 	_osk_talks = mini(_osk_talks + 1, 3)
 	match _osk_talks:
 		1:
@@ -751,4 +756,5 @@ func _walk_ahead(c: Combatant, to: Vector3, delay: float) -> void:
 			return
 		field.face_toward(c, p)
 		await Actor.walk(c, p, c.position.distance_to(p) / 2.4).finished
-	c.rotation.y = PI
+	if is_instance_valid(c):
+		c.rotation.y = PI

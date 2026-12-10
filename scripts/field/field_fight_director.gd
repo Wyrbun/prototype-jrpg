@@ -745,10 +745,10 @@ func _grab_and_throw(wyr: Combatant, boss: Combatant, to: Vector3) -> void:
 		wyr.anim.extra["Head"] = Vector3(-10, 0, 0)
 	await get_tree().create_timer(0.12).timeout
 	# Held in the claw from here: Wyr goes where the hand goes.
-	var hold := func():
+	_grab_hold = func():
 		if is_instance_valid(wyr) and is_instance_valid(hand):
 			wyr.global_position = hand.global_position - Vector3(0, 1.0, 0)
-	get_tree().process_frame.connect(hold)
+	get_tree().process_frame.connect(_grab_hold)
 	# Lifted: the arm swings up, pulling in a little.
 	var up := create_tween().set_parallel()
 	up.tween_property(claw, "rotation:x", claw.rotation.x + CLAW_LIFT, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -772,7 +772,9 @@ func _grab_and_throw(wyr: Combatant, boss: Combatant, to: Vector3) -> void:
 	var turn := create_tween()
 	turn.tween_method(func(y: float): boss.basis = Basis(Vector3.UP, y), boss_yaw(boss), boss_yaw(boss) + wrapf(swing_to - boss_yaw(boss), -PI, PI), 0.3)
 	await get_tree().create_timer(0.1).timeout
-	get_tree().process_frame.disconnect(hold)
+	if _grab_hold.is_valid() and get_tree().process_frame.is_connected(_grab_hold):
+		get_tree().process_frame.disconnect(_grab_hold)
+	_grab_hold = Callable()
 	_claw_fingers(claw, CLAW_OPEN, 0.1)
 	var from := wyr.global_position
 	var hit := Vector3(to.x, 0.0, to.z)
@@ -803,12 +805,20 @@ func _grab_and_throw(wyr: Combatant, boss: Combatant, to: Vector3) -> void:
 
 var _grab_cam: Camera3D = null
 var _grab_follow := Callable()
+var _grab_hold := Callable()
+
+
+func _exit_tree() -> void:
+	_end_grab_cam()
 
 
 func _end_grab_cam() -> void:
 	if _grab_follow.is_valid() and get_tree().process_frame.is_connected(_grab_follow):
 		get_tree().process_frame.disconnect(_grab_follow)
 	_grab_follow = Callable()
+	if _grab_hold.is_valid() and get_tree().process_frame.is_connected(_grab_hold):
+		get_tree().process_frame.disconnect(_grab_hold)
+	_grab_hold = Callable()
 	if is_instance_valid(_grab_cam):
 		battle.camera.make_current()
 		_grab_cam.queue_free()

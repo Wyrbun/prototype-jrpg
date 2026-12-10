@@ -291,7 +291,7 @@ func _draw() -> void:
 	var now_st := FieldState.stats_of(0, "knight")
 	var with_st := now_st
 	var desc := ""
-	if not items.is_empty() and (mode != "tabs" or true):
+	if not items.is_empty():
 		var id: String = items[clampi(index if mode != "tabs" else 0, 0, items.size() - 1)]
 		if not selling:
 			with_st = stats_with(id)
