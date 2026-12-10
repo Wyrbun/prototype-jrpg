@@ -87,7 +87,7 @@ func _run(run: Dictionary, i: int) -> void:
 			saw_morning = true
 			if deb.inside and is_instance_valid(deb.inside):
 				saw_inside = true
-			if deb.core and is_instance_valid(deb.core):
+			if deb.showed_bracer:
 				saw_core = true
 			if deb.captain and is_instance_valid(deb.captain) and f.talk_ui.speaker == "Captain" and f.talk_ui.text != "":
 				captain_still = captain_still or deb.captain.has_meta(IdlePoses.STILL)
@@ -113,7 +113,7 @@ func _run(run: Dictionary, i: int) -> void:
 	check(FieldState.flag("prologue_over"), "the Prologue's over")
 	check(saw_morning and saw_inside, "the debriefing ran in the fuselage")
 	check(max_panels == 6, "all six memory panels shown (%d)" % max_panels)
-	check(saw_core, "Aurora's core went on the table")
+	check(saw_core, "Wyr held the bracer out to show Aurora's core (it never comes off: 9 Dec)")
 	check(saw_bus, "the transport came")
 	check(captain_still, "the Captain, speaking in the scene, holds still (no idle fidgets)")
 	if OS.get_environment("START") != "morning":

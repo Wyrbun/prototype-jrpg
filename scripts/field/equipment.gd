@@ -24,18 +24,52 @@ const MAX_EXTRA_ACCESSORIES := 2
 
 const ITEMS := {
 	# Wyr's own: the Kingdom's issue (their stats are the class's own).
-	"imperial_sword": {"name": "Imperial Sword", "slot": "weapon", "class": "knight", "stats": {},
+	# (Thiago, 9 Dec: "Guard's", was "Imperial"; the ids kept, for saves.)
+	"imperial_sword": {"name": "Guard's Sword", "slot": "weapon", "class": "knight", "stats": {},
 		"desc": "The Kingdom's issue blade. Well kept."},
-	"imperial_plate": {"name": "Imperial Plate", "slot": "armour", "class": "knight", "stats": {},
+	"imperial_plate": {"name": "Guard's Plate", "slot": "armour", "class": "knight", "stats": {},
 		"desc": "The Kingdom's issue plate and mail, in its blue."},
 	# The Prologue's finds (chests).
 	"salvaged_plating": {"name": "Salvaged Plating", "slot": "armour", "class": "knight",
-		"stats": {"def": 4, "res": 3, "hp": 12},
+		"stats": {"def": 4, "res": 3, "hp": 12}, "price": 360,
 		"desc": "Plates off an old machine, strapped over mail. Heavier, and it turns sparks."},
 	"miners_token": {"name": "Miner's Token", "slot": "accessory", "class": "",
-		"stats": {"luck": 3, "spd": 0.4},
+		"stats": {"luck": 3, "spd": 0.4}, "price": 300,
 		"desc": "A worn brass shift token on a cord. Miners swore it brought them home."},
+	# Geldast's shops (Thiago, 9 Dec: the stock and prices as drafted; the
+	# descriptions are drafts). "price": what a shop asks, in Marks; it pays
+	# half (SELL_SHARE). No price: no shop will take it (the Guard's issue).
+	# Hedda's weapons, forged from Ancient scrap.
+	"rebar_blade": {"name": "Rebar Blade", "slot": "weapon", "class": "knight",
+		"stats": {"str": 3}, "price": 280,
+		"desc": "A length of old rebar, hammered flat and ground sharp. Heavy at the tip."},
+	"springsteel_sword": {"name": "Springsteel Sword", "slot": "weapon", "class": "knight",
+		"stats": {"str": 5, "spd": 0.2}, "price": 520,
+		"desc": "Forged from a car's leaf spring. Light, quick, and it rings when it lands."},
+	# Tobin's armour, beaten out of car doors and road signs.
+	"signplate_mail": {"name": "Signplate Mail", "slot": "armour", "class": "knight",
+		"stats": {"def": 3, "res": 1}, "price": 240,
+		"desc": "Road signs riveted over mail. If you look, the old words still show."},
+	"door_panel_plate": {"name": "Door-Panel Plate", "slot": "armour", "class": "knight",
+		"stats": {"def": 6, "hp": 15, "spd": -0.2}, "price": 480,
+		"desc": "A car door's steel, beaten into plate. Heavy, and very hard to argue with."},
+	# Mirelle's charms, strung from things found in the ruins.
+	"bottle_cap_charm": {"name": "Bottle-Cap Charm", "slot": "accessory", "class": "",
+		"stats": {"luck": 2}, "price": 120,
+		"desc": "Bottle caps on a string. Mirelle swears it's lucky. She swears that about all of them."},
+	"glass_bead_bracelet": {"name": "Glass-Bead Bracelet", "slot": "accessory", "class": "",
+		"stats": {"res": 3}, "price": 200,
+		"desc": "Old glass beads, worn smooth. They catch the light like water."},
+	"watch_face_pendant": {"name": "Watch-Face Pendant", "slot": "accessory", "class": "",
+		"stats": {"spd": 0.3}, "price": 220,
+		"desc": "A watch face with no hands left. It still feels like it's hurrying."},
+	"somebodys_key": {"name": "Somebody's Key", "slot": "accessory", "class": "",
+		"stats": {"hp": 15}, "price": 260,
+		"desc": "A key to something. Nobody knows what. That's the charm."},
 }
+
+## A shop pays this share of an item's price.
+const SELL_SHARE := 0.5
 
 ## Wyr's gear at the start of the Prologue.
 const START_EQUIPPED := {"weapon": "imperial_sword", "armour": "imperial_plate", "accessory": []}
@@ -44,6 +78,15 @@ const START_OWNED := ["imperial_sword", "imperial_plate"]
 
 static func item(id: String) -> Dictionary:
 	return ITEMS.get(id, {})
+
+
+## What a shop asks for an item (0: not for sale), and what it pays.
+static func price(id: String) -> int:
+	return int(item(id).get("price", 0))
+
+
+static func sell_price(id: String) -> int:
+	return int(floor(price(id) * SELL_SHARE))
 
 
 static func item_name(id: String) -> String:

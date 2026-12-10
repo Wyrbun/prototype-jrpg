@@ -32,6 +32,22 @@ const VOICES := {
 	"vessa": [205.0, "sine", 0.05, 0.05, -8.0],
 	# Tamsin (mole), awake again by the end: soft and a little slow.
 	"tamsin": [265.0, "triangle", 0.055, 0.06, -10.0],
+	# Geldast (9 Dec): Hedda (badger) low and clipped, Mirelle (fennec)
+	# high and quick, Pell (old bear) low and warm, Warden Osk (otter) tired
+	# and even.
+	"hedda": [150.0, "square", 0.04, 0.05, -18.0],
+	# Tobin (young armadillo): a little nervous, mid and quick.
+	"tobin": [255.0, "triangle", 0.035, 0.12, -10.0],
+	"mirelle": [420.0, "triangle", 0.035, 0.14, -10.0],
+	"pell": [140.0, "triangle", 0.06, 0.05, -9.0],
+	"osk": [200.0, "sine", 0.055, 0.04, -9.0],
+	# King Aldric (old lion): low and soft. Queen Isolde (snow leopard):
+	# clear and quick. The Academy machine's screen: a dry little tick.
+	# Sergeant Brask (boar): loud and gravelly.
+	"brask": [130.0, "saw", 0.045, 0.06, -19.0],
+	"aldric": [115.0, "triangle", 0.065, 0.04, -9.0],
+	"isolde": [300.0, "sine", 0.04, 0.08, -9.0],
+	"screen": [1400.0, "square", 0.012, 0.0, -26.0],
 	"default": [260.0, "triangle", 0.045, 0.1, -9.0],
 }
 const RATE := 22050

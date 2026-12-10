@@ -245,7 +245,8 @@ func _process(d) -> bool:
 			send(w, "cancel")
 			# Options: the sub-menus, Change Keys, Debug (Quick Save and Quit
 			# to title are on the menu itself since 7 Dec).
-			check(FieldMenu.ITEMS == ["Item", "Equipment", "Arts", "Skills", "Status", "Save", "Quick Save", "Load", "Options", "Quit to title"], "the menu's rows")
+			check(FieldMenu.ITEMS == ["Item", "Equipment", "Arts", "Skills", "Status", "Journal", "Save", "Quick Save", "Load", "Options", "Quit to title"], "the menu's rows")
+			check(not m.rows().has("Journal") or Journal.owned(), "the Journal row only once Wyr has it")
 			m.choose("Options")
 			check(not m.visible and f.pause_menu.visible and paused, "Options opens its page (still paused)")
 			var rows: Array = f.pause_menu.items()
@@ -302,7 +303,7 @@ func _process(d) -> bool:
 			FieldState.ap = [-1, -1, -1]
 			# Quit to title asks first (Thiago, 7 Dec).
 			m.open()
-			m.index = FieldMenu.ITEMS.find("Quit to title")
+			m.index = m.rows().find("Quit to title")
 			m.choose("Quit to title")
 			check(m.visible and m.quit_armed and m.message == FieldMenu.QUIT_ASK and m.message_bad, "Quit to title, once: it asks (%s)" % m.message)
 			send(m, "move_forward")

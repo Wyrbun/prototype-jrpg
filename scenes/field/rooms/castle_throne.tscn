@@ -1,0 +1,53 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/field/castle_decor.gd" id="2_decor"]
+[ext_resource type="Script" path="res://scripts/field/field_door.gd" id="3_door"]
+
+[sub_resource type="BoxShape3D" id="Shape_Door_town"]
+size = Vector3(2.6, 3, 0.6)
+
+[node name="CastleThrone" type="Node3D"]
+script = ExtResource("1_room")
+room_name = "Geldast Castle"
+sub_name = "The Throne Room"
+battle_area = Rect2(-6, -6, 12, 12)
+ambient = Color(0.66, 0.66, 0.66, 1)
+ambient_energy = 0.68
+dungeon = false
+music = "relief"
+ground = "grass"
+camera_yaw = 0
+camera_pitch = 46
+camera_distance = 11
+background = Color(0.62, 0.68, 0.72, 1)
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("2_decor")
+
+[node name="Floor" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0, -0.25, 0)
+use_collision = true
+visible = false
+size = Vector3(20, 0.5, 24)
+
+[node name="from_town" type="Marker3D" parent="Entries"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 9.2)
+
+[node name="Door_town" type="Area3D" parent="Doors"]
+position = Vector3(0, 1.5, 10.7)
+script = ExtResource("3_door")
+to_room = "res://scenes/field/rooms/geldast_town.tscn"
+to_entry = "from_castle"
+label = "down to the town"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_town"]
+shape = SubResource("Shape_Door_town")

@@ -19,7 +19,7 @@ const STORY := [
 	"compound_junction_seen", "compound_sorting_seen", "sort_plate_0", "sort_plate_1", "sort_plate_2", "compound_sort_solved",
 	"compound_storage_seen", "compound_terminal_seen",
 	"compound_broke_in", "compound_fell", "compound_landed", "aurora", "helmet_off",
-	"won_haywire", "haywire_beaten", "secret_path_open", "shaft_seen", "reunion", "prologue_night", "prologue_morning",
+	"won_haywire", "haywire_beaten", "secret_path_open", "shaft_seen", "reunion", "prologue_night", "prologue_morning", "prologue_over",
 ]
 
 ## [name, room, entry, last flag set ("" none), Wyr alone, special]
@@ -45,6 +45,8 @@ const CHAPTERS := [
 	["The reunion (cave)", "mine_cave.tscn", "from_secret", "shaft_seen", true, ""],
 	["The camp at night (the end)", "outskirts.tscn", "from_mine", "prologue_night", true, ""],
 	["The morning: the debriefing", "outskirts.tscn", "from_mine", "prologue_morning", true, ""],
+	# (9 Dec) After the Prologue: Geldast, built a part at a time.
+	["Geldast: the Castle Town", "geldast_town.tscn", "from_transport", "prologue_over", true, ""],
 ]
 
 

@@ -17,7 +17,9 @@ signal closed
 const GOLD := Color(0.95, 0.78, 0.35)
 const SOFT := Color(0.72, 0.74, 0.8)
 const DIM := Color(0.42, 0.44, 0.5)
-const ITEMS := ["Item", "Equipment", "Arts", "Skills", "Status", "Save", "Quick Save", "Load", "Options", "Quit to title"]
+## Row spacing on the left (46: eleven rows fit with the Journal's).
+const ROW_PITCH := 46.0
+const ITEMS := ["Item", "Equipment", "Arts", "Skills", "Status", "Journal", "Save", "Quick Save", "Load", "Options", "Quit to title"]
 const NEW_COLOUR := Color(0.95, 0.83, 0.35)
 
 
@@ -174,6 +176,9 @@ const STAT_KEYS := ["hp", "ap", "str", "mag", "def", "res", "spd", "luck"]
 ## The stat picked on the Status page (Thiago, 5 Dec: each one shows what it
 ## does, its formula and examples with this member's own numbers).
 var stat_index := 0
+## The Journal page: which tab (Journal.TABS) and which entry.
+var journal_tab := 0
+var journal_index := 0
 
 
 ## A stat's detail for a member: {"title", "what", "formula", "examples"}.
@@ -298,6 +303,12 @@ func member_ap(i: int) -> int:
 	return FieldState.ap_per_turn(i, cards[i]["base"])
 
 
+## The rows on the left now: the Journal only once Wyr has it (Albert's
+## notebook, given at the Academy's door, Thiago 9 Dec).
+func rows() -> Array:
+	return ITEMS.filter(func(r): return r != "Journal" or Journal.owned())
+
+
 ## Whether a row on the left can be used now, and the line under the list.
 func usable(item: String) -> bool:
 	match item:
@@ -320,6 +331,8 @@ func note(item: String) -> String:
 			return "Wyr's Skill Paths: spend Skill Points (%d to spend)" % FieldState.skill_points_left()
 		"Status":
 			return "Level, HP, AP per turn, attacks and Arts found"
+		"Journal":
+			return "Albert's notebook: what to do now, your reports for the Queen, the story so far"
 		"Save":
 			return "Save in a slot (and rest)" if terminal() != null else "Stand at a save terminal to save in a slot"
 		"Quick Save":
@@ -485,12 +498,12 @@ func _page() -> Rect2:
 
 
 func _layout() -> void:
-	var page := mode == "status" or mode == "arts"
+	var page := mode == "status" or mode == "arts" or mode == "journal"
 	for i in cards.size():
 		var c: Dictionary = cards[i]
 		var r := model_rect(i)
 		var box: SubViewportContainer = c["box"]
-		box.visible = visible and (not page or i == member)
+		box.visible = visible and (not page or (i == member and mode != "journal"))
 		box.position = r.position
 		box.size = r.size
 		(c["view"] as SubViewport).size = Vector2i(maxi(int(r.size.x), 8), maxi(int(r.size.y), 8))
@@ -498,7 +511,7 @@ func _layout() -> void:
 
 func _row(i: int) -> Rect2:
 	var l := _left()
-	return Rect2(l.position.x + 12, l.position.y + 20 + i * 52.0, l.size.x - 24, 44)
+	return Rect2(l.position.x + 12, l.position.y + 16 + i * ROW_PITCH, l.size.x - 24, ROW_PITCH - 6.0)
 
 
 # --- Input --------------------------------------------------------------------
@@ -518,7 +531,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var ok: bool = event.is_action_pressed("confirm") or event.is_action_pressed("ui_accept")
 	var back: bool = event.is_action_pressed("menu") or event.is_action_pressed("cancel") or event.is_action_pressed("ui_cancel")
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and mode == "list":
-		for i in ITEMS.size():
+		for i in rows().size():
 			if _row(i).has_point(event.position):
 				index = i
 				ok = true
@@ -528,11 +541,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				quit_armed = false
 				message = ""
 			if up:
-				index = (index - 1 + ITEMS.size()) % ITEMS.size()
+				index = (index - 1 + rows().size()) % rows().size()
 			elif down:
-				index = (index + 1) % ITEMS.size()
+				index = (index + 1) % rows().size()
 			elif ok:
-				choose(ITEMS[index])
+				choose(rows()[index])
 			elif back:
 				close()
 			else:
@@ -578,6 +591,19 @@ func _unhandled_input(event: InputEvent) -> void:
 				mode = "list"
 			else:
 				handled = false
+		"journal":
+			var n := maxi(Journal.entries(journal_tab).size(), 1)
+			if left or right:
+				journal_tab = (journal_tab + (-1 if left else 1) + Journal.TABS.size()) % Journal.TABS.size()
+				journal_index = 0
+			elif up:
+				journal_index = (journal_index - 1 + n) % n
+			elif down:
+				journal_index = (journal_index + 1) % n
+			elif back or ok:
+				mode = "list"
+			else:
+				handled = false
 		"arts":
 			var n := member_count()
 			if left or up:
@@ -611,6 +637,10 @@ func choose(item: String) -> void:
 		"Status":
 			purpose = item
 			mode = "members"
+		"Journal":
+			mode = "journal"
+			journal_tab = 0
+			journal_index = 0
 		"Skills":
 			open_skills()
 		"Equipment":
@@ -853,26 +883,28 @@ func _draw() -> void:
 	# The left column.
 	var l := _left()
 	HudStyle.draw_panel(self, l, 0.95)
-	for i in ITEMS.size():
+	for i in rows().size():
 		var r := _row(i)
-		var item: String = ITEMS[i]
+		var item: String = rows()[i]
 		var on := mode == "list" and i == index
 		if on:
 			HudStyle.draw_selection(self, r, GOLD)
 		var color := (Color.WHITE if on else Color(0.86, 0.87, 0.92)) if usable(item) else DIM
-		_text(font, item, r.position + Vector2(22, 30), 22, color)
+		_text(font, item, r.position + Vector2(22, 28), 22, color)
 		# Skill Points to spend (Thiago, 6 Dec): a yellow "New" beside it.
 		if new_mark(item):
 			var w := font.get_string_size(item, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 			_text(font, "New", r.position + Vector2(22 + w + 12, 28), 16, NEW_COLOUR)
-	var under := message if message != "" else (note(ITEMS[index]) if mode == "list" else "")
+	var under := message if message != "" else (note(rows()[index]) if mode == "list" else "")
 	if mode == "items":
 		_draw_items(font)
 	elif under != "":
-		_wrapped(font, under, Vector2(l.position.x + 20, _row(ITEMS.size()).position.y + 30), l.size.x - 40, 16,
+		_wrapped(font, under, Vector2(l.position.x + 20, _row(rows().size()).position.y + 30), l.size.x - 40, 16,
 				message_color() if message != "" else Color(0.6, 0.62, 0.7))
 	# The party.
-	if mode == "status" or mode == "arts":
+	if mode == "journal":
+		_draw_journal(font)
+	elif mode == "status" or mode == "arts":
 		_draw_page(font)
 	else:
 		_draw_party(font)
@@ -886,13 +918,15 @@ func _draw() -> void:
 			hint = "{up} / {down}: stat     {left} / {right}: next member     Esc / {cancel}: back"
 		"arts":
 			hint = "{up} / {down} / {left} / {right}: next member     Esc / {cancel}: back"
+		"journal":
+			hint = "{left} / {right}: tab     {up} / {down}: entry     Esc / {cancel}: back"
 	var h := Keybinds.fill(hint)
 	_text(font, h, Vector2(size.x / 2.0 - font.get_string_size(h, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2.0, size.y - 6), 15, Color(0.6, 0.6, 0.65))
 
 
 func _draw_items(font: Font) -> void:
 	var l := _left()
-	var y := _row(ITEMS.size()).position.y + 6
+	var y := _row(rows().size()).position.y + 6
 	_text(font, "ITEMS", Vector2(l.position.x + 20, y + 14), 15, GOLD)
 	for i in Items.ORDER.size():
 		var item: String = Items.ORDER[i]
@@ -1000,6 +1034,40 @@ func _draw_page(font: Font) -> void:
 			else:
 				_text(font, "???", Vector2(x, y), 19, DIM)
 			y += 30
+
+
+## The Journal: tabs along the top, the entries down the left of the page,
+## the picked one's words on the right.
+func _draw_journal(font: Font) -> void:
+	var p := _page()
+	HudStyle.draw_panel(self, p, 0.95)
+	HudStyle.draw_header(self, p.position + Vector2(28, 50), "Journal", 30, Color.WHITE)
+	_text_right(font, "Albert's notebook", Vector2(p.end.x - 24, p.position.y + 40), 16, GOLD)
+	var x := p.position.x + 28
+	for t in Journal.TABS.size():
+		var label: String = Journal.TABS[t]
+		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+		var r := Rect2(x - 12, p.position.y + 72, w + 24, 34)
+		if t == journal_tab:
+			HudStyle.draw_selection(self, r, GOLD)
+		_text(font, label, Vector2(x, p.position.y + 96), 19, Color.WHITE if t == journal_tab else SOFT)
+		x += w + 44
+	var list := Journal.entries(journal_tab)
+	var col := p.size.x * 0.34
+	var top := p.position.y + 136
+	if list.is_empty():
+		_text(font, "Nothing yet.", Vector2(p.position.x + 28, top + 26), 18, DIM)
+		return
+	journal_index = clampi(journal_index, 0, list.size() - 1)
+	for k in list.size():
+		var r := Rect2(p.position.x + 16, top + k * 40.0, col, 34)
+		if k == journal_index:
+			HudStyle.draw_selection(self, r, GOLD)
+		_text(font, String(list[k][0]), r.position + Vector2(14, 24), 18, Color.WHITE if k == journal_index else Color(0.86, 0.87, 0.92))
+	var rx := p.position.x + col + 48
+	var e: Array = list[journal_index]
+	_text(font, String(e[0]).to_upper(), Vector2(rx, top + 24), 17, GOLD)
+	_wrapped(font, String(e[1]), Vector2(rx, top + 58), p.end.x - rx - 32, 18, Color(0.88, 0.89, 0.94))
 
 
 func _text(font: Font, text: String, pos: Vector2, font_size: int, color: Color) -> void:

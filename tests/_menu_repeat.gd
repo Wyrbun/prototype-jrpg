@@ -56,7 +56,7 @@ func _process(d):
 				check(m.index == start_index, "a short hold: nothing yet (one press is one step)")
 				return false
 			if t < 1.3: return false
-			var moved := (m.index - start_index + FieldMenu.ITEMS.size()) % FieldMenu.ITEMS.size()
+			var moved := (m.index - start_index + m.rows().size()) % m.rows().size()
 			check(rep.sent >= 6 and moved >= 1, "held about a second in the menu: the cursor keeps going down (%d repeats)" % rep.sent)
 			Input.action_release("move_back")
 			sent0 = rep.sent

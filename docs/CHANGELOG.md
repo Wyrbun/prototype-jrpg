@@ -4,6 +4,211 @@ How the battle system evolved, including ideas that were tried and changed.
 Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
+## Geldast: the Royal Guard Base (9 Dec)
+
+Through the town's east gate (its guard: "Your squad's in the barracks,
+keeper."). Thiago, 9 Dec: a yard and the barracks inside as its own room;
+the Training Grounds for a drill sergeant's tips and scenery; the Captain,
+Wyr's two squadmates and off-duty Guards; Wyr's own bunk heals, free, no
+save.
+
+- **The yard** (`guard_base.tscn`, `GuardBaseDecor`): the base's own scrap
+  wall and gate (the Kingdom's banners), a flagpole, the **command post**
+  (a red container office, a map desk under an awning: **the Captain**,
+  two lines the first time, one after), **the barracks** (an old half-round
+  hangar of ribbed sheet, its door into the barracks room), and **the
+  Training Grounds**: a ring of half-buried tyres, dummies of stacked tyres
+  and car seats, a rack of wooden swords, recruits drilling in pairs and at
+  the dummies (a sword drill, looping). **Sergeant Brask** (a boar, Wyr's
+  old drill sergeant; `Cast.BRASK`, his own voice) greets Wyr once, then
+  goes over any of eight topics, as often as wanted: the timeline, your
+  turn, timed hits, Arts, reading the enemy, Parry and Defend, the skill
+  triangle, Max AP (in his words, from the tutorial's; the keys named as
+  the player has them). Off-duty Guards by a fire barrel and a sentry at
+  the gate, a line each.
+- **The barracks** (`guard_barracks.tscn`, `BarracksDecor`): the hangar's
+  ribbed vault, bunks, lockers, a stove, lamps. **Wyr's squad**, the pair
+  from the Prologue's road ambush (same looks and voices), named **Corin**
+  (who shouted for help) and **Dace** (who was hurt, "It's not deep"),
+  sat over cards: two lines each the first time, one after; Aurora has a
+  word about Dace. **Wyr's bunk** (the blue blanket, at the west end):
+  "Rest a while" heals HP, free; the pouch and saving stay the Inn's.
+- All the new lines are drafts (`docs/lines-to-review-geldast.md`).
+- Test: `_guard_base` (the doors both ways, the Captain, Brask's topics and
+  keys, the Guards, the drill, the squad, the bunk's rules).
+
+## Geldast, part 4: the shops and the Inn (9 Dec)
+
+- **The shops** (`ShopWindow`): talking to Hedda, Tobin or Mirelle plays
+  their line, then opens their shop. Buy / Sell / Leave on the left; the
+  list with prices in the middle (red when Wyr can't afford it, "Owned"
+  when Wyr has it); on the right Wyr's stats now and with the highlighted
+  item on (up green, down red) and its description; Marks at the top.
+  Bought gear asks "Put it on now?" (an accessory goes in a free slot).
+  Each shop buys back only its own kind, for **half the price**, never
+  what's worn, never the Guard's issue gear (no price).
+- **The stock** (Thiago, 9 Dec, as drafted; descriptions are drafts):
+  Hedda: Rebar Blade (Str +3) 280, Springsteel Sword (Str +5, Spd +0.2)
+  520. Tobin: Signplate Mail (Def +3, Res +1) 240, Door-Panel Plate (Def
+  +6, HP +15, Spd -0.2) 480. Mirelle: Bottle-Cap Charm (Luck +2) 120,
+  Glass-Bead Bracelet (Res +3) 200, Watch-Face Pendant (Spd +0.3) 220,
+  Somebody's Key (HP +15) 260. The Prologue's finds sell too: Salvaged
+  Plating 180, Miner's Token 150 (priced 360 / 300).
+- **The Inn**, The Sleeping Engine: Pell's line, then **Stay the night (30
+  Marks)** (the screen goes dark a moment; HP healed, the pouch refilled to
+  a full kit, **AP untouched**; a lost fight comes back to the inn), **Sign
+  the book (save)** (the three slots, free), or Nothing. Too few Marks:
+  Pell says so (draft) and asks again. Pell counts as a save point, so the
+  menu's Save works standing at her.
+- Tests: `_shops` (prices, buying, refusals, putting it on, selling rules,
+  the night, the book); `_geldast` leaves the shops it opens.
+
+## Geldast, part 3: the goodbye and the Journal (9 Dec)
+
+- **The goodbye at the Academy's door** (Thiago, 9 Dec: right after the
+  audience, so the Journal can't be missed): the Captain and the machine
+  gone, Albert and Merlowe wait by the Academy's door with packs on their
+  backs. The lines from the design (Merlowe: "There's our keeper..."; the
+  notebook, "I've ruled the pages for you"; Merlowe's Potions, "For when
+  the reports get exciting"; "Come back, Wyr. That's the whole request").
+  **"Received the Journal."** and **"Received 3 Potions."** The door
+  swings open, they go in, it shuts; Aurora: "I'll miss them. ...Is that
+  strange?" (flag `geldast_goodbye`). Talking to the shut door afterwards:
+  an Aurora line (draft).
+- **The Journal** (`Journal`; a page in the field menu, its row under
+  Status once Wyr has it, flag `journal`). Three tabs, Left / Right; Up /
+  Down for the entries, the picked one's words on the right:
+  - **Goals:** what to do now, from the story flags (before the audience:
+    to the Castle; after: south to the Fields, the shops and the Inn, the
+    Harbor closed).
+  - **Reports** for the Queen: one per ruin, in Wyr's plain words, added as
+    each ruin is done. The first: the Coal Mines of Geldast.
+  - **Story so far:** Albert's notes, a little dry, one per chapter
+    reached (eight so far, the coal mines to Geldast).
+  All the Journal's words are drafts for review
+  (`docs/lines-to-review-geldast.md`).
+- The menu's rows are a little closer together (46 px apart, was 52) so
+  eleven fit.
+- Tests: `_journal` (the tabs, entries unlocking with the story, goals
+  changing, the row only once owned, the page's keys); `_castle` checks
+  the goodbye, the Journal and the Potions, the door shut after;
+  `_field_menu` and `_menu_repeat` follow the new rows.
+
+## Geldast: Tobin and his shell; no narration in the audience (9 Dec)
+
+- **The armadillo's shell** (Thiago, 9 Dec): a dome of plates on the back,
+  over the clothes, bands across it following its curve, a rim at the
+  bottom (`Npc._shell`). **Tobin** now stands at his containers with his
+  approved line ("Yes, I've heard it. No, I can't sell you mine."), his own
+  voice.
+- **The shopkeepers face the street** (they had their backs to it), and
+  Mirelle stands behind her table (she was inside it).
+- **The audience's two narration lines are cut** (Thiago, 9 Dec): no "(A
+  murmur runs round the court.)" or "(The cursor stops blinking.
+  Silence.)" in the box. The court's murmur is shown instead (the guards
+  turn to look at the machine, a pause), and the silence after the screen
+  stops is held longer.
+- Tests: `_castle` checks no narration lines; `_geldast` checks Tobin's
+  line, the species, and that every keeper faces the street; `_npc` the
+  shell.
+
+## Geldast, part 2: the Castle and the audience (9 Dec)
+
+- **The throne room** (`castle_throne.tscn`, `CastleDecor`): the top floor
+  of the half-buried Ancient tower, its own top broken off and open to the
+  sky. Windows all round (some panes gone, steel ribs over the broken
+  edge), the Kingdom's banners, a carpet up to a two-step dais and two
+  thrones (old high-backed seats, draped), guards along the walls, the
+  Academy's door in the west wall (shut till the next part). A glass panel
+  in the floor looks down the tower: floors dropping away into the dark, a
+  lamp here and there. The hangings use a muted royal blue.
+- The town's **north gate** now leads up to the Castle; the throne room's
+  stair door leads back down.
+- **The audience** (plays once, sets `geldast_audience`; the script
+  Thiago approved, `claude/geldast-audience-script.md`): the Captain
+  presents Wyr; Albert and Merlowe wheel in the Academy's machine (a
+  salvaged screen in a wooden case, mismatched keys, a hand-cranked
+  generator); a cable to the core, Merlowe cranks, the screen flickers
+  green. **Aurora's lines are typed on the screen** (Thiago: typed words,
+  not balloons), letter by letter in a monospaced green, a cursor blinking;
+  Confirm moves on as with any line (`CutsceneUI.off_screen`: the line runs
+  as usual but isn't drawn in the box). The vault: the core goes into the
+  Academy's padded case, its light out, the screen stops mid-word ("WYR, I
+  CAN'T SE"); back on the bracer, "THERE YOU ARE." The split, the King
+  makes Wyr her keeper, the purse (**400 Marks**, "Received 400 Marks."),
+  the transport promised. Afterwards the Captain, the scholars and the
+  machine are gone (their goodbye at the Academy's door is part 3), the
+  King and Queen stay on their thrones with a line each (draft).
+- **New species** for named people only (`Npc.NAMED_SPECIES`, never picked
+  at random so no random townsperson's look changes): **lion** (a mane,
+  a tufted tail), **snow leopard** (pale, spotted, a thick tail),
+  **armadillo** (a long snout, a banded plate and tail), **fennec** (huge
+  ears). Mirelle is a fennec now. **King Aldric** (`Cast.KING`, an old lion
+  in a crown) and **Queen Isolde** (`Cast.QUEEN`, a snow leopard with a
+  circlet). New hats: crown, circlet. Voices: aldric, isolde, screen.
+- Tests: `_castle` (the door up, the whole audience and its screen lines
+  typed on the machine and not in the box, the core off and back on, the
+  purse, nothing about Pandora, no replay); `_npc` and `_face` build the
+  new species too.
+
+## Geldast Castle Town, part 1: the town and the arrival (9 Dec)
+
+The first part of Geldast (the design: `claude/geldast-design.md` in the
+project), reachable only from **Chapter Select** for now ("Geldast: the
+Castle Town"; the Prologue's end card still goes to the title, Thiago 9 Dec:
+not ready for external play-tests).
+
+- **The town** (`geldast_town.tscn`, `GeldastDecor`): built from the
+  Ancients' leftovers. The main street north (the Castle road) to south (the
+  gate to the Southern Fields), the cross street west (the Harbor) to east
+  (the Royal Guard Base); a plaza with the old-tyre well, benches and the
+  crane with its working platform. The shops: Hedda's weapons in a city bus
+  (forge at the back), Tobin's armour in two stacked containers with a
+  hand-cranked lift, Mirelle's charms in a car with its boot open, Pell's inn
+  The Sleeping Engine in three train carriages. Houses in a plane's halves
+  and in containers, car shopfronts, a ruined wall as a house's back. A town
+  wall of sheet metal and car hulls. Beyond the north wall, the Castle: an
+  Ancient tower sunk to its middle floors, its top broken off, the
+  Kingdom's banners over its glass.
+- **The arrival** (plays once, flag `geldast_arrival`): the transport rolls
+  in through the south gate; Albert, Merlowe, the Captain and Wyr step
+  down; Aurora sees what the town's made of; the tower; the Captain sends
+  them north. Then the three walk ahead and wait at the north gate. Lines
+  drafted for review: `docs/lines-to-review-geldast.md`.
+- **Before the audience** (Thiago, 9 Dec: no wandering far from the
+  objective): invisible walls down the main street, so the only way is
+  north; the keepers and the Harbor are out of reach and quiet. The gates
+  not built yet (Castle, Fields, Guard Base) are barred, their guards say
+  so. Once `geldast_audience` is set (the next part), the walls go and the
+  keepers talk.
+- **People:** Hedda (badger), Mirelle (fennec), Pell (bear) at their shops
+  with their approved lines, Warden Osk (otter) at the Harbor barricade
+  with his three talks and Aurora's line after the slip (once, flag
+  `osk_slipped`); guards at the gates. Tobin waits for the armadillo.
+  New voices: hedda, mirelle, pell, osk.
+- Music: "relief" for now (Thiago picks a town track later).
+- Test: `_geldast` (the arrival's lines and staging, Wyr alone, the street
+  walls hold, the keepers quiet before the audience and talking after,
+  Osk's three talks and the slip once).
+
+## The debriefing: Wyr holds out the bracer (9 Dec)
+
+Aurora's core never comes off Wyr's bracer now (Thiago, 9 Dec: off it she
+goes quiet, which the audience in Geldast will show). So in the fuselage,
+at "Here, sir.", Wyr holds the arm out over the table to show the Captain
+the core on the bracer, instead of unclipping it onto the table; the
+Captain leans in to look at it there, and Wyr lowers the arm after "And you
+walked out of a coal mine with one strapped to your arm." The lines are
+unchanged. (`Debriefing._show_bracer`; the core-on-the-table code is
+gone.) `_debriefing` checks the bracer is held out.
+
+## The Guard's Sword and Plate (9 Dec)
+
+Wyr's starting gear is the **Guard's Sword** and the **Guard's Plate**
+(Thiago, 9 Dec; it was "Imperial", from the old Empire): standard Royal
+Guard issue. The item ids stay `imperial_sword` / `imperial_plate`, so
+saves keep them equipped. `_equipment` checks the names.
+
 ## Penses and Old Minds (9 Dec)
 
 What Aurora is, to Haidran (Thiago, 9 Dec; it was "relic"): the Crown's

@@ -25,10 +25,13 @@ func _initialize():
 	npcs.append(Npc.make(world, {"species": "fox", "child": true}, Vector3(0, 0, 3)))
 	npcs.append(Npc.make(world, {"species": "fox", "height": 1.2, "build": "stout"}, Vector3(2, 0, 3)))
 	digger = Npc.make(world, {"species": "badger", "tool": "pickaxe"}, Vector3(0, 0, 6))
+	for i in Npc.NAMED_SPECIES.size():
+		named.append(Npc.make(world, {"species": Npc.NAMED_SPECIES[i]}, Vector3(i * 1.5, 0, 9)))
 	rat = Actor.make(world, "res://scenes/characters/goblin_fighter.tscn", Vector3(3, 0, 6))
 	Actor.hold(rat, Actor.CROWBAR)
 	lift = IntroSets.elevator()
 	world.add_child(lift)
+var named: Array[Combatant] = []
 func joint(c: Combatant, n: String) -> Node3D:
 	return c.get_node("Body").find_child(n, true, false) as Node3D
 func _process(d) -> bool:
@@ -44,6 +47,13 @@ func _process(d) -> bool:
 					built += 1
 			check(built == Npc.SPECIES.size(), "every species builds, with joints and the animator (%d)" % built)
 			check(joint(npcs[Npc.SPECIES.find("fox")], "Tail") != null, "a fox has a tail joint")
+			var named_built := 0
+			for c in named:
+				if c.anim != null and joint(c, "Head") and joint(c, "Tail") and joint(c, "LegL"):
+					named_built += 1
+			check(named_built == Npc.NAMED_SPECIES.size(), "the named-only species build, with tails (%d)" % named_built)
+			check(named[Npc.NAMED_SPECIES.find("armadillo")].get_node("Body").get_child_count() > 0 and not Npc._shell({"species": "armadillo"}).is_empty() and Npc._shell({"species": "fox"}).is_empty(), "the armadillo has its shell (and nobody else)")
+			check(not Npc.NAMED_SPECIES.any(func(sp): return sp in Npc.SPECIES), "named-only species never picked at random")
 			var child: Combatant = npcs[Npc.SPECIES.size()]
 			var tall: Combatant = npcs[Npc.SPECIES.size() + 1]
 			check(child.get_node("Body").scale.y < 0.7 and joint(child, "Head").scale.y > 1.1, "a child: small, with a bigger head")

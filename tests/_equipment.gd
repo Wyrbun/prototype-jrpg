@@ -22,7 +22,8 @@ func _initialize():
 	FieldScene.fights_on = false
 	FieldState.new_game(FieldScene.PROLOGUE_PARTY, FieldScene.OUTSKIRTS, FieldScene.OUTSKIRTS_ENTRY)
 	check(FieldState.equipped["weapon"] == "imperial_sword" and FieldState.equipped["armour"] == "imperial_plate" and (FieldState.equipped["accessory"] as Array).is_empty(),
-		"a new game: Wyr's Imperial Sword and Plate, no accessory")
+		"a new game: Wyr's Guard's Sword and Plate, no accessory")
+	check(Equipment.ITEMS["imperial_sword"]["name"] == "Guard's Sword" and Equipment.ITEMS["imperial_plate"]["name"] == "Guard's Plate", "named the Guard's Sword and Plate (9 Dec; were Imperial)")
 	check(FieldState.owned == ["imperial_sword", "imperial_plate"], "owned: just those")
 	var before := FieldState.stats_of(0, "knight")
 	check(before == FieldState.stats_of(0, "knight") and Equipment.bonuses(FieldState.equipped)["def"] == 0, "the starting gear adds nothing (the class's own stats)")
@@ -192,7 +193,7 @@ func _process(d):
 			w.slot_index = 1
 			check(w.pick_slot(1) and w.mode == "items", "Armour: what Wyr owns for it")
 			var list := w.choices(rows[1])
-			check(list.has("salvaged_plating") and list.has("imperial_plate"), "the Imperial Plate and the Salvaged Plating")
+			check(list.has("salvaged_plating") and list.has("imperial_plate"), "the Guard's Plate and the Salvaged Plating")
 			var k := list.find("salvaged_plating")
 			var preview := w.stats_with(rows[1], "salvaged_plating")
 			check(int(preview["def"]) == int(FieldState.stats_of(0, "knight")["def"]) + 4 and FieldState.equipped["armour"] == "imperial_plate",

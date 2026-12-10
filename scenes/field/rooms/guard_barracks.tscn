@@ -1,0 +1,53 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/field/barracks_decor.gd" id="2_decor"]
+[ext_resource type="Script" path="res://scripts/field/field_door.gd" id="3_door"]
+
+[sub_resource type="BoxShape3D" id="Shape_Door_yard"]
+size = Vector3(1.8, 3, 0.6)
+
+[node name="GuardBarracks" type="Node3D"]
+script = ExtResource("1_room")
+room_name = "Geldast Royal Guard Base"
+sub_name = "The Barracks"
+battle_area = Rect2(-6, -6, 12, 12)
+ambient = Color(0.64, 0.63, 0.6, 1)
+ambient_energy = 0.6
+dungeon = false
+music = "relief"
+ground = "grass"
+camera_yaw = 0
+camera_pitch = 44
+camera_distance = 9
+background = Color(0.1, 0.1, 0.12, 1)
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("2_decor")
+
+[node name="Floor" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0, -0.25, 0)
+use_collision = true
+visible = false
+size = Vector3(18, 0.5, 12)
+
+[node name="from_yard" type="Marker3D" parent="Entries"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.9)
+
+[node name="Door_yard" type="Area3D" parent="Doors"]
+position = Vector3(0, 1.5, 4.3)
+script = ExtResource("3_door")
+to_room = "res://scenes/field/rooms/guard_base.tscn"
+to_entry = "from_barracks"
+label = "out to the yard"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_yard"]
+shape = SubResource("Shape_Door_yard")

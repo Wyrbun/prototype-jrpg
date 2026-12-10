@@ -4,7 +4,7 @@ extends Node
 ## claude/prologue-debriefing-script.md in the project): the morning after
 ## the camp night. Wyr walks to the Captain's fuselage and tells it all
 ## again, from the start, while the memory panels (DebriefPanels) slide in
-## over the scene; shows him Aurora's core; asks him what they want to know
+## over the scene; holds out the bracer to show him Aurora's core; asks him what they want to know
 ## (each question once, or "That's all"); then the transport comes and they
 ## ride for Geldast. End card.
 ##
@@ -84,7 +84,6 @@ var f: FieldScene
 var inside: Node3D
 var wyr: Combatant
 var captain: Combatant
-var core: Node3D
 var panel_layer: CanvasLayer
 var panels: Array = []
 var engine: AudioStreamPlayer
@@ -292,13 +291,14 @@ func _in_the_fuselage() -> void:
 	await _telling()
 	await _say("Captain", "...And this Aurora. Where is she now?", "stern")
 	await _say("Wyr", "Here, sir.")
-	await _unclip()
+	await _show_bracer(true)
 	await _say("Aurora", "Gently, please.")
 	await _lean_in()
 	await _say("Captain", "I've seen this before. Not this one. A drawing of one, in the old records at Geldast.")
 	await _say("Captain", "The scholars call them Penses: things the Ancients made that think. Everyone else says Old Minds. The Kingdom's been looking for one for as long as there's been a Kingdom.")
 	_lean_in(false)
 	await _say("Captain", "And you walked out of a coal mine with one strapped to your arm.", "surprised")
+	_show_bracer(false)
 	await _say("Aurora", "He's taking this better than your friends did.")
 	await _say("Captain", "This goes to the King and Queen. Today. I've called a transport; it'll be here within the hour.", "stern")
 	_shot(Vector3(0.9, 2.1, 1.9), Vector3(-0.1, 1.6, -2.2), 1.0)
@@ -307,7 +307,6 @@ func _in_the_fuselage() -> void:
 	await _say("Captain", "Then get your things. And soldier...")
 	await _say("Captain", "Keep her safe. Until she's in the Crown's hands, she's in yours.", "stern")
 	await _hunters()
-	await _clip_back()
 	await get_tree().create_timer(0.6).timeout
 	await f._fade_to(1.0)
 	f.talk_ui.clear()
@@ -386,55 +385,50 @@ func _telling() -> void:
 	await get_tree().create_timer(0.7).timeout
 
 
-## The core off Wyr's bracer and onto the table, its light pulsing slow.
-func _unclip() -> void:
-	Actor.gesture(wyr, Actor.TALK)
-	await get_tree().create_timer(0.45).timeout
-	_bracer_core(false)
-	core = Props.node(inside, DebriefSets.CORE_SPOT)
-	core.name = "AuroraCore"
-	Props.cyl(core, 0.07, 0.07, 0.05, Vector3(0, 0.025, 0), WyrGear.CORE, Vector3.ZERO, 8)
-	Props.cyl(core, 0.09, 0.09, 0.02, Vector3(0, 0.01, 0), WyrGear.BRACER, Vector3.ZERO, 8)
-	var glow := OmniLight3D.new()
-	glow.light_color = WyrGear.CORE
-	glow.omni_range = 1.6
-	glow.position = Vector3(0, 0.2, 0)
-	core.add_child(glow)
-	var pulse := glow.create_tween().set_loops()
-	pulse.tween_property(glow, "light_energy", 0.9, 1.3).set_trans(Tween.TRANS_SINE)
-	pulse.tween_property(glow, "light_energy", 0.3, 1.3).set_trans(Tween.TRANS_SINE)
-	_shot(Vector3(-0.9, 1.9, 0.6), DebriefSets.CORE_SPOT + Vector3(0.1, 0.1, -0.4), 0.8)
-	await get_tree().create_timer(0.9).timeout
+## (Thiago, 9 Dec) Wyr shows the Captain Aurora's core by holding the arm
+## out, the core still on the bracer: off it she goes quiet (the audience
+## shows why), so it never comes off. `on` false: the arm back down.
+const SHOW_ARM := {"ArmL": Vector3(-78, 0, 8), "ForearmL": Vector3(-18, 0, 0), "Head": Vector3(14, 0, 0)}
+## (Tests) Whether Wyr held the bracer out.
+var showed_bracer := false
 
 
-## And back onto the bracer.
-func _clip_back() -> void:
-	Actor.gesture(wyr, Actor.TALK)
-	await get_tree().create_timer(0.45).timeout
-	if is_instance_valid(core):
-		core.queue_free()
-	core = null
-	_bracer_core(true)
-
-
-func _bracer_core(on: bool) -> void:
-	var holder := wyr.find_child("AuroraBracer", true, false)
-	if holder == null:
+func _show_bracer(on: bool) -> void:
+	if wyr.anim == null:
 		return
-	for c in holder.get_children():
-		if c is MeshInstance3D and (c as MeshInstance3D).mesh is CylinderMesh:
-			(c as MeshInstance3D).visible = on
-		elif c is OmniLight3D:
-			(c as OmniLight3D).visible = on
+	var from := {}
+	for k in SHOW_ARM:
+		from[k] = wyr.anim.extra.get(k, Vector3.ZERO)
+	var t := wyr.create_tween()
+	t.tween_method(func(w: float) -> void:
+		if not is_instance_valid(wyr):
+			return
+		for k in SHOW_ARM:
+			wyr.anim.extra[k] = (from[k] as Vector3).lerp(SHOW_ARM[k] if on else Vector3.ZERO, w)
+		if not on and w >= 1.0:
+			for k in SHOW_ARM:
+				wyr.anim.extra.erase(k), 0.0, 1.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if on:
+		showed_bracer = true
+		_shot(Vector3(-1.15, 2.0, 1.05), DebriefSets.CORE_SPOT + Vector3(0.1, 0.25, -0.5), 0.8)
+		await t.finished
+		await get_tree().create_timer(0.5).timeout
 
 
-## The Captain leans in over the table for a long look (or straightens).
+## Where the core is now: on Wyr's bracer.
+func _core_at() -> Vector3:
+	var holder := wyr.find_child("AuroraBracer", true, false) as Node3D
+	return holder.global_position if holder else inside.to_global(DebriefSets.CORE_SPOT)
+
+
+## The Captain leans in over the table for a long look at the core on
+## Wyr's arm (or straightens).
 func _lean_in(on := true) -> void:
 	var t := captain.create_tween()
 	t.tween_property(captain, "position:z", DebriefSets.CAPTAIN_AT.z + (0.35 if on else 0.0), 0.8).set_trans(Tween.TRANS_SINE)
 	if Face.of(captain):
 		if on:
-			Face.of(captain).look_at_point(inside.to_global(DebriefSets.CORE_SPOT))
+			Face.of(captain).look_at_point(_core_at())
 		else:
 			Face.of(captain).look_ahead()
 	if on:

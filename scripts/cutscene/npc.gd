@@ -31,6 +31,11 @@ extends RefCounted
 
 const SPECIES := ["rabbit", "bear", "goat", "squirrel", "wolf", "turtle", "rat", "lizard", "boar", "hyena",
 		"raccoon", "fox", "cat", "dog", "mouse", "deer", "horse", "badger", "otter", "owl", "mole", "sheep"]
+## Species for named people only, never picked at random (adding them to
+## SPECIES would change every random townsperson's look). Geldast (9 Dec):
+## King Aldric the lion, Queen Isolde the snow leopard, Tobin the
+## armadillo, Mirelle the fennec.
+const NAMED_SPECIES := ["lion", "snow_leopard", "armadillo", "fennec"]
 const OUTFITS := ["tunic", "apron", "overalls", "robe", "cloak", "hoodie", "vest"]
 ## Outfits for those in service (not picked at random for townsfolk).
 const UNIFORMS := ["armor", "coat"]
@@ -70,7 +75,15 @@ const COATS := {
 	"owl": [Color(0.55, 0.45, 0.34), Color(0.84, 0.78, 0.66)],
 	"mole": [Color(0.24, 0.22, 0.24), Color(0.85, 0.6, 0.62)],
 	"sheep": [Color(0.3, 0.28, 0.27), Color(0.9, 0.88, 0.82)],
+	"lion": [Color(0.68, 0.55, 0.36), Color(0.88, 0.8, 0.64)],
+	"snow_leopard": [Color(0.78, 0.78, 0.76), Color(0.93, 0.93, 0.91)],
+	"armadillo": [Color(0.6, 0.52, 0.45), Color(0.78, 0.7, 0.62)],
+	"fennec": [Color(0.86, 0.74, 0.55), Color(0.95, 0.9, 0.82)],
 }
+## The lion's mane, the snow leopard's spots, the armadillo's bands.
+const MANE := Color(0.46, 0.33, 0.2)
+const SPOTS := Color(0.34, 0.34, 0.36)
+const BANDS := Color(0.48, 0.42, 0.36)
 ## Muted cloth colours.
 const CLOTHS := [Color(0.45, 0.38, 0.3), Color(0.38, 0.42, 0.36), Color(0.36, 0.38, 0.45), Color(0.5, 0.36, 0.32),
 		Color(0.55, 0.5, 0.4), Color(0.32, 0.32, 0.34), Color(0.48, 0.44, 0.48), Color(0.4, 0.46, 0.5),
@@ -356,6 +369,7 @@ static func _build(c: Combatant, look: Dictionary, animate := true) -> void:
 		]
 	parts += _hat(look)
 	parts += _tail(look)
+	parts += _shell(look)
 	parts += _carried(look)
 	if bool(look.get("wounded", false)):
 		var blood := Color(0.5, 0.12, 0.1)
@@ -521,6 +535,59 @@ static func _head(look: Dictionary) -> Array:
 				["ball", 0.04, 5, Vector3(0, 0.58, -0.31), Vector3.ZERO, PINK.darkened(0.1)],
 			]
 			eye = DARK.lightened(0.05)
+		"lion":
+			eye = Color(0.62, 0.45, 0.16)
+			var mane: Color = look.get("mane", MANE)
+			parts += [
+				# The mane: a ring behind the face, fuller on top and at the chin.
+				["cyl", 0.27, 0.27, 0.2, 10, Vector3(0, 0.71, 0.05), Vector3(90, 0, 0), mane],
+				["ball", 0.2, 6, Vector3(0, 0.82, 0.08), Vector3.ZERO, mane],
+				["box", Vector3(0.26, 0.16, 0.16), Vector3(0, 0.5, 0.02), Vector3.ZERO, mane],
+				["box", Vector3(0.14, 0.1, 0.12), Vector3(0, 0.57, -0.19), Vector3.ZERO, light],
+				["box", Vector3(0.06, 0.04, 0.03), Vector3(0, 0.61, -0.255), Vector3.ZERO, BLACK.lightened(0.15)],
+				["cyl", 0.05, 0.05, 0.03, 6, Vector3(-0.13, 0.88, -0.02), Vector3(90, 0, 0), fur],
+				["cyl", 0.05, 0.05, 0.03, 6, Vector3(0.13, 0.88, -0.02), Vector3(90, 0, 0), fur],
+			]
+		"snow_leopard":
+			eye = Color(0.55, 0.65, 0.68)
+			var spot: Color = look.get("spots", SPOTS)
+			parts += [
+				["box", Vector3(0.12, 0.08, 0.08), Vector3(0, 0.57, -0.17), Vector3.ZERO, light],
+				["box", Vector3(0.04, 0.03, 0.02), Vector3(0, 0.6, -0.215), Vector3.ZERO, PINK.darkened(0.2)],
+				["cyl", 0.045, 0.05, 0.05, 6, Vector3(-0.12, 0.88, 0.0), Vector3(0, 0, 18), fur],
+				["cyl", 0.045, 0.05, 0.05, 6, Vector3(0.12, 0.88, 0.0), Vector3(0, 0, -18), fur],
+				["box", Vector3(0.04, 0.04, 0.02), Vector3(-0.1, 0.8, -0.15), Vector3.ZERO, spot],
+				["box", Vector3(0.035, 0.035, 0.02), Vector3(0.11, 0.82, -0.14), Vector3.ZERO, spot],
+				["box", Vector3(0.04, 0.035, 0.02), Vector3(0.0, 0.88, -0.13), Vector3.ZERO, spot],
+				["box", Vector3(0.02, 0.04, 0.04), Vector3(-0.165, 0.72, -0.04), Vector3.ZERO, spot],
+				["box", Vector3(0.02, 0.04, 0.04), Vector3(0.165, 0.7, -0.02), Vector3.ZERO, spot],
+				["box", Vector3(0.16, 0.008, 0.008), Vector3(-0.12, 0.57, -0.19), Vector3(0, 0, 8), light.lightened(0.3)],
+				["box", Vector3(0.16, 0.008, 0.008), Vector3(0.12, 0.57, -0.19), Vector3(0, 0, -8), light.lightened(0.3)],
+			]
+		"armadillo":
+			var band: Color = look.get("bands", BANDS)
+			parts += [
+				# A long narrow snout, little upright ears, a banded plate on top.
+				["cyl", 0.035, 0.07, 0.22, 6, Vector3(0, 0.58, -0.24), Vector3(-80, 0, 0), light],
+				["box", Vector3(0.05, 0.035, 0.03), Vector3(0, 0.6, -0.355), Vector3.ZERO, BLACK.lightened(0.1)],
+				["box", Vector3(0.05, 0.12, 0.04), Vector3(-0.1, 0.92, 0.04), Vector3(0, 0, 12), fur],
+				["box", Vector3(0.05, 0.12, 0.04), Vector3(0.1, 0.92, 0.04), Vector3(0, 0, -12), fur],
+				["oval", Vector3(0.15, 0.06, 0.15), 8, Vector3(0, 0.88, -0.02), Vector3.ZERO, band],
+				["box", Vector3(0.24, 0.015, 0.02), Vector3(0, 0.9, -0.08), Vector3.ZERO, band.darkened(0.25)],
+				["box", Vector3(0.26, 0.015, 0.02), Vector3(0, 0.91, 0.0), Vector3.ZERO, band.darkened(0.25)],
+				["box", Vector3(0.24, 0.015, 0.02), Vector3(0, 0.9, 0.08), Vector3.ZERO, band.darkened(0.25)],
+			]
+		"fennec":
+			eye = Color(0.3, 0.22, 0.14)
+			parts += [
+				["box", Vector3(0.1, 0.08, 0.17), Vector3(0, 0.56, -0.2), Vector3(4, 0, 0), light],
+				["box", Vector3(0.045, 0.035, 0.03), Vector3(0, 0.58, -0.29), Vector3.ZERO, BLACK],
+				# The ears: huge.
+				["cyl", 0.0, 0.11, 0.36, 4, Vector3(-0.16, 1.0, 0.02), Vector3(0, 0, 24), fur],
+				["cyl", 0.0, 0.11, 0.36, 4, Vector3(0.16, 1.0, 0.02), Vector3(0, 0, -24), fur],
+				["cyl", 0.0, 0.07, 0.26, 4, Vector3(-0.155, 0.98, -0.02), Vector3(0, 0, 24), light],
+				["cyl", 0.0, 0.07, 0.26, 4, Vector3(0.155, 0.98, -0.02), Vector3(0, 0, -24), light],
+			]
 		"sheep":
 			var wool: Color = look.get("wool", Color(0.9, 0.88, 0.82))
 			parts += [
@@ -583,6 +650,20 @@ static func _hat(look: Dictionary) -> Array:
 				["box", Vector3(0.04, 0.16, 0.12), Vector3(0.17, 0.64, -0.02), Vector3.ZERO, STEEL.darkened(0.08)],
 				["box", Vector3(0.04, 0.06, 0.34), Vector3(0, 0.96, 0.0), Vector3.ZERO, look["cloth"]],
 			]
+		"crown":
+			# (Up on top of a lion's mane.)
+			var y := 0.88 + (0.13 if String(look.get("species", "")) == "lion" else 0.0)
+			var parts := [["cyl", 0.17, 0.17, 0.07, 8, Vector3(0, y, 0.0), Vector3.ZERO, GOLD]]
+			for k in 6:
+				var a := k * TAU / 6.0
+				parts.append(["cyl", 0.0, 0.035, 0.09, 4, Vector3(sin(a) * 0.16, y + 0.08, cos(a) * 0.16), Vector3.ZERO, GOLD])
+			parts.append(["box", Vector3(0.04, 0.04, 0.02), Vector3(0, y, -0.172), Vector3(0, 0, 45), Color(0.4, 0.5, 0.6)])
+			return parts
+		"circlet":
+			return [
+				["cyl", 0.168, 0.168, 0.025, 8, Vector3(0, 0.84, 0.0), Vector3.ZERO, GOLD],
+				["box", Vector3(0.035, 0.035, 0.02), Vector3(0, 0.85, -0.168), Vector3(0, 0, 45), Color(0.55, 0.7, 0.8)],
+			]
 		"headscarf":
 			return [
 				["oval", Vector3(0.18, 0.11, 0.19), 8, Vector3(0, 0.84, 0.01), Vector3.ZERO, cloth2],
@@ -615,6 +696,21 @@ static func _tail(look: Dictionary) -> Array:
 		"raccoon":
 			tail = [["cyl", 0.05, 0.09, 0.45, 6, Vector3(0, -0.4, 0.38), Vector3(-50, 0, 0), fur],
 					["cyl", 0.07, 0.07, 0.06, 6, Vector3(0, -0.45, 0.45), Vector3(-50, 0, 0), DARK]]
+		"lion":
+			tail = [["cyl", 0.02, 0.035, 0.6, 5, Vector3(0, -0.5, 0.42), Vector3(-55, 0, 0), fur],
+					["ball", 0.06, 5, Vector3(0, -0.76, 0.62), Vector3.ZERO, look.get("mane", MANE)]]
+		"snow_leopard":
+			tail = [["cyl", 0.06, 0.07, 0.7, 6, Vector3(0, -0.55, 0.46), Vector3(-55, 0, 0), fur],
+					["cyl", 0.065, 0.075, 0.06, 6, Vector3(0, -0.45, 0.39), Vector3(-55, 0, 0), look.get("spots", SPOTS)],
+					["cyl", 0.06, 0.07, 0.06, 6, Vector3(0, -0.7, 0.56), Vector3(-55, 0, 0), look.get("spots", SPOTS)]]
+		"armadillo":
+			var band: Color = look.get("bands", BANDS)
+			tail = [["cyl", 0.015, 0.06, 0.42, 6, Vector3(0, -0.42, 0.38), Vector3(-55, 0, 0), band]]
+			for k in 3:
+				tail.append(["cyl", 0.065 - k * 0.012, 0.065 - k * 0.012, 0.025, 6, Vector3(0, -0.3 - k * 0.09, 0.3 + k * 0.065), Vector3(-55, 0, 0), band.darkened(0.25)])
+		"fennec":
+			tail = [["cyl", 0.04, 0.12, 0.46, 6, Vector3(0, -0.4, 0.42), Vector3(-60, 0, 0), fur],
+					["cyl", 0.0, 0.05, 0.12, 6, Vector3(0, -0.55, 0.62), Vector3(-60, 0, 0), DARK]]
 		"sheep":
 			tail = [["ball", 0.08, 5, Vector3(0, -0.3, 0.3), Vector3.ZERO, look.get("wool", Color(0.9, 0.88, 0.82))]]
 		"owl":
@@ -622,6 +718,25 @@ static func _tail(look: Dictionary) -> Array:
 	if tail.is_empty():
 		return []
 	return [["joint", "Tail", Vector3(0, -0.3, 0.24), tail]]
+
+
+## The armadillo's shell (Thiago, 9 Dec: Tobin's, on his back over his
+## clothes): a dome of plates with bands across it, a rim at the bottom.
+static func _shell(look: Dictionary) -> Array:
+	if String(look["species"]) != "armadillo":
+		return []
+	var band: Color = look.get("bands", BANDS)
+	var parts: Array = [
+		["oval", Vector3(0.36, 0.4, 0.18), 10, Vector3(0, 0.1, 0.2), Vector3.ZERO, band],
+		["box", Vector3(0.56, 0.05, 0.14), Vector3(0, -0.27, 0.26), Vector3.ZERO, band.darkened(0.2)],
+	]
+	# Bands across the dome, each as wide and as far out as the dome is there.
+	for k in 5:
+		var y := -0.16 + k * 0.11
+		var f := sqrt(maxf(0.0, 1.0 - pow((y - 0.1) / 0.4, 2.0)))
+		parts.append(["box", Vector3(0.6 * f, 0.03, 0.05), Vector3(0, y, 0.2 + 0.17 * f),
+				Vector3(-(y - 0.1) * 90.0, 0, 0), band.darkened(0.3)])
+	return parts
 
 
 ## A held tool: [rotation at the wrist, parts]. Its handle runs along the

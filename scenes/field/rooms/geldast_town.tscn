@@ -1,0 +1,75 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/field/geldast_decor.gd" id="2_decor"]
+[ext_resource type="Script" path="res://scripts/field/field_door.gd" id="3_door"]
+
+[sub_resource type="BoxShape3D" id="Shape_Door_base"]
+size = Vector3(0.6, 3, 5)
+
+[sub_resource type="BoxShape3D" id="Shape_Door_castle"]
+size = Vector3(5, 3, 0.6)
+
+[node name="GeldastTown" type="Node3D"]
+script = ExtResource("1_room")
+room_name = "Geldast"
+sub_name = "Castle Town"
+battle_area = Rect2(-10, -10, 20, 20)
+ambient = Color(0.64, 0.63, 0.6, 1)
+ambient_energy = 0.75
+dungeon = false
+music = "relief"
+ground = "grass"
+camera_yaw = 0
+camera_pitch = 42
+camera_distance = 13
+background = Color(0.58, 0.62, 0.64, 1)
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("2_decor")
+
+[node name="Floor" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0, -0.25, 0)
+use_collision = true
+visible = false
+size = Vector3(64, 0.5, 64)
+
+[node name="from_transport" type="Marker3D" parent="Entries"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0, 20.4)
+
+[node name="from_inn" type="Marker3D" parent="Entries"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -4.8, 0, 9.4)
+
+[node name="from_base" type="Marker3D" parent="Entries"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 25.5, 0, 0)
+
+[node name="from_castle" type="Marker3D" parent="Entries"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -25)
+
+[node name="Door_castle" type="Area3D" parent="Doors"]
+position = Vector3(0, 1.5, -27.9)
+script = ExtResource("3_door")
+to_room = "res://scenes/field/rooms/castle_throne.tscn"
+to_entry = "from_town"
+label = "up to the Castle"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_castle"]
+shape = SubResource("Shape_Door_castle")
+
+[node name="Door_base" type="Area3D" parent="Doors"]
+position = Vector3(27.9, 1.5, 0)
+script = ExtResource("3_door")
+to_room = "res://scenes/field/rooms/guard_base.tscn"
+to_entry = "from_town"
+label = "to the Guard Base"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_base"]
+shape = SubResource("Shape_Door_base")

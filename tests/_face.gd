@@ -23,6 +23,9 @@ func _initialize():
 	root.add_child(world)
 	for i in Npc.SPECIES.size():
 		all.append(Npc.make(world, {"species": Npc.SPECIES[i]}, Vector3(i * 1.2, 0, -6), 0.0))
+	# The named-only species too (Geldast, 9 Dec).
+	for i in Npc.NAMED_SPECIES.size():
+		all.append(Npc.make(world, {"species": Npc.NAMED_SPECIES[i]}, Vector3(i * 1.2, 0, -9), 0.0))
 	fox = Npc.make(world, Cast.ALBERT, Vector3.ZERO, 0.0)
 	wyr = Actor.make(world, "res://scenes/characters/knight.tscn", Vector3(3, 0, 0), 0.0)
 	worker = Npc.make(world, {"species": "badger", "tool": "pickaxe"}, Vector3(-3, 0, 0), 0.0)

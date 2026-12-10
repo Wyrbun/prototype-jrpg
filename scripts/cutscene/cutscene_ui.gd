@@ -53,6 +53,10 @@ var voice := "default"
 var shown := 0.0
 var typing := false
 var waiting := false
+## The words are shown somewhere else (Geldast's audience, 9 Dec: Aurora's
+## lines typed on the Academy machine's green screen), so not drawn here;
+## the typing and waiting run as usual.
+var off_screen := false
 ## 0..1: the bars sliding in.
 var bars := 0.0
 var fade := 1.0
@@ -245,7 +249,9 @@ func _draw() -> void:
 	# A line keeps the form it opened in (Thiago, 6 Dec: a camera sweep
 	# turned the bottom words into a balloon halfway through).
 	_draw_form_check()
-	if text != "" and _form_balloon and _balloon(font):
+	if off_screen:
+		pass
+	elif text != "" and _form_balloon and _balloon(font):
 		pass
 	elif text != "":
 		var font_size := int(clampf(size.y * 0.026, 15.0, 28.0))
