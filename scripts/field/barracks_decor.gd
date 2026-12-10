@@ -122,7 +122,7 @@ func _people() -> void:
 	# The pair from the road (the Prologue's camp: soldier_look 44 and 45).
 	corin = Npc.make(self, Npc.soldier_look(44, {"hat": "none"}), TABLE_AT + Vector3(-1.1, 0, 0), deg_to_rad(-90))
 	dace = Npc.make(self, Npc.soldier_look(45, {"hat": "none"}), TABLE_AT + Vector3(1.1, 0, 0), deg_to_rad(90))
-	corin.name = "Corin"
+	corin.name = "Ciran"
 	dace.name = "Dace"
 	for c in [corin, dace]:
 		Actor.sit(c, true, 0.45)
@@ -146,12 +146,12 @@ func field_enter(f: FieldScene) -> void:
 		c.add_to_group("talkable")
 		c.set_meta("no_turn", true)  # (sat at the table: they turn their heads)
 	corin.set_meta("on_talk", func(ff: FieldScene):
-		if not FieldState.flag("barracks_corin"):
-			FieldState.set_flag("barracks_corin")
-			await ff.say("Corin", "Wyr! They said you met the King. The actual King!", "soldier2", corin, "happy")
-			await ff.say("Corin", "Did anyone say anything about the road? We never did catch who jumped us.", "soldier2", corin, "worried")
+		if not FieldState.flag("barracks_ciran"):
+			FieldState.set_flag("barracks_ciran")
+			await ff.say("Ciran", "Wyr! They said you met the King. The actual King!", "soldier2", corin, "happy")
+			await ff.say("Ciran", "Did anyone say anything about the road? We never did catch who jumped us.", "soldier2", corin, "worried")
 		else:
-			await ff.say("Corin", "Sit in, if you want. Dace cheats, so watch the deck.", "soldier2", corin))
+			await ff.say("Ciran", "Sit in, if you want. Dace cheats, so watch the deck.", "soldier2", corin))
 	dace.set_meta("on_talk", func(ff: FieldScene):
 		if not FieldState.flag("barracks_dace"):
 			FieldState.set_flag("barracks_dace")
@@ -161,7 +161,7 @@ func field_enter(f: FieldScene) -> void:
 		else:
 			await ff.say("Dace", "I do not cheat. I win creatively.", "wounded", dace))
 	bunk.add_to_group("talkable")
-	bunk.set_meta("examine", "Rest")
+	bunk.set_meta("examine", true)
 	bunk.set_meta("on_talk", func(ff: FieldScene):
 		await rest_in_bunk(ff))
 

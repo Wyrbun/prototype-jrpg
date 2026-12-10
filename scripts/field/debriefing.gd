@@ -39,13 +39,13 @@ const SCHOLARS_WAIT := [Vector3(6.2, 0, 7.4), Vector3(7.2, 0, 7.0)]
 ## "Aurora" by name, the rest is the Captain.
 const QUESTIONS := {
 	"What are the ruins?": [
-		["Captain", "Every kingdom on Haidran grew up around something the Ancients left behind. Geldast grew up around a buried city we've never found the bottom of."],
+		["Captain", "Every kingdom on Haidran grew up around something the Architects left behind. Geldast grew up around a buried city we've never found the bottom of."],
 		["Captain", "The mine's diggers broke into a piece of it two weeks ago. That's why we're here. Not for coal."],
 		["Captain", "Most ruins are empty. Picked clean, or never anything worth taking. The ones that still have power... those are the ones people don't come back from.", "stern"],
 		["Aurora", "He's right to be careful. Not all of them are asleep."],
 	],
 	"Why were Albert and Merlowe with me?": [
-		["Captain", "They're the Crown's scholars, from the Academy at Geldast. Every find of Ancient work gets a pair of them, to judge what it is and what it's worth."],
+		["Captain", "They're the Crown's scholars, from the Academy at Geldast. Every find of the Architects' work gets a pair of them, to judge what it is and what it's worth."],
 		["Captain", "You were their escort. A light job, I thought. Watch two scholars poke at old walls for a week."],
 		["Captain", "They wrote to the Academy last night. Pages of it. Mostly about you."],
 		["Wyr", "...About me?", "surprised"],
@@ -53,7 +53,7 @@ const QUESTIONS := {
 	],
 	"What is she? An Old Mind?": [
 		["Captain", "I know what the records say, and the records say very little. That they speak. That they remember the world before."],
-		["Captain", "That's why the Crown wants one. Whatever the Ancients knew, she might still know it."],
+		["Captain", "That's why the Crown wants one. Whatever the Architects knew, she might still know it."],
 		["Wyr", "She says parts of her memory are missing.", "worried"],
 		["Captain", "Then the King and Queen will want to know where the rest of it went.", "stern"],
 		["Aurora", "So would I."],
@@ -281,7 +281,7 @@ func _in_the_fuselage() -> void:
 	turn.tween_property(wyr, "rotation:y", 0.0, 0.3)
 	await turn.finished
 	_shot(Vector3(0.9, 2.1, 1.9), Vector3(-0.1, 1.6, -2.2), 1.0)
-	await _say("Captain", "Close the door. Sit, if you like. I won't.")
+	await _say("Captain", "Close the door. ...Well. Here you are.")
 	await _shut_door()
 	await _say("Captain", "From the start, soldier. Leave nothing out.", "stern")
 	await _say("Wyr", "Yes, sir.")
@@ -295,7 +295,8 @@ func _in_the_fuselage() -> void:
 	await _say("Aurora", "Gently, please.")
 	await _lean_in()
 	await _say("Captain", "I've seen this before. Not this one. A drawing of one, in the old records at Geldast.")
-	await _say("Captain", "The scholars call them Penses: things the Ancients made that think. Everyone else says Old Minds. The Kingdom's been looking for one for as long as there's been a Kingdom.")
+	await _say("Captain", "The scholars call them Penses: things the Architects made that think. Everyone else says Old Minds. The Kingdom's been looking for one for as long as there's been a Kingdom.")
+	await _say("Wyr", "...Not a goddess, then. Still saved my life.")
 	_lean_in(false)
 	await _say("Captain", "And you walked out of a coal mine with one strapped to your arm.", "surprised")
 	_show_bracer(false)
@@ -461,7 +462,7 @@ func _questions() -> void:
 func _hunters() -> void:
 	if FieldState.flag("hunters_to_camp"):
 		await _say("Captain", "One more thing. Your treasure hunters.")
-		await _say("Captain", "The girl's leg will mend. The other two have been more help than I'd like to admit; they know the old shafts better than my maps do.")
+		await _say("Captain", "The girl's on her feet again. The other two have been more help than I'd like to admit; they know the old shafts better than my maps do.")
 		await _say("Captain", "They'll ride with us to Geldast. What happens after that is for the Crown to say.")
 	elif FieldState.flag("hunters_let_go"):
 		await _say("Captain", "One more thing. The scholars said there were others down there. Treasure hunters, and you let them walk.", "stern")

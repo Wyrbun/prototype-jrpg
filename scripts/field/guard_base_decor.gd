@@ -258,7 +258,7 @@ func field_enter(f: FieldScene) -> void:
 		if not FieldState.flag("base_captain_talked"):
 			FieldState.set_flag("base_captain_talked")
 			await ff.say("Captain", "Keeper now, is it. It suits you better than gate duty did.", "captain", cap)
-			await ff.say("Captain", "Your squad's in the barracks. They've been telling the road story to anyone who'll sit still.", "captain", cap)
+			await ff.say("Captain", "The pair from the road are in the barracks. They've been telling the road story to anyone who'll sit still.", "captain", cap)
 		else:
 			await ff.say("Captain", "Go on, soldier. The Fields won't walk themselves.", "captain", cap, "stern"))
 	var brask: Combatant = people["brask"]
@@ -297,7 +297,7 @@ const TIPS := [
 		"Be out of that area when it lands. Or don't, and we'll talk about Parrying."]],
 	["Parry and Defend", [
 		"When a strike comes for you, a ring shrinks onto you. Press {parry} as it turns gold. No damage, they're knocked back, and your AP grows.",
-		"{defend} Defends: costs 10 AP, you still take some, but it comes back on your next turn. Not against a Smash. Parry those, or move."]],
+		"{defend} Defends: costs 10 AP, you still take some, but it comes back on them next turn. Not against a Smash. Parry those, or move."]],
 	["The skill triangle", [
 		"Attack beats Smash: it interrupts it. Smash breaks Defense. Defense blocks Attack. And Counter catches whatever hits it.",
 		"Works both ways. Picking moves, the ones that answer what they're doing get a green tag. Read it."]],

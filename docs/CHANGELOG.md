@@ -4,6 +4,75 @@ How the battle system evolved, including ideas that were tried and changed.
 Newest first. Detailed current rules live in `battle-design.md`.
 Player-facing notes per public build are in `RELEASES.md`.
 
+
+## Script continuity and staging polish (10 Dec)
+
+- **Tamsin's injury:** aligned the Captain's debriefing line and Albert's
+  Journal note with Merlowe's exam and the head bandage ("on her feet
+  again" / "knocked out cold", rather than a hurt leg)[cite: 1, 2, 4, 5].
+- **Journal ("Separated"):** renamed the `"compound_fell"` entry from
+  "The fall" to "Separated" and rewrote Albert's note so it reflects
+  Wyr sending Albert and Merlowe back to camp before the fall in the
+  corridor[cite: 1, 5].
+- **Ciran & the road pair:** renamed `Corin` to `Ciran` (flag
+  `barracks_ciran`) in the barracks and updated the Geldast east gate
+  guard and Guard Base Captain to refer to "The pair from the road"
+  instead of "Your squad"[cite: 1, 2].
+- **Architects vs. Ancients:** kept "Architects" in the opening narration
+  and carried it into dialogue for Albert, Merlowe, the Captain, Wyr,
+  and Geldast's royalty/officials[cite: 1, 5, 12, 13, 16].
+- **Bus, debriefing & release notes:** updated Albert's bus line to fit a
+  quiet survey vs. a heavy mobilization, changed the Captain's camp
+  departure line to `*restock*`, updated the fuselage opening line
+  where Wyr has no seat to use, added a quiet line from Wyr after *Penses*
+  and *Old Minds* are named, and updated the 1.1.0 entry in `RELEASES.md`
+  to say "Geldarian Kingdom"[cite: 1, 3, 4, 7, 16].
+
+## Code audit fixes: Geldast, menus, field and battle (10 Dec)
+
+- **Geldast:**
+  - Signing Pell's book without staying the night now saves the Inn's
+    entry (`from_inn`) instead of whatever `FieldState.respawn_entry` held
+    from earlier (`PrologueSave.save` takes an optional `entry_override`).
+  - Warden Osk stays on his post-slip line when returning to town instead
+    of replaying his first two talks (`_osk`).
+  - The south gate guard updates their line after the audience; leftover
+    `GateBar` blockers removed from the north and east gates.
+  - `_walk_ahead` checks `is_instance_valid` before turning the trio at
+    the north gate (safe if leaving the room early).
+- **Guard Base & Barracks:**
+  - Wyr's bunk prompt now reads **Rest** instead of `true` (and
+    `FieldScene._update_talk_marker` falls back to `Look` for any boolean
+    `examine` meta).
+  - Fixed a typo in Sergeant Brask's Parry and Defend tip ("on your next
+    turn").
+- **Equipment & Menus:**
+  - Moving an already-equipped accessory to another slot clears its old
+    slot in place instead of shifting the array (`FieldState.equip`), so
+    other equipped accessories aren't overwritten.
+  - The Status page's HP formula and next-level preview now include flat
+    HP from equipment (`FieldMenu.stat_detail`).
+  - Arming **Quit to title** now uses `refuse()` so `menu_confirm`
+    doesn't play over `menu_error`.
+  - Removed the redundant `SubViewport.size` write in `FieldMenu._layout`
+    (stopped the per-frame Godot stretch warnings) and a redundant
+    condition in `ShopWindow._draw`.
+- **Field & Cutscenes:**
+  - Marble Bag aiming now uses physics `delta` instead of
+    `get_process_delta_time()` (consistent turn speed at any refresh rate).
+  - `CutsceneUI.say` resets `_form_line` and `_tip_line` so identical
+    consecutive lines re-evaluate their balloon anchor.
+  - `FieldFightDirector` disconnects both `_grab_follow` and `_grab_hold`
+    in `_exit_tree` if leaving mid-grab.
+- **Battle:**
+  - `Unyielding` and `Last Bastion` now account for `Arcane Barrier`,
+    `cannot_fall`, and `Brace` before triggering (`_path_last_stands`).
+  - Hitstop's timer no longer resets `Engine.time_scale` during victory
+    slow-motion, and `BattleArena._exit_tree` always restores
+    `Engine.time_scale` to `1.0`.
+  - Clamped `hp - 1` in `Combatant.take_damage` for `cannot_fall` /
+    `unkillable` fighters.
+
 ## Geldast: the Royal Guard Base (9 Dec)
 
 Through the town's east gate (its guard: "Your squad's in the barracks,

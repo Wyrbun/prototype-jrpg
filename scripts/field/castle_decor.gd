@@ -327,7 +327,7 @@ func field_enter(f: FieldScene) -> void:
 	king.set_meta("on_talk", func(ff: FieldScene):
 		await ff.say("King Aldric", "Go carefully, keeper. Come back with stories.", "aldric", king))
 	queen.set_meta("on_talk", func(ff: FieldScene):
-		await ff.say("Queen Isolde", "The Academy is through that door, soldier. I expect to see you in it.", "isolde", queen))
+		await ff.say("Queen Isolde", "The Academy is through that door, soldier. The Architects' work is there—and I expect to see you in it.", "isolde", queen))
 	var door := get_node("AcademyDoor")
 	door.add_to_group("talkable")
 	door.set_meta("on_talk", func(ff: FieldScene):
@@ -608,7 +608,7 @@ func _audience() -> void:
 	# 6. The decision.
 	await field.say("King Aldric", "Soldier. From today you are her keeper. Not the Academy's, not the Guard's. Hers. Go to the ruins and find what she's lost.", "aldric", king)
 	await field.say("Queen Isolde", "Aldric.", "isolde", queen, "stern")
-	await field.say("King Aldric", "She can't be kept, Isolde. You saw it. So she'll be kept safe instead.", "aldric", king)
+	await field.say("King Aldric", "She can't be kept, Isolde. You saw it. One of the Architects' minds won't sit in a vault—so she'll be kept safe instead.", "aldric", king)
 	await field.say("Queen Isolde", "...Then the soldier reports to the Academy. Every ruin. Every word she says.", "isolde", queen)
 	await field.say("Queen Isolde", "I'll be reading, soldier. Closely.", "isolde", queen, "stern")
 	await field.say("King Aldric", "The Crown won't send you out with empty hands. Captain.", "aldric", king)
@@ -618,7 +618,7 @@ func _audience() -> void:
 	field.face_toward(fig, captain.global_position)
 	await Actor.walk(captain, WYR_AT + Vector3(0.75, 0, 0.2), 0.7).finished
 	field.face_toward(captain, fig.global_position)
-	await field.say("Captain", "Marks, for the road. Spend them on whatever keeps you alive.", "captain", captain)
+	await field.say("Captain", "Marks, for the road—dug out of the Architects' ruins. Spend them on whatever keeps you alive.", "captain", captain)
 	FieldState.marks += PURSE
 	paid = true
 	await field.announce("Received *%d Marks*." % PURSE)
@@ -690,13 +690,13 @@ func _goodbye() -> void:
 	await Actor.walk(merlowe, BYE_MERLOWE + Vector3(0.6, 0, 0.1), 0.5).finished
 	field.face_toward(merlowe, BYE_WYR)
 	_shot(BYE_WYR + Vector3(0.9, 1.6, -0.9), ACADEMY_DOOR + Vector3(2.0, 1.15, -0.6), 0.8)
-	await field.say("Merlowe", "And these. For when the reports get exciting.", "merlowe", merlowe, "happy")
+	await field.say("Merlowe", "And these. For when the Architects' ruins get exciting.", "merlowe", merlowe, "happy")
 	FieldState.pouch[Items.POTION] = int(FieldState.pouch.get(Items.POTION, 0)) + GIFT_POTIONS
 	await field.announce("Received *%d Potions*." % GIFT_POTIONS)
 	await Actor.walk(merlowe, BYE_MERLOWE, 0.5).finished
 	field.face_toward(merlowe, BYE_WYR)
 	_shot(BYE_WYR + Vector3(1.6, 1.75, 1.1), ACADEMY_DOOR + Vector3(1.3, 1.1, 0.0), 0.8)
-	await field.say("Albert", "We'll be in there, taking her machine apart and putting it back together better. Come and see us when you're back.", "albert", albert)
+	await field.say("Albert", "We'll be in there, taking the Architects' machine apart and putting it back together better. Come and see us when you're back.", "albert", albert)
 	await field.say("Merlowe", "Come back, Wyr. That's the whole request.", "merlowe", merlowe)
 	# The door opens; they go in; it shuts.
 	var leaf := get_node("AcademyDoor/Leaf") as Node3D

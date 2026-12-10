@@ -27,7 +27,7 @@ const LINES := [
 const BUS := [
 	["Arcanist", "So... any idea how much we'll get paid for this?"],
 	["Physician", "No idea, but if they're mobilizing this many troops... it must be quite serious out there.", "worried"],
-	["Arcanist", "Yeah... Hey, what's the deal with this one here? I thought we were going in as a duo?"],
+	["Arcanist", "Yeah... Hey, what's the deal with this one here? I thought this was just a quiet survey, not a whole platoon."],
 	["Physician", "We don't know who, or what, is inside, so they sent reinforcements."],
 	["Arcanist", "One extra pair of hands to help, I guess. So, what's your name?", "happy"],
 	["Knight", "It's Wyr."],
@@ -57,7 +57,7 @@ const ORDERS := [
 	["Captain", "Investigate and report anything unusual. If you meet resistance down there, use *non-lethal* methods if possible. We are to bring in anyone inside for questioning. King's orders.", "stern"],
 	["Albert & Merlowe", "Yes, sir!"],
 	["Captain", "As for you... please, keep them safe. They're more than capable of handling themselves, but we don't know what's down there. If you must, *tell them to back out*. Their safety is paramount.", "worried"],
-	["Captain", "Good. If you need anything, you may come back to camp to *restock and rest*. May the Gods protect you.", "happy"],
+	["Captain", "Good. If you need anything, you may come back to camp to *restock*. May the Gods protect you.", "happy"],
 ]
 const VOICE_OF := {"Arcanist": "albert", "Albert": "albert", "Physician": "merlowe", "Merlowe": "merlowe",
 		"Knight": "wyr", "Wyr": "wyr", "Captain": "captain", "Albert & Merlowe": "albert"}
