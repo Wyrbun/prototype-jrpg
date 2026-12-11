@@ -511,7 +511,13 @@ func _set_lines() -> void:
 			_lines_for(people[k], [["Guard", "The Castle, keeper. Their Majesties' door is open to you.", "soldier", "neutral"]])
 		else:
 			_lines_for(people[k], [["Guard", "Their Majesties are expecting you, soldier. Straight on up.", "soldier", "neutral"]])
-	_lines_for(people["gate_s"], [["Guard", "The Captain went north, soldier. The Fields can wait.", "soldier2", "neutral"], ["", "(The Southern Fields come in a later part.)", "none", "neutral"]])
+	if FieldState.flag("geldast_audience"):
+		_lines_for(people["gate_s"], [["Guard", "South gate's open, keeper. Watch the tall grass—stalkers have been creeping closer to the road.", "soldier2", "neutral"]])
+	else:
+		_lines_for(people["gate_s"], [["Guard", "The Captain went north, soldier. The Fields can wait.", "soldier2", "neutral"]])
+	var south_door := get_parent().get_node_or_null("Doors/Door_fields") as Area3D
+	if south_door:
+		south_door.monitoring = FieldState.flag("geldast_audience")
 	_lines_for(people["gate_e"], [["Guard", "The Royal Guard Base. The pair from the road are in the barracks, keeper.", "soldier", "neutral"]])
 
 

@@ -20,12 +20,12 @@ static func make(parent: Node3D, a: Vector3, b: Vector3, two_way := true,
 	var root := Props.node(parent)
 	root.name = String(opts.get("name", "FieldLedge"))
 	var flat := Vector3(b.x - a.x, 0.0, b.z - a.z)
-	var yaw := atan2(flat.x, flat.z) if flat.length() > 0.01 else 0.0
+	var yaw := rad_to_deg(atan2(flat.x, flat.z)) if flat.length() > 0.01 else 0.0
 	var show_visual: bool = opts.get("visual", true)
 	var trig_a := _endpoint(root, "JumpA", a, b, yaw, arc_height, true, show_visual, opts)
 	root.set_meta("trigger_a", trig_a)
 	if two_way:
-		var trig_b := _endpoint(root, "JumpB", b, a, yaw + PI, arc_height, false, show_visual, opts)
+		var trig_b := _endpoint(root, "JumpB", b, a, yaw + 180.0, arc_height, false, show_visual, opts)
 		root.set_meta("trigger_b", trig_b)
 	return root
 

@@ -527,6 +527,118 @@ static func build(c: Combatant) -> bool:
 				]],
 			]
 			top = 1.5
+		"brush_stalker":
+			# A lean tawny grassland hound/lynx with tufted ears, dark ridge stripe, and agile limbs.
+			animal = false
+			style = "quad"
+			var fur := main
+			var dark := fur.darkened(0.32)
+			var belly := Color(0.86, 0.78, 0.62)
+			var eye := Color(0.95, 0.82, 0.25)
+			torso = ["oval", Vector3(0.36, 0.30, 0.72), 8, Vector3(0, 0.14, 0.0)]
+			parts = [
+				["oval", Vector3(0.28, 0.20, 0.56), 7, Vector3(0, 0.03, -0.02), Vector3.ZERO, belly],
+				["box", Vector3(0.14, 0.08, 0.85), Vector3(0, 0.42, 0.02), Vector3.ZERO, dark],
+				["joint", "Head", Vector3(0, 0.30, -0.62), [
+					["cyl", 0.16, 0.21, 0.36, 6, Vector3(0, 0.34, -0.72), Vector3(48, 0, 0), fur],
+					["box", Vector3(0.38, 0.32, 0.38), Vector3(0, 0.52, -0.92), Vector3.ZERO, fur],
+					["box", Vector3(0.22, 0.18, 0.28), Vector3(0, 0.46, -1.20), Vector3.ZERO, fur.lightened(0.06)],
+					["box", Vector3(0.10, 0.07, 0.05), Vector3(0, 0.50, -1.35), Vector3.ZERO, BLACK],
+					["box", Vector3(0.08, 0.05, 0.03), Vector3(-0.12, 0.57, -1.115), Vector3.ZERO, eye],
+					["box", Vector3(0.08, 0.05, 0.03), Vector3(0.12, 0.57, -1.115), Vector3.ZERO, eye],
+					["cyl", 0.0, 0.08, 0.28, 4, Vector3(-0.14, 0.78, -0.84), Vector3(-12, 0, 14), dark],
+					["cyl", 0.0, 0.08, 0.28, 4, Vector3(0.14, 0.78, -0.84), Vector3(-12, 0, -14), dark],
+				]],
+				["joint", "LegL", Vector3(-0.24, 0.04, -0.44), [
+					["box", Vector3(0.13, 0.56, 0.14), Vector3(-0.24, -0.26, -0.44), Vector3.ZERO, fur],
+					["box", Vector3(0.15, 0.09, 0.22), Vector3(-0.24, -0.56, -0.48), Vector3.ZERO, dark],
+				]],
+				["joint", "LegR", Vector3(0.24, 0.04, -0.44), [
+					["box", Vector3(0.13, 0.56, 0.14), Vector3(0.24, -0.26, -0.44), Vector3.ZERO, fur],
+					["box", Vector3(0.15, 0.09, 0.22), Vector3(0.24, -0.56, -0.48), Vector3.ZERO, dark],
+				]],
+				["joint", "LegBL", Vector3(-0.26, 0.04, 0.44), [
+					["box", Vector3(0.15, 0.56, 0.17), Vector3(-0.26, -0.26, 0.44), Vector3.ZERO, fur],
+					["box", Vector3(0.16, 0.09, 0.22), Vector3(-0.26, -0.56, 0.40), Vector3.ZERO, dark],
+				]],
+				["joint", "LegBR", Vector3(0.26, 0.04, 0.44), [
+					["box", Vector3(0.15, 0.56, 0.17), Vector3(0.26, -0.26, 0.44), Vector3.ZERO, fur],
+					["box", Vector3(0.16, 0.09, 0.22), Vector3(0.26, -0.56, 0.40), Vector3.ZERO, dark],
+				]],
+				["joint", "Tail", Vector3(0, 0.22, 0.68), [
+					["cyl", 0.05, 0.09, 0.58, 5, Vector3(0, 0.28, 0.96), Vector3(-68, 0, 0), fur],
+					["ball", 0.09, 5, Vector3(0, 0.36, 1.24), Vector3.ZERO, dark],
+				]],
+			]
+			top = 1.65
+		"stray_relay_drone":
+			# A weathered Architects' maintenance pod with a glowing amber eye and trailing cables.
+			animal = false
+			style = "float"
+			var hull := main
+			var trim := Color(0.58, 0.44, 0.28)
+			var amber := Color(1.0, 0.72, 0.18)
+			torso = ["ball", 0.40, 8, Vector3.ZERO]
+			parts = [
+				["cyl", 0.44, 0.44, 0.14, 8, Vector3(0, 0.0, 0), Vector3.ZERO, trim],
+				["cyl", 0.20, 0.30, 0.16, 6, Vector3(0, 0.36, 0), Vector3.ZERO, hull.darkened(0.2)],
+				["cyl", 0.025, 0.03, 0.46, 5, Vector3(0.16, 0.56, 0.06), Vector3(0, 0, -14), DARK_STEEL],
+				["ball", 0.055, 5, Vector3(0.22, 0.78, 0.06), Vector3.ZERO, amber],
+				["box", Vector3(0.24, 0.24, 0.10), Vector3(0, 0.02, -0.38), Vector3.ZERO, DARK_STEEL],
+				["ball", 0.11, 6, Vector3(0, 0.02, -0.42), Vector3.ZERO, amber],
+				["box", Vector3(0.12, 0.28, 0.22), Vector3(-0.44, -0.02, 0.02), Vector3(0, 0, 12), hull.darkened(0.15)],
+				["box", Vector3(0.12, 0.28, 0.22), Vector3(0.44, -0.02, 0.02), Vector3(0, 0, -12), hull.darkened(0.15)],
+				["joint", "Tail", Vector3(0, -0.34, 0.06), [
+					["cyl", 0.03, 0.05, 0.45, 5, Vector3(-0.08, -0.56, 0.14), Vector3(-18, 0, 10), DARK_STEEL],
+					["cyl", 0.025, 0.04, 0.38, 5, Vector3(0.10, -0.52, 0.18), Vector3(-24, 0, -12), RUST],
+				]],
+			]
+			top = 1.9
+		"ironback_ram":
+			# A stocky horned grassland beast with layered slate crest plates along its back.
+			animal = false
+			style = "quad"
+			var hide := main
+			var plate := Color(0.36, 0.39, 0.43)
+			var horn := Color(0.84, 0.78, 0.64)
+			torso = ["oval", Vector3(0.62, 0.52, 0.92), 8, Vector3(0, 0.18, 0.0)]
+			parts = [
+				["box", Vector3(0.76, 0.16, 0.50), Vector3(0, 0.64, -0.32), Vector3(10, 0, 0), plate],
+				["box", Vector3(0.68, 0.14, 0.46), Vector3(0, 0.60, 0.16), Vector3(-4, 0, 0), plate.darkened(0.08)],
+				["box", Vector3(0.54, 0.12, 0.38), Vector3(0, 0.52, 0.56), Vector3(-14, 0, 0), plate.darkened(0.16)],
+				["joint", "Head", Vector3(0, 0.42, -0.78), [
+					["cyl", 0.30, 0.38, 0.44, 6, Vector3(0, 0.44, -0.88), Vector3(62, 0, 0), hide],
+					["box", Vector3(0.56, 0.46, 0.54), Vector3(0, 0.54, -1.16), Vector3.ZERO, hide],
+					["box", Vector3(0.48, 0.16, 0.40), Vector3(0, 0.76, -1.18), Vector3(12, 0, 0), plate],
+					["box", Vector3(0.34, 0.28, 0.30), Vector3(0, 0.44, -1.50), Vector3.ZERO, hide.darkened(0.12)],
+					["box", Vector3(0.09, 0.06, 0.03), Vector3(-0.20, 0.58, -1.435), Vector3.ZERO, Color(0.95, 0.65, 0.2)],
+					["box", Vector3(0.09, 0.06, 0.03), Vector3(0.20, 0.58, -1.435), Vector3.ZERO, Color(0.95, 0.65, 0.2)],
+					["cyl", 0.06, 0.12, 0.48, 5, Vector3(-0.36, 0.74, -1.12), Vector3(-35, 0, 58), horn],
+					["cyl", 0.03, 0.07, 0.42, 5, Vector3(-0.56, 0.62, -1.32), Vector3(75, 0, 22), horn.darkened(0.1)],
+					["cyl", 0.06, 0.12, 0.48, 5, Vector3(0.36, 0.74, -1.12), Vector3(-35, 0, -58), horn],
+					["cyl", 0.03, 0.07, 0.42, 5, Vector3(0.56, 0.62, -1.32), Vector3(75, 0, -22), horn.darkened(0.1)],
+				]],
+				["joint", "LegL", Vector3(-0.42, -0.06, -0.52), [
+					["cyl", 0.16, 0.19, 0.56, 6, Vector3(-0.42, -0.34, -0.52), Vector3.ZERO, hide],
+					["box", Vector3(0.26, 0.14, 0.28), Vector3(-0.42, -0.66, -0.54), Vector3.ZERO, BLACK],
+				]],
+				["joint", "LegR", Vector3(0.42, -0.06, -0.52), [
+					["cyl", 0.16, 0.19, 0.56, 6, Vector3(0.42, -0.34, -0.52), Vector3.ZERO, hide],
+					["box", Vector3(0.26, 0.14, 0.28), Vector3(0.42, -0.66, -0.54), Vector3.ZERO, BLACK],
+				]],
+				["joint", "LegBL", Vector3(-0.44, -0.06, 0.52), [
+					["cyl", 0.18, 0.21, 0.56, 6, Vector3(-0.44, -0.34, 0.52), Vector3.ZERO, hide],
+					["box", Vector3(0.26, 0.14, 0.28), Vector3(-0.44, -0.66, 0.50), Vector3.ZERO, BLACK],
+				]],
+				["joint", "LegBR", Vector3(0.44, -0.06, 0.52), [
+					["cyl", 0.18, 0.21, 0.56, 6, Vector3(0.44, -0.34, 0.52), Vector3.ZERO, hide],
+					["box", Vector3(0.26, 0.14, 0.28), Vector3(0.44, -0.66, 0.50), Vector3.ZERO, BLACK],
+				]],
+				["joint", "Tail", Vector3(0, 0.16, 0.88), [
+					["cyl", 0.04, 0.08, 0.34, 5, Vector3(0, 0.04, 1.02), Vector3(-55, 0, 0), hide.darkened(0.2)],
+				]],
+			]
+			top = 2.0
 		_:
 			return false
 	body.mesh = F._shape(torso, Transform3D(Basis.from_scale(torso[1]) if torso[0] == "oval" else Basis(), torso[torso.size() - 1]))

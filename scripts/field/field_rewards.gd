@@ -19,6 +19,10 @@ const TABLE := {
 	"Stone Golem": [40, [["Potion", 0.5]]],
 	"Defective Sentry": [30, [["Potion", 0.35], ["Ether", 0.15]]],
 	"Haywire Automaton": [60, [["Potion", 1.0]]],
+	# Southern Geldast Fields (solo Wyr: Lv 5 -> Lv 7).
+	"Brush Stalker": [22, [["Potion", 0.35]]],
+	"Stray Relay Drone": [28, [["Ether", 0.3], ["Potion", 0.2]]],
+	"Ironback Ram": [42, [["Potion", 0.6]]],
 }
 const DEFAULT := [10, [["Potion", 0.2]]]
 

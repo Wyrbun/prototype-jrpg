@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/field/field_room.gd" id="1_room"]
 [ext_resource type="Script" path="res://scripts/field/geldast_decor.gd" id="2_decor"]
@@ -8,6 +8,9 @@
 size = Vector3(0.6, 3, 5)
 
 [sub_resource type="BoxShape3D" id="Shape_Door_castle"]
+size = Vector3(5, 3, 0.6)
+
+[sub_resource type="BoxShape3D" id="Shape_Door_fields"]
 size = Vector3(5, 3, 0.6)
 
 [node name="GeldastTown" type="Node3D"]
@@ -54,6 +57,9 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 25.5, 0, 0)
 [node name="from_castle" type="Marker3D" parent="Entries"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -25)
 
+[node name="from_fields" type="Marker3D" parent="Entries"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 25)
+
 [node name="Door_castle" type="Area3D" parent="Doors"]
 position = Vector3(0, 1.5, -27.9)
 script = ExtResource("3_door")
@@ -73,3 +79,13 @@ label = "to the Guard Base"
 
 [node name="Shape" type="CollisionShape3D" parent="Doors/Door_base"]
 shape = SubResource("Shape_Door_base")
+
+[node name="Door_fields" type="Area3D" parent="Doors"]
+position = Vector3(0, 1.5, 27.9)
+script = ExtResource("3_door")
+to_room = "res://scenes/field/rooms/fields_causeway.tscn"
+to_entry = "from_town"
+label = "out to the Southern Fields"
+
+[node name="Shape" type="CollisionShape3D" parent="Doors/Door_fields"]
+shape = SubResource("Shape_Door_fields")

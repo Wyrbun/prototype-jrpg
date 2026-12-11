@@ -1,0 +1,72 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/characters/enemy.tscn" id="1_base"]
+[ext_resource type="Script" path="res://scripts/battle/enemy_skill.gd" id="2_skill"]
+
+[sub_resource type="Resource" id="Skill_1"]
+script = ExtResource("2_skill")
+skill_name = "Horn Sweep"
+tip = "A wide swing of its horns: Parry it or back out of the arc."
+kind = 0
+weight = 3
+shape = 0
+radius = 3.0
+angle = 140.0
+damage = 24
+windup = 1.25
+
+[sub_resource type="Resource" id="Skill_2"]
+script = ExtResource("2_skill")
+skill_name = "Battering Charge"
+tip = "A heavy charge straight ahead: interrupt with Attack or Parry the blow."
+kind = 1
+weight = 2
+shape = 2
+radius = 5.0
+width = 1.4
+damage = 34
+windup = 1.5
+launch = 2.5
+min_gap = 1.2
+max_gap = 6.0
+dash = true
+
+[sub_resource type="Resource" id="Skill_3"]
+script = ExtResource("2_skill")
+skill_name = "Brace"
+tip = "It lowers its plated crest: break its guard with Smash."
+kind = 2
+weight = 2
+shape = 1
+radius = 2.2
+
+[sub_resource type="BoxMesh" id="Mesh_body"]
+size = Vector3(1.2, 1.2, 1.7)
+
+[sub_resource type="StandardMaterial3D" id="Mat_body"]
+albedo_color = Color(0.46, 0.39, 0.33, 1)
+
+[node name="IronbackRam" instance=ExtResource("1_base")]
+display_name = "Ironback Ram"
+max_hp = 155
+speed = 7.4
+defence = 16
+resistance = 8
+move_speed = 2.6
+turn_speed_degrees = 100.0
+body_radius = 0.85
+skills = Array[ExtResource("2_skill")]([SubResource("Skill_1"), SubResource("Skill_2"), SubResource("Skill_3")])
+
+[node name="Body" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0)
+mesh = SubResource("Mesh_body")
+surface_material_override/0 = SubResource("Mat_body")
+
+[node name="Nose" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, -0.95)
+
+[node name="NameLabel" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.15, 0)
+
+[node name="AttackRange" parent="."]
+radius = 3.0
