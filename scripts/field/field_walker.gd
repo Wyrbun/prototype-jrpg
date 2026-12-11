@@ -40,6 +40,8 @@ const TRAIL_STEP := 0.15
 const TRAIL_MAX := 200
 ## Set by the field: no steering (room changes, menus).
 var frozen := false
+## True while hopping a ledge or climbing a ladder (suspends gravity/walk).
+var traversing := false
 ## Seconds left of a field swing (no walking meanwhile).
 var swing_left := 0.0
 ## Leader: how fast it's really going, as a share of walk_speed (0..1).
@@ -191,6 +193,16 @@ var _tween_pace := 0.0
 
 
 func _physics_process(delta: float) -> void:
+	if traversing:
+		velocity = Vector3.ZERO
+		pace = 0.0
+		_last_pos = global_position
+		_tween_pace = 0.0
+		if figure and figure.anim:
+			figure.anim.speed_override = 0.0
+		if figure:
+			figure.rotation.y = facing
+		return
 	if _last_pos == Vector3.INF:
 		_last_pos = global_position
 	var want := Vector3.ZERO

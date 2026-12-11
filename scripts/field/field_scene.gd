@@ -703,7 +703,7 @@ func _update_talk_marker(delta: float) -> void:
 		elif room_verb != "":
 			_talk_hint.text = Keybinds.fill("{confirm}: " + room_verb)
 	if talk_target:
-		var top := 2.35 * talk_target.scale.y
+		var top := float(talk_target.get_meta("marker_y", 2.35 * talk_target.scale.y))
 		_talk_marker.global_position = talk_target.global_position + Vector3(0, top + 0.08 * sin(Time.get_ticks_msec() / 250.0), 0)
 		_talk_marker.rotate_y(delta * 2.0)
 
@@ -1288,7 +1288,8 @@ func _talk_to(who: Node3D) -> void:
 	# (Things don't turn round; nor does someone lying down or hurt, who
 	# only turns their head: "no_turn".)
 	var thing := who.has_meta("examine") or who.has_meta("no_turn")
-	face_toward(leader, who.global_position)
+	if not who.has_meta("traverse"):
+		face_toward(leader, who.global_position)
 	if not thing:
 		face_toward(who, leader.global_position)
 	await talk.call(self)
@@ -1315,6 +1316,8 @@ func _find_talk_target() -> Node3D:
 		if room.dungeon and not c.has_meta("examine"):
 			continue
 		var d := c.global_position - leader.global_position
+		if absf(d.y) > 1.4:
+			continue
 		d.y = 0.0
 		if d.length() < best_d and (d.length() < 0.8 or ahead.dot(d.normalized()) > 0.35):
 			best = c

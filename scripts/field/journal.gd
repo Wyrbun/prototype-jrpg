@@ -32,7 +32,7 @@ static func goals() -> Array:
 ## words ("Every ruin. Every word she says.").
 const REPORTS := [
 	["geldast_audience", "The Coal Mines of Geldast",
-			"Treasure hunters in the mine, as reported. Under the second floor, a door that should not have been there. Behind it, an Ancient compound, whole. Sentries still working. A large machine guarded the lowest hall. It is broken now. Behind it was Aurora. Her memory is broken too. She thinks the pieces are in other ruins like this one. - Wyr"],
+			"Treasure hunters in the mine, as reported. Under the second floor, a door that should not have been there. Behind it, an Architects' compound, whole. Sentries still working. A large machine guarded the lowest hall. It is broken now. Behind it was Aurora. Her memory is broken too. She thinks the pieces are in other ruins like this one. - Wyr"],
 ]
 
 ## The story so far, in Albert's notes: [flag, title, words].

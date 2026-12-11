@@ -41,7 +41,7 @@ const QUESTIONS := {
 	"What are the ruins?": [
 		["Captain", "Every kingdom on Haidran grew up around something the Architects left behind. Geldast grew up around a buried city we've never found the bottom of."],
 		["Captain", "The mine's diggers broke into a piece of it two weeks ago. That's why we're here. Not for coal."],
-		["Captain", "Most ruins are empty. Picked clean, or never anything worth taking. The ones that still have power... those are the ones people don't come back from.", "stern"],
+		["Captain", "Most ruins are picked clean, or have nothing worth taking. The ones that still have power... those are the ones people don't come back from.", "stern"],
 		["Aurora", "He's right to be careful. Not all of them are asleep."],
 	],
 	"Why were Albert and Merlowe with me?": [
@@ -64,7 +64,7 @@ const THATS_ALL := "That's all."
 ## The panels, in order, with Wyr's line for each and the Captain's face
 ## after it ("" none).
 const TELLING := [
-	["stairs", "Below the second floor there's a door that shouldn't be there. Behind it, ruins. Old ones. The lights still work.", "surprised"],
+	["stairs", "Below the second floor there's a door that shouldn't be there. Behind it, ruins. Architects' ones. The lights still work.", "surprised"],
 	["sorting", "Machines, still doing their jobs. Sorting things nobody's sent in a thousand years.", ""],
 	["breach", "Then something bigger. It came through the wall and cornered us.", "stern"],
 	["fall", "The floor gave out under us. The machine and I went down together. Albert and Merlowe got away.", ""],

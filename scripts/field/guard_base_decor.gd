@@ -285,7 +285,7 @@ const TIPS := [
 		"At COM, the gold mark, you choose. At ACT, the end, it happens. And the orange stretch, CAST? That's where they get ready to hit you. Watch it."]],
 	["Your turn", [
 		"At COM: Attack, and pick who. You don't need to be close yet, just close by ACT, or the turn's wasted. TOO FAR, they'll shout. I'll shout louder.",
-		"Wait skips the turn, costs nothing, and brings your next one round sooner. Every turn adds 30 AP to the pool. Spend it at ACT, on the combo bar."]],
+		"Wait skips the turn, costs nothing, and brings your next one round sooner. Each party turn adds 30 AP to the pool. Spend it at ACT, on the combo bar."]],
 	["Timed hits", [
 		"While the combo plays, a playhead sweeps the bar. Press {confirm} as it enters a hit's box: a Perfect, half again the damage.",
 		"Press wrong and the chain ends, and all your AP goes with it. In doubt, don't press. A skipped hit's still a hit."]],
