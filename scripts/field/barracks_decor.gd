@@ -56,8 +56,11 @@ func _room() -> void:
 	Props.box(self, Vector3(HALF_X * 2, 0.6, 0.12), Vector3(0, 0.3, HALF_Z), VAULT.darkened(0.1))
 	for sx in [-1.0, 1.0]:
 		Props.box(self, Vector3(0.12, 3.4, HALF_Z * 2), Vector3(sx * HALF_X, 1.7, 0), VAULT.darkened(0.08))
-	# Lamps hung from the ribs, a stove with its pipe, lockers.
+	# Lamps hung from an overhead steel wire, a stove with its pipe, lockers.
+	Props.box(self, Vector3(HALF_X * 2.0, 0.04, 0.04), Vector3(0, 3.25, -1.4), Props.STEEL_DARK)
 	for x in [-4.0, 0.0, 4.0]:
+		Props.box(self, Vector3(0.03, 0.35, 0.03), Vector3(x, 3.08, -1.4), Props.STEEL_DARK)
+		Props.box(self, Vector3(0.38, 0.06, 0.38), Vector3(x, 2.92, -1.4), Props.STEEL_DARK)
 		Props.glow(self, Vector3(0.25, 0.2, 0.25), Vector3(x, 2.8, -1.4), Props.LAMP)
 		Props.light(self, Vector3(x, 2.6, -1.0), Props.LAMP, 0.9, 5.0)
 	Props.cyl(self, 0.35, 0.4, 0.9, Vector3(5.8, 0.45, 2.6), Props.STEEL_DARK, Vector3.ZERO, 10)
@@ -88,7 +91,7 @@ func _bunks() -> void:
 		_bunk_at(Vector3(x, 0, 2.2), Color(0.38, 0.34, 0.3))
 	bunk = _bunk_at(WYR_BUNK, Npc.KINGDOM_BLUE.darkened(0.45))
 	bunk.name = "WyrBunk"
-	Props.box(self, Vector3(0.06, 0.06, 0.2), WYR_BUNK + Vector3(0, 1.5, -1.25), Props.STEEL_DARK)
+	Props.box(self, Vector3(0.06, 0.06, 0.28), Vector3(WYR_BUNK.x, 1.5, -HALF_Z + 0.05), Props.STEEL_DARK)
 
 
 func _bunk_at(at: Vector3, blanket: Color) -> Node3D:

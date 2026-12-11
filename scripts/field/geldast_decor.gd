@@ -201,7 +201,7 @@ func _plaza(rng: RandomNumberGenerator) -> void:
 		for sx in [-0.8, 0.8]:
 			Props.cyl(b, 0.28, 0.28, 0.42, Vector3(sx, 0.21, 0), Color(0.13, 0.13, 0.14), Vector3.ZERO, 8)
 		_solid(Vector3(2.2, 0.6, 0.6), at + Vector3(0, 0.3, 0), -a + 90.0)
-	for at in [Vector3(4.5, 0, -4.5), Vector3(-4.5, 0, 4.5), Vector3(4.5, 0, 4.5), Vector3(3.6, 0, 16.5), Vector3(-3.6, 0, -16.5)]:
+	for at in [Vector3(4.5, 0, -4.5), Vector3(-4.5, 0, 4.5), Vector3(4.5, 0, 4.5), Vector3(-3.6, 0, 16.5), Vector3(-3.6, 0, -16.5)]:
 		Props.lantern(self, at, 2.6)
 		_solid(Vector3(0.3, 2.6, 0.3), at + Vector3(0, 1.3, 0))
 
@@ -234,7 +234,10 @@ func _weapon_bus() -> void:
 	Props.glow(b, Vector3(0.9, 0.6, 0.6), Vector3(-0.6, 1.3, 4.0), Color(1.0, 0.5, 0.2))
 	Props.light(b, Vector3(-1.4, 1.6, 3.6), Color(1.0, 0.55, 0.25), 1.4, 5.0)
 	Props.cyl(b, 0.18, 0.18, 2.4, Vector3(0.6, 3.6, 4.2), Props.RUST_DARK, Vector3.ZERO, 8)
-	# A sign: crossed blades.
+	# A sign: crossed blades, bolted to the bus roof.
+	for sz in [-2.6, -1.4]:
+		Props.box(b, Vector3(0.08, 0.8, 0.08), Vector3(-1.1, 3.0, sz), Props.STEEL_DARK)
+		Props.box(b, Vector3(0.5, 0.08, 0.08), Vector3(-1.3, 3.35, sz), Props.STEEL_DARK)
 	Props.box(b, Vector3(0.1, 0.8, 1.6), Vector3(-1.5, 3.4, -2.0), WOOD)
 	Props.box(b, Vector3(0.12, 0.06, 1.2), Vector3(-1.56, 3.4, -2.0), Props.STEEL, Vector3(35, 0, 0))
 	Props.box(b, Vector3(0.12, 0.06, 1.2), Vector3(-1.56, 3.4, -2.0), Props.STEEL, Vector3(-35, 0, 0))
@@ -248,20 +251,22 @@ func _armour_containers() -> void:
 	var c := Props.node(self, at, 0)
 	c.name = "ArmourShop"
 	Props.box(c, Vector3(2.5, 2.6, 6.2), Vector3(0, 1.3, 0), CONTAINER_BLUE)
-	Props.box(c, Vector3(2.5, 2.6, 6.2), Vector3(0.1, 3.9, 0.2), CONTAINER_RED, Vector3(0, 3, 0))
+	var top_c := Props.node(c, Vector3(0.1, 3.9, 0.2), 3.0)
+	Props.box(top_c, Vector3(2.5, 2.6, 6.2), Vector3.ZERO, CONTAINER_RED)
 	# Ribs on their sides.
 	for k in 9:
 		Props.box(c, Vector3(2.56, 2.5, 0.06), Vector3(0, 1.3, -2.8 + k * 0.7), CONTAINER_BLUE.darkened(0.15))
-		Props.box(c, Vector3(2.56, 2.5, 0.06), Vector3(0.1, 3.9, -2.6 + k * 0.7), CONTAINER_RED.darkened(0.15))
+		Props.box(top_c, Vector3(2.56, 2.5, 0.06), Vector3(0, 0, -2.8 + k * 0.7), CONTAINER_RED.darkened(0.15))
 	# The lower one open on the street side: the shop, plate on stands.
 	Props.box(c, Vector3(0.1, 2.2, 4.4), Vector3(1.22, 1.2, 0), Color(0.12, 0.11, 0.1))
 	Props.box(c, Vector3(0.7, 0.12, 4.4), Vector3(1.5, 1.0, 0), WOOD)
 	for z in [-1.4, 0.0, 1.4]:
 		Props.box(c, Vector3(0.1, 0.7, 0.5), Vector3(1.45, 1.5, z), Props.STEEL.darkened(0.1))
 		Props.box(c, Vector3(0.12, 0.3, 0.55), Vector3(1.45, 1.95, z), SHEET.lightened(0.05))
-	# A road sign hammered into a breastplate, as the shop's sign.
+	# A road sign hammered into a breastplate, bracketed to the container.
 	Props.cyl(c, 0.5, 0.5, 0.06, Vector3(1.5, 3.4, -2.2), Color(0.6, 0.32, 0.25), Vector3(0, 0, 90), 8)
 	Props.box(c, Vector3(0.08, 1.0, 0.08), Vector3(1.5, 2.8, -2.2), Props.STEEL_DARK)
+	Props.box(c, Vector3(0.4, 0.08, 0.08), Vector3(1.35, 2.5, -2.2), Props.STEEL_DARK)
 	# The lift: a frame up the side, a cage, a crank.
 	for z in [3.3, 4.3]:
 		Props.box(c, Vector3(0.12, 5.4, 0.12), Vector3(0.9, 2.7, z), Props.STEEL_DARK)
@@ -324,6 +329,8 @@ func _inn() -> void:
 		if k < 2:
 			Props.box(inn, Vector3(1.0, 1.8, 0.7), Vector3(0, 1.6, z + 3.1), Color(0.2, 0.2, 0.2))
 	# The sign: a board on the front carriage, lit.
+	for sz in [-1.3, 0.9]:
+		Props.box(inn, Vector3(0.08, 0.5, 0.08), Vector3(1.42, 3.4, sz), Props.STEEL_DARK)
 	Props.box(inn, Vector3(0.1, 0.8, 3.2), Vector3(1.5, 3.7, -0.2), WOOD)
 	Props.glow(inn, Vector3(0.06, 0.4, 2.6), Vector3(1.56, 3.7, -0.2), Color(0.85, 0.7, 0.45))
 	Props.light(inn, Vector3(2.4, 3.0, 0.0), Props.LAMP, 1.0, 6.0)
@@ -385,24 +392,68 @@ func _castle_beyond() -> void:
 	var t := Props.node(self, Vector3(0, 0, -62.0))
 	t.name = "CastleTower"
 	# Sunk in the earth to its middle floors: a mound round its foot, the
-	# top broken off unevenly, steel ribs sticking out of the break.
+	# top broken off unevenly, patched with scrap sheet and timber scaffolds.
 	Props.box(t, Vector3(26, 40, 18), Vector3(0, 20, 0), TOWER)
 	Props.box(t, Vector3(14, 8, 18), Vector3(-6, 44, 0), TOWER.lightened(0.04))
 	Props.box(t, Vector3(8, 4, 18), Vector3(5, 42, 0), TOWER.lightened(0.02))
-	for k in 6:
-		Props.box(t, Vector3(0.4, rng_tower(k) * 6.0 + 2.0, 0.4), Vector3(-12 + k * 4.6, 48 + rng_tower(k) * 2.0, 8.6), Props.RUST_DARK, Vector3(0, 0, -15 + k * 6))
+	# Stepped concrete chunks along the broken roofline so the break reads jagged.
+	Props.box(t, Vector3(4.5, 2.4, 16.5), Vector3(-10.5, 48.6, 0.2), TOWER.darkened(0.06), Vector3(0, 0, 5))
+	Props.box(t, Vector3(3.8, 2.6, 17.0), Vector3(1.6, 45.0, 0.1), TOWER.darkened(0.08), Vector3(0, 0, -8))
+	Props.box(t, Vector3(3.4, 2.2, 16.0), Vector3(10.8, 40.8, 0.3), TOWER.darkened(0.05), Vector3(0, 0, 6))
+	# Steel rebar anchored directly into the actual roof height at each x.
+	for k in 8:
+		var rx := -11.5 + k * 3.3
+		var roof_y := 48.0 if rx < 1.0 else (44.0 if rx < 9.0 else 40.0)
+		var h := 2.6 + rng_tower(k) * 3.2
+		Props.box(t, Vector3(0.32, h, 0.32), Vector3(rx, roof_y + h * 0.5 - 0.8, 8.2 - (k % 2) * 1.4),
+				Props.RUST_DARK, Vector3((k % 3 - 1) * 8.0, 0, -14.0 + k * 4.0))
+	# Salvaged rooftop relay mast anchored on the right break.
+	Props.box(t, Vector3(0.45, 9.5, 0.45), Vector3(6.2, 48.0, 2.0), Props.STEEL_DARK)
+	Props.box(t, Vector3(3.2, 0.25, 0.25), Vector3(6.2, 50.8, 2.0), Props.RUST_DARK)
+	Props.box(t, Vector3(2.0, 0.22, 0.22), Vector3(6.2, 52.0, 2.0), Props.RUST_DARK)
 	Props.cyl(t, 24, 30, 8, Vector3(0, 0, 4), EARTH.darkened(0.08), Vector3.ZERO, 10)
-	Props.box(t, Vector3(30, 0.4, 4), Vector3(0, 41.5, 0), TOWER.darkened(0.1), Vector3(0, 0, 3))
+	# Windows: some intact, some blown-out dark, a few boarded over with planks.
+	var boarded := [Vector2i(2, 0), Vector2i(4, 1), Vector2i(3, 5), Vector2i(6, 2), Vector2i(5, 6), Vector2i(1, 5)]
 	for row in 9:
 		for col in 7:
-			var broken := (row * 7 + col) % 5 == 2
+			var wx := -9.0 + col * 3.0
+			var wy := 6.0 + row * 4.6
 			if row >= 8 and col > 3:
 				continue
-			Props.box(t, Vector3(2.4, 3.2, 0.1), Vector3(-9.0 + col * 3.0, 6.0 + row * 4.6, 9.05),
-					Props.WINDOW.lightened(0.05) if not broken else Color(0.18, 0.2, 0.22))
+			var broken := (row * 7 + col) % 5 == 2 or (row * 3 + col) % 7 == 0
+			Props.box(t, Vector3(2.4, 3.2, 0.1), Vector3(wx, wy, 9.05),
+					Props.WINDOW.lightened(0.05) if not broken else Color(0.14, 0.16, 0.18))
+			if Vector2i(row, col) in boarded:
+				Props.box(t, Vector3(2.7, 0.34, 0.14), Vector3(wx, wy, 9.16), WOOD, Vector3(0, 0, 26))
+				Props.box(t, Vector3(2.7, 0.34, 0.14), Vector3(wx, wy, 9.19), WOOD.darkened(0.12), Vector3(0, 0, -24))
+	# Scrap sheet-metal repair patches riveted across the weathered concrete facade.
+	var patches := [
+		[Vector3(-10.2, 22.0, 9.14), Vector3(4.2, 5.0, 0.16), Props.RUST, 2.0],
+		[Vector3(9.8, 33.5, 9.14), Vector3(5.0, 4.4, 0.16), SHEET.darkened(0.12), -2.5],
+		[Vector3(3.2, 13.0, 9.14), Vector3(5.4, 3.8, 0.16), Props.RUST.lerp(SHEET, 0.45), 1.5],
+		[Vector3(-4.0, 39.5, 9.14), Vector3(6.2, 3.2, 0.16), SHEET.darkened(0.18), -1.5],
+		[Vector3(10.6, 18.0, 9.14), Vector3(3.8, 5.2, 0.16), Props.RUST_DARK, 3.0],
+		[Vector3(-10.4, 34.0, 9.14), Vector3(3.6, 4.2, 0.16), SHEET.darkened(0.08), -2.0],
+	]
+	for p in patches:
+		Props.box(t, p[1], p[0], p[2], Vector3(0, 0, p[3]))
+	# Low-poly timber repair scaffolding on the lower-left and mid-right facade.
+	for sc in [[Vector3(-9.2, 8.0, 9.9), 7.0, 12.0], [Vector3(8.5, 22.0, 9.9), 8.0, 8.0]]:
+		var c_at: Vector3 = sc[0]
+		var sw: float = sc[1]
+		var sh: float = sc[2]
+		for sx in [-sw * 0.5, 0.0, sw * 0.5]:
+			Props.box(t, Vector3(0.28, sh, 0.28), c_at + Vector3(sx, sh * 0.5, 0), WOOD.darkened(0.15))
+		for lvl in [0.35, 0.72, 1.0]:
+			Props.box(t, Vector3(sw + 0.8, 0.26, 1.3), c_at + Vector3(0, sh * lvl, -0.35), WOOD)
+		Props.box(t, Vector3(sw, 0.18, 0.18), c_at + Vector3(0, sh * 0.52, 0.1), WOOD.darkened(0.22), Vector3(0, 0, 32))
+		Props.box(t, Vector3(sw, 0.18, 0.18), c_at + Vector3(0, sh * 0.52, 0.1), WOOD.darkened(0.22), Vector3(0, 0, -32))
+	# The Kingdom's three banners, lightly mended with cloth patches.
 	for sx in [-6.0, 0.0, 6.0]:
-		Props.box(t, Vector3(3.2, 16.0, 0.1), Vector3(sx, 30.0, 9.2), Npc.KINGDOM_BLUE.darkened(0.3))
-		Props.box(t, Vector3(1.2, 1.2, 0.12), Vector3(sx, 34.0, 9.26), Npc.GOLD)
+		Props.box(t, Vector3(3.2, 16.0, 0.1), Vector3(sx, 30.0, 9.25), Npc.KINGDOM_BLUE.darkened(0.3))
+		Props.box(t, Vector3(1.2, 1.2, 0.12), Vector3(sx, 34.0, 9.31), Npc.GOLD)
+	Props.box(t, Vector3(1.4, 1.8, 0.12), Vector3(-6.4, 25.5, 9.32), Props.CLOTH.darkened(0.18), Vector3(0, 0, 4))
+	Props.box(t, Vector3(1.3, 1.5, 0.12), Vector3(0.5, 28.2, 9.32), Props.CLOTH.darkened(0.22), Vector3(0, 0, -5))
 	# The road up to it, past the north gate.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 33
@@ -433,7 +484,7 @@ func _people() -> void:
 	people["harbor_guard"] = _person([GATE_W + Vector3(4.2, 0, 2.6), -90.0], Npc.soldier_look(91, {"tool": "spear"}))
 	people["gate_n_w"] = _person([GATE_N + Vector3(-2.2, 0, 1.4), 180.0], Npc.soldier_look(92, {"tool": "spear"}))
 	people["gate_n_e"] = _person([GATE_N + Vector3(2.2, 0, 1.4), 180.0], Npc.soldier_look(93, {"tool": "spear"}))
-	people["gate_s"] = _person([GATE_S + Vector3(2.4, 0, -1.6), 0.0], Npc.soldier_look(95, {"tool": "spear"}))
+	people["gate_s"] = _person([GATE_S + Vector3(-2.6, 0, -1.6), 0.0], Npc.soldier_look(95, {"tool": "spear"}))
 	people["gate_e"] = _person([GATE_E + Vector3(-1.4, 0, -2.2), -90.0], Npc.soldier_look(94, {"tool": "spear"}))
 	people["hedda"].name = "Hedda"
 	people["tobin"].name = "Tobin"

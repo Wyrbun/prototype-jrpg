@@ -143,16 +143,26 @@ func _floor() -> void:
 	for sx in [-1.0, 1.0]:
 		Props.box(self, Vector3(HALF_X - hx, 0.2, GLASS), Vector3(sx * (HALF_X + hx) / 2.0, -0.1, g.z), FLOOR)
 	for x in range(-8, 9, 2):
-		Props.box(self, Vector3(0.03, 0.005, HALF_Z * 2), Vector3(x, 0.002, 0), FLOOR.darkened(0.1))
+		if absf(x - g.x) < hx:
+			# Split the centre tile groove around the glass floor panel.
+			Props.box(self, Vector3(0.03, 0.005, HALF_Z - g.z - hx), Vector3(x, 0.002, (g.z + hx + HALF_Z) / 2.0), FLOOR.darkened(0.1))
+			Props.box(self, Vector3(0.03, 0.005, g.z - hx + HALF_Z), Vector3(x, 0.002, (g.z - hx - HALF_Z) / 2.0), FLOOR.darkened(0.1))
+		else:
+			Props.box(self, Vector3(0.03, 0.005, HALF_Z * 2), Vector3(x, 0.002, 0), FLOOR.darkened(0.1))
 	for z in range(-10, 11, 2):
 		if absf(z - g.z) > hx:
-			Props.box(self, Vector3(HALF_X * 2, 0.005, 0.03), Vector3(0, 0.002, z), FLOOR.darkened(0.1))
-	# The carpet, either side of the glass.
+			Props.box(self, Vector3(HALF_X * 2, 0.005, 0.03), Vector3(0, 0.003, z), FLOOR.darkened(0.1))
+	# The carpet and its gold trim, split cleanly either side of the glass.
 	var carpet := ROYAL.darkened(0.15)
-	Props.box(self, Vector3(2.2, 0.02, HALF_Z - g.z - hx - 0.4), Vector3(0, 0.01, (g.z + hx + HALF_Z - 0.4) / 2.0), carpet)
-	Props.box(self, Vector3(2.2, 0.02, g.z - hx + 6.8), Vector3(0, 0.01, (g.z - hx - 6.8) / 2.0), carpet)
+	var south_len := HALF_Z - g.z - hx - 0.4
+	var south_z := (g.z + hx + HALF_Z - 0.4) / 2.0
+	var north_len := g.z - hx + 6.8
+	var north_z := (g.z - hx - 6.8) / 2.0
+	Props.box(self, Vector3(2.2, 0.02, south_len), Vector3(0, 0.01, south_z), carpet)
+	Props.box(self, Vector3(2.2, 0.02, north_len), Vector3(0, 0.01, north_z), carpet)
 	for sx in [-1.12, 1.12]:
-		Props.box(self, Vector3(0.06, 0.022, HALF_Z * 2 - 3.0), Vector3(sx, 0.011, 0.6), Npc.GOLD.darkened(0.15))
+		Props.box(self, Vector3(0.06, 0.022, south_len), Vector3(sx, 0.011, south_z), Npc.GOLD.darkened(0.15))
+		Props.box(self, Vector3(0.06, 0.022, north_len), Vector3(sx, 0.011, north_z), Npc.GOLD.darkened(0.15))
 
 
 ## A pane of thick old glass in the floor, a steel frame; below it, the
