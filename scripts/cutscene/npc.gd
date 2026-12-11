@@ -601,6 +601,31 @@ static func _head(look: Dictionary) -> Array:
 				["ball", 0.11, 5, Vector3(0.07, 0.9, 0.02), Vector3.ZERO, wool],
 				["ball", 0.09, 5, Vector3(0.0, 0.86, -0.1), Vector3.ZERO, wool],
 			]
+	var hair := String(look.get("hair", "none"))
+	if hair != "none":
+		var hcol: Color = look.get("hair_color", fur.darkened(0.14))
+		match hair:
+			"tuft":
+				parts += [
+					["cyl", 0.0, 0.055, 0.14, 4, Vector3(-0.02, 0.90, -0.10), Vector3(-24, 0, 18), hcol],
+					["cyl", 0.0, 0.042, 0.11, 4, Vector3(0.04, 0.89, -0.11), Vector3(-28, 0, -16), hcol.lightened(0.08)],
+				]
+			"bob":
+				parts += [
+					["oval", Vector3(0.178, 0.12, 0.185), 8, Vector3(0, 0.81, 0.02), Vector3.ZERO, hcol],
+					["cyl", 0.045, 0.018, 0.13, 4, Vector3(-0.07, 0.74, -0.165), Vector3(-14, 0, -24), hcol],
+					["cyl", 0.045, 0.018, 0.13, 4, Vector3(0.07, 0.74, -0.165), Vector3(-14, 0, 24), hcol],
+					["cyl", 0.048, 0.022, 0.24, 5, Vector3(-0.165, 0.65, -0.02), Vector3(8, 0, -10), hcol],
+					["cyl", 0.048, 0.022, 0.24, 5, Vector3(0.165, 0.65, -0.02), Vector3(8, 0, 10), hcol],
+					["box", Vector3(0.30, 0.22, 0.11), Vector3(0, 0.64, 0.135), Vector3(8, 0, 0), hcol],
+				]
+			"swept":
+				parts += [
+					["cyl", 0.045, 0.015, 0.15, 4, Vector3(0.05, 0.75, -0.165), Vector3(-14, 0, 32), hcol],
+					["cyl", 0.042, 0.018, 0.26, 5, Vector3(-0.155, 0.64, 0.02), Vector3(10, 0, -8), hcol],
+					["cyl", 0.042, 0.018, 0.26, 5, Vector3(0.155, 0.64, 0.02), Vector3(10, 0, 8), hcol],
+					["cyl", 0.095, 0.06, 0.28, 6, Vector3(0, 0.60, 0.155), Vector3(16, 0, 0), hcol],
+				]
 	Figure._clear_eyes(parts, eye)  # eyes never vanish into a marking
 	if sp != "owl":
 		parts += [
