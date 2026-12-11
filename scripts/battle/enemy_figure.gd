@@ -230,7 +230,8 @@ static func build(c: Combatant) -> bool:
 			torso = ["oval", Vector3(0.82, 0.72, 0.62), 7, Vector3(0, 0.55, 0)]
 			parts = [
 				["oval", Vector3(0.6, 0.35, 0.5), 6, Vector3(0, -0.02, 0.02), Vector3.ZERO, rock.darkened(0.15)],
-				["box", Vector3(0.7, 0.08, 0.5), Vector3(0, 1.2, 0.05), Vector3(0, 10, 0), moss],
+				["box", Vector3(0.74, 0.09, 0.52), Vector3(0, 1.2, 0.05), Vector3(0, 10, 0), moss],
+				["box", Vector3(0.42, 0.07, 0.36), Vector3(-0.35, 0.85, -0.32), Vector3(12, 18, 22), moss.darkened(0.1)],
 				["cyl", 0.0, 0.12, 0.4, 4, Vector3(-0.25, 1.15, 0.45), Vector3(-30, 0, -15), glow],
 				["cyl", 0.0, 0.09, 0.3, 4, Vector3(0.15, 1.1, 0.5), Vector3(-35, 0, 10), glow],
 				["joint", "Head", Vector3(0, 1.15, -0.2), [
@@ -542,8 +543,10 @@ static func build(c: Combatant) -> bool:
 				["joint", "Head", Vector3(0, 0.30, -0.62), [
 					["cyl", 0.16, 0.21, 0.36, 6, Vector3(0, 0.34, -0.72), Vector3(48, 0, 0), fur],
 					["box", Vector3(0.38, 0.32, 0.38), Vector3(0, 0.52, -0.92), Vector3.ZERO, fur],
-					["box", Vector3(0.22, 0.18, 0.28), Vector3(0, 0.46, -1.20), Vector3.ZERO, fur.lightened(0.06)],
-					["box", Vector3(0.10, 0.07, 0.05), Vector3(0, 0.50, -1.35), Vector3.ZERO, BLACK],
+					["cyl", 0.11, 0.18, 0.30, 6, Vector3(0, 0.46, -1.20), Vector3(-86, 0, 0), fur.lightened(0.06)],
+					["box", Vector3(0.09, 0.065, 0.048), Vector3(0, 0.49, -1.35), Vector3.ZERO, BLACK],
+					["cyl", 0.0, 0.065, 0.14, 4, Vector3(-0.20, 0.47, -1.04), Vector3(0, 12, 76), fur.lightened(0.08)],
+					["cyl", 0.0, 0.065, 0.14, 4, Vector3(0.20, 0.47, -1.04), Vector3(0, -12, -76), fur.lightened(0.08)],
 					["box", Vector3(0.08, 0.05, 0.03), Vector3(-0.12, 0.57, -1.115), Vector3.ZERO, eye],
 					["box", Vector3(0.08, 0.05, 0.03), Vector3(0.12, 0.57, -1.115), Vector3.ZERO, eye],
 					["cyl", 0.0, 0.08, 0.28, 4, Vector3(-0.14, 0.78, -0.84), Vector3(-12, 0, 14), dark],
@@ -586,8 +589,11 @@ static func build(c: Combatant) -> bool:
 				["ball", 0.055, 5, Vector3(0.22, 0.78, 0.06), Vector3.ZERO, amber],
 				["box", Vector3(0.24, 0.24, 0.10), Vector3(0, 0.02, -0.38), Vector3.ZERO, DARK_STEEL],
 				["ball", 0.11, 6, Vector3(0, 0.02, -0.42), Vector3.ZERO, amber],
-				["box", Vector3(0.12, 0.28, 0.22), Vector3(-0.44, -0.02, 0.02), Vector3(0, 0, 12), hull.darkened(0.15)],
-				["box", Vector3(0.12, 0.28, 0.22), Vector3(0.44, -0.02, 0.02), Vector3(0, 0, -12), hull.darkened(0.15)],
+				["cyl", 0.15, 0.15, 0.08, 8, Vector3(0, 0.02, -0.40), Vector3(90, 0, 0), trim.darkened(0.15)],
+				["box", Vector3(0.12, 0.32, 0.24), Vector3(-0.45, -0.02, 0.02), Vector3(0, 0, 14), hull.darkened(0.15)],
+				["box", Vector3(0.12, 0.32, 0.24), Vector3(0.45, -0.02, 0.02), Vector3(0, 0, -14), hull.darkened(0.15)],
+				["box", Vector3(0.10, 0.22, 0.18), Vector3(-0.52, -0.08, 0.04), Vector3(0, 0, 32), RUST],
+				["box", Vector3(0.10, 0.22, 0.18), Vector3(0.52, -0.08, 0.04), Vector3(0, 0, -32), RUST],
 				["joint", "Tail", Vector3(0, -0.34, 0.06), [
 					["cyl", 0.03, 0.05, 0.45, 5, Vector3(-0.08, -0.56, 0.14), Vector3(-18, 0, 10), DARK_STEEL],
 					["cyl", 0.025, 0.04, 0.38, 5, Vector3(0.10, -0.52, 0.18), Vector3(-24, 0, -12), RUST],
@@ -610,7 +616,8 @@ static func build(c: Combatant) -> bool:
 					["cyl", 0.30, 0.38, 0.44, 6, Vector3(0, 0.44, -0.88), Vector3(62, 0, 0), hide],
 					["box", Vector3(0.56, 0.46, 0.54), Vector3(0, 0.54, -1.16), Vector3.ZERO, hide],
 					["box", Vector3(0.48, 0.16, 0.40), Vector3(0, 0.76, -1.18), Vector3(12, 0, 0), plate],
-					["box", Vector3(0.34, 0.28, 0.30), Vector3(0, 0.44, -1.50), Vector3.ZERO, hide.darkened(0.12)],
+					["oval", Vector3(0.18, 0.15, 0.18), 6, Vector3(0, 0.44, -1.50), Vector3.ZERO, hide.darkened(0.12)],
+					["box", Vector3(0.11, 0.07, 0.04), Vector3(0, 0.47, -1.67), Vector3.ZERO, BLACK],
 					["box", Vector3(0.09, 0.06, 0.03), Vector3(-0.20, 0.58, -1.435), Vector3.ZERO, Color(0.95, 0.65, 0.2)],
 					["box", Vector3(0.09, 0.06, 0.03), Vector3(0.20, 0.58, -1.435), Vector3.ZERO, Color(0.95, 0.65, 0.2)],
 					["cyl", 0.06, 0.12, 0.48, 5, Vector3(-0.36, 0.74, -1.12), Vector3(-35, 0, 58), horn],

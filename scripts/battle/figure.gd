@@ -95,8 +95,8 @@ static func build(c: Combatant) -> bool:
 				["cyl", 0.27, 0.27, 0.07, 6, Vector3(0, -0.17, 0), Vector3.ZERO, LEATHER],
 				["box", Vector3(0.07, 0.5, 0.05), Vector3(0, 0.1, -0.27), Vector3.ZERO, GOLD],
 				["joint", "Tail", Vector3(0, -0.3, 0.24), [
-					["oval", Vector3(0.13, 0.125, 0.14), 6, Vector3(0, -0.29, 0.32), Vector3(8, 0, 0), WYR_LIGHT],
-					["box", Vector3(0.09, 0.07, 0.02), Vector3(0, -0.38, 0.27), Vector3(-30, 0, 0), WYR_SCAR],
+					["ball", 0.12, 6, Vector3(0, -0.3, 0.31), Vector3.ZERO, WYR_FUR],
+					["box", Vector3(0.1, 0.07, 0.02), Vector3(0, -0.4, 0.27), Vector3(-30, 0, 0), WYR_SCAR],
 				]],
 				# arms and pauldrons
 				["box", Vector3(0.13, 0.46, 0.14), Vector3(-0.36, 0.08, 0), Vector3(0, 0, -6), DARK_STEEL],
@@ -564,44 +564,36 @@ static func _head(fur: Color, light: Color, kind: String) -> Array:
 	var ear := light if kind == "wyr" else fur
 	match kind:
 		"rabbit", "wyr":
-			var inner_ear := WYR_EAR_PINK if kind == "wyr" else Color(0.95, 0.7, 0.72)
 			parts += [
-				["oval", Vector3(0.105, 0.066, 0.072), 8, Vector3(0, 0.562, -0.168), Vector3.ZERO, light],
-				["box", Vector3(0.036, 0.024, 0.024), Vector3(0, 0.592, -0.226), Vector3.ZERO, Color(0.94, 0.58, 0.62)],
-				["box", Vector3(0.036, 0.008, 0.012), Vector3(0, 0.552, -0.228), Vector3.ZERO, Color(0.36, 0.24, 0.2)],
-				# soft cheek fluff either side of the muzzle
-				["cyl", 0.0, 0.045, 0.08, 4, Vector3(-0.145, 0.565, -0.08), Vector3(0, 0, 68), fur],
-				["cyl", 0.0, 0.045, 0.08, 4, Vector3(0.145, 0.565, -0.08), Vector3(0, 0, -68), fur],
-				# sculpted tapered lop ears: narrower root, wider soft paddle, rounded fluffy tip
-				["subj", "EarL", Vector3(-0.20, 0.75, -0.02), Vector3(4, -6, -15), [
-					["cyl", 0.038, 0.062, 0.18, 6, Vector3(0, -0.08, 0), Vector3.ZERO, ear],
-					["oval", Vector3(0.042, 0.175, 0.085), 6, Vector3(0, -0.24, -0.01), Vector3(6, 0, 0), ear],
-					["oval", Vector3(0.022, 0.135, 0.056), 6, Vector3(0.028, -0.23, -0.012), Vector3(6, 0, 0), inner_ear],
+				["box", Vector3(0.16, 0.11, 0.08), Vector3(0, 0.57, -0.17), Vector3.ZERO, light],
+				["box", Vector3(0.05, 0.035, 0.03), Vector3(0, 0.615, -0.215), Vector3.ZERO, Color(0.95, 0.55, 0.6)],
+				["box", Vector3(0.025, 0.05, 0.02), Vector3(0, 0.53, -0.212), Vector3.ZERO, WHITE],
+				# lop ears, hanging past the cheeks, pink inside
+				["sub", Vector3(-0.21, 0.74, -0.02), Vector3(0, 0, -16), [
+					["box", Vector3(0.06, 0.42, 0.13), Vector3(0, -0.17, 0), Vector3.ZERO, ear],
+					["box", Vector3(0.02, 0.32, 0.08), Vector3(0.03, -0.17, 0), Vector3.ZERO, Color(0.95, 0.7, 0.72)],
 				]],
-				["subj", "EarR", Vector3(0.20, 0.75, -0.02), Vector3(4, 6, 15), [
-					["cyl", 0.038, 0.062, 0.18, 6, Vector3(0, -0.08, 0), Vector3.ZERO, ear],
-					["oval", Vector3(0.042, 0.175, 0.085), 6, Vector3(0, -0.24, -0.01), Vector3(6, 0, 0), ear],
-					["oval", Vector3(0.022, 0.135, 0.056), 6, Vector3(-0.028, -0.23, -0.012), Vector3(6, 0, 0), inner_ear],
+				["sub", Vector3(0.21, 0.74, -0.02), Vector3(0, 0, 16), [
+					["box", Vector3(0.06, 0.42, 0.13), Vector3(0, -0.17, 0), Vector3.ZERO, ear],
+					["box", Vector3(0.02, 0.32, 0.08), Vector3(-0.03, -0.17, 0), Vector3.ZERO, Color(0.95, 0.7, 0.72)],
 				]],
 			]
-			if kind == "rabbit":
-				parts.append(["box", Vector3(0.025, 0.045, 0.02), Vector3(0, 0.525, -0.215), Vector3.ZERO, WHITE])
 		"bear":
 			parts += [
-				["box", Vector3(0.17, 0.12, 0.12), Vector3(0, 0.57, -0.19), Vector3.ZERO, light],
-				["box", Vector3(0.08, 0.05, 0.04), Vector3(0, 0.6, -0.255), Vector3.ZERO, BLACK],
-				["cyl", 0.075, 0.075, 0.05, 8, Vector3(-0.13, 0.84, 0), Vector3(90, 0, 0), fur],
-				["cyl", 0.075, 0.075, 0.05, 8, Vector3(0.13, 0.84, 0), Vector3(90, 0, 0), fur],
-				["cyl", 0.04, 0.04, 0.02, 8, Vector3(-0.13, 0.84, -0.03), Vector3(90, 0, 0), light],
-				["cyl", 0.04, 0.04, 0.02, 8, Vector3(0.13, 0.84, -0.03), Vector3(90, 0, 0), light],
+				["oval", Vector3(0.105, 0.068, 0.078), 8, Vector3(0, 0.568, -0.185), Vector3.ZERO, light],
+				["box", Vector3(0.076, 0.046, 0.038), Vector3(0, 0.598, -0.256), Vector3.ZERO, BLACK],
+				["cyl", 0.082, 0.082, 0.055, 8, Vector3(-0.13, 0.84, 0), Vector3(90, 0, 0), fur],
+				["cyl", 0.082, 0.082, 0.055, 8, Vector3(0.13, 0.84, 0), Vector3(90, 0, 0), fur],
+				["cyl", 0.044, 0.044, 0.024, 8, Vector3(-0.13, 0.84, -0.032), Vector3(90, 0, 0), light],
+				["cyl", 0.044, 0.044, 0.024, 8, Vector3(0.13, 0.84, -0.032), Vector3(90, 0, 0), light],
 			]
 		"goat":
 			parts += [
-				["box", Vector3(0.13, 0.13, 0.15), Vector3(0, 0.56, -0.2), Vector3(12, 0, 0), light],
-				["box", Vector3(0.07, 0.035, 0.03), Vector3(0, 0.59, -0.28), Vector3.ZERO, Color(0.35, 0.3, 0.3)],
-				# floppy ears out to the sides
-				["box", Vector3(0.17, 0.05, 0.09), Vector3(-0.22, 0.66, 0), Vector3(0, 0, 25), fur],
-				["box", Vector3(0.17, 0.05, 0.09), Vector3(0.22, 0.66, 0), Vector3(0, 0, -25), fur],
+				["oval", Vector3(0.078, 0.072, 0.092), 6, Vector3(0, 0.56, -0.195), Vector3(10, 0, 0), light],
+				["box", Vector3(0.068, 0.034, 0.03), Vector3(0, 0.59, -0.282), Vector3.ZERO, Color(0.35, 0.3, 0.3)],
+				# tapered floppy ears out to the sides
+				["cyl", 0.048, 0.015, 0.19, 5, Vector3(-0.22, 0.66, 0), Vector3(0, 0, 66), fur],
+				["cyl", 0.048, 0.015, 0.19, 5, Vector3(0.22, 0.66, 0), Vector3(0, 0, -66), fur],
 			]
 		"squirrel":
 			parts += [
@@ -616,16 +608,17 @@ static func _head(fur: Color, light: Color, kind: String) -> Array:
 		"wolf":
 			eye = Color(1.0, 0.12, 0.08)
 			parts += [
-				# long snout, black nose, the scar over his right eye: flat on the
-				# face, lying on the head's facet, the eye over its middle
-				# (Thiago, 30 Nov: the old one stood out past the round of his
-				# head like a stick stuck in it)
+				# long snout, black nose, cheek ruff, and scar over right eye
 				["box", Vector3(0.13, 0.11, 0.22), Vector3(0, 0.56, -0.22), Vector3.ZERO, light],
 				["box", Vector3(0.06, 0.05, 0.04), Vector3(0, 0.6, -0.34), Vector3.ZERO, BLACK],
+				["cyl", 0.0, 0.052, 0.10, 4, Vector3(-0.15, 0.56, -0.06), Vector3(0, 10, 74), light],
+				["cyl", 0.0, 0.052, 0.10, 4, Vector3(0.15, 0.56, -0.06), Vector3(0, -10, -74), light],
 				["box", Vector3(0.022, 0.17, 0.008), Vector3(0.07, 0.665, -0.14), Vector3(0, -22.5, -15), Color(0.74, 0.52, 0.52)],
-				# pointed ears up through the hood
-				["cyl", 0.0, 0.065, 0.2, 4, Vector3(-0.1, 0.93, 0.0), Vector3(0, 0, 10), fur],
-				["cyl", 0.0, 0.065, 0.2, 4, Vector3(0.1, 0.93, 0.0), Vector3(0, 0, -10), fur],
+				# pointed ears up through the hood with inner lining
+				["cyl", 0.0, 0.068, 0.21, 4, Vector3(-0.1, 0.93, 0.0), Vector3(0, 0, 10), fur],
+				["cyl", 0.0, 0.068, 0.21, 4, Vector3(0.1, 0.93, 0.0), Vector3(0, 0, -10), fur],
+				["cyl", 0.0, 0.036, 0.13, 4, Vector3(-0.096, 0.90, -0.022), Vector3(0, 0, 10), light],
+				["cyl", 0.0, 0.036, 0.13, 4, Vector3(0.096, 0.90, -0.022), Vector3(0, 0, -10), light],
 			]
 		"turtle":
 			parts += [
@@ -636,12 +629,12 @@ static func _head(fur: Color, light: Color, kind: String) -> Array:
 			]
 		"rat":
 			parts += [
-				["box", Vector3(0.1, 0.09, 0.2), Vector3(0, 0.56, -0.22), Vector3(8, 0, 0), light],
-				["box", Vector3(0.05, 0.04, 0.03), Vector3(0, 0.56, -0.33), Vector3.ZERO, Color(0.95, 0.6, 0.65)],
-				["cyl", 0.1, 0.1, 0.03, 8, Vector3(-0.15, 0.83, 0.02), Vector3(90, 0, 0), fur],
-				["cyl", 0.1, 0.1, 0.03, 8, Vector3(0.15, 0.83, 0.02), Vector3(90, 0, 0), fur],
-				["cyl", 0.065, 0.065, 0.02, 8, Vector3(-0.15, 0.83, 0.0), Vector3(90, 0, 0), Color(0.95, 0.65, 0.68)],
-				["cyl", 0.065, 0.065, 0.02, 8, Vector3(0.15, 0.83, 0.0), Vector3(90, 0, 0), Color(0.95, 0.65, 0.68)],
+				["cyl", 0.045, 0.075, 0.21, 6, Vector3(0, 0.56, -0.22), Vector3(-84, 0, 0), light],
+				["box", Vector3(0.046, 0.038, 0.028), Vector3(0, 0.565, -0.332), Vector3.ZERO, Color(0.95, 0.6, 0.65)],
+				["cyl", 0.105, 0.105, 0.032, 8, Vector3(-0.15, 0.83, 0.02), Vector3(90, 0, 0), fur],
+				["cyl", 0.105, 0.105, 0.032, 8, Vector3(0.15, 0.83, 0.02), Vector3(90, 0, 0), fur],
+				["cyl", 0.068, 0.068, 0.022, 8, Vector3(-0.15, 0.83, -0.002), Vector3(90, 0, 0), Color(0.95, 0.65, 0.68)],
+				["cyl", 0.068, 0.068, 0.022, 8, Vector3(0.15, 0.83, -0.002), Vector3(90, 0, 0), Color(0.95, 0.65, 0.68)],
 			]
 		"lizard":
 			eye = Color(1.0, 0.85, 0.2)
@@ -655,19 +648,14 @@ static func _head(fur: Color, light: Color, kind: String) -> Array:
 		"boar":
 			parts += [
 				["box", Vector3(0.2, 0.16, 0.16), Vector3(0, 0.56, -0.2), Vector3.ZERO, fur],
-				["cyl", 0.085, 0.085, 0.045, 8, Vector3(0, 0.56, -0.29), Vector3(90, 0, 0), light],
-				["box", Vector3(0.025, 0.04, 0.02), Vector3(-0.03, 0.56, -0.315), Vector3.ZERO, BLACK],
-				["box", Vector3(0.025, 0.04, 0.02), Vector3(0.03, 0.56, -0.315), Vector3.ZERO, BLACK],
-				# two-segment curving tusks & heavy brow bristles
-				["cyl", 0.022, 0.032, 0.09, 5, Vector3(-0.105, 0.54, -0.265), Vector3(-18, 0, -26), WHITE],
-				["cyl", 0.0, 0.022, 0.085, 5, Vector3(-0.125, 0.61, -0.295), Vector3(-6, 0, -8), WHITE],
-				["cyl", 0.022, 0.032, 0.09, 5, Vector3(0.105, 0.54, -0.265), Vector3(-18, 0, 26), WHITE],
-				["cyl", 0.0, 0.022, 0.085, 5, Vector3(0.125, 0.61, -0.295), Vector3(-6, 0, 8), WHITE],
-				["cyl", 0.0, 0.06, 0.15, 4, Vector3(-0.13, 0.82, 0.02), Vector3(0, 0, 25), fur],
-				["cyl", 0.0, 0.06, 0.15, 4, Vector3(0.13, 0.82, 0.02), Vector3(0, 0, -25), fur],
-				["box", Vector3(0.075, 0.13, 0.36), Vector3(0, 0.87, 0.05), Vector3(-6, 0, 0), Color(0.2, 0.15, 0.12)],
-				["cyl", 0.0, 0.05, 0.1, 4, Vector3(-0.15, 0.58, -0.08), Vector3(0, 0, 72), fur.darkened(0.15)],
-				["cyl", 0.0, 0.05, 0.1, 4, Vector3(0.15, 0.58, -0.08), Vector3(0, 0, -72), fur.darkened(0.15)],
+				["cyl", 0.085, 0.085, 0.04, 8, Vector3(0, 0.56, -0.29), Vector3(90, 0, 0), light],
+				["box", Vector3(0.025, 0.04, 0.02), Vector3(-0.03, 0.56, -0.31), Vector3.ZERO, BLACK],
+				["box", Vector3(0.025, 0.04, 0.02), Vector3(0.03, 0.56, -0.31), Vector3.ZERO, BLACK],
+				["cyl", 0.0, 0.03, 0.14, 4, Vector3(-0.1, 0.55, -0.27), Vector3(0, 0, -15), WHITE],
+				["cyl", 0.0, 0.03, 0.14, 4, Vector3(0.1, 0.55, -0.27), Vector3(0, 0, 15), WHITE],
+				["cyl", 0.0, 0.06, 0.14, 4, Vector3(-0.13, 0.82, 0.02), Vector3(0, 0, 25), fur],
+				["cyl", 0.0, 0.06, 0.14, 4, Vector3(0.13, 0.82, 0.02), Vector3(0, 0, -25), fur],
+				["box", Vector3(0.06, 0.12, 0.36), Vector3(0, 0.86, 0.06), Vector3.ZERO, Color(0.2, 0.15, 0.12)],
 			]
 		"hyena":
 			parts += [
