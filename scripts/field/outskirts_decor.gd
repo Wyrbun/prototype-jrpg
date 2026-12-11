@@ -282,7 +282,7 @@ func _road(rng: RandomNumberGenerator) -> void:
 	# A dirt track up from the south to the camp.
 	for i in 9:
 		var z := 19.0 - i * 2.2
-		Props.box(self, Vector3(4.4 + rng.randf_range(-0.4, 0.4), 0.04, 2.3), Vector3(8.6 + rng.randf_range(-0.3, 0.3), 0.02, z), Props.DIRT)
+		Props.box(self, Vector3(4.4 + rng.randf_range(-0.4, 0.4), 0.04, 2.3), Vector3(8.6 + rng.randf_range(-0.3, 0.3), 0.02 + (i % 2) * 0.004, z), Props.DIRT)
 
 
 func _fences(rng: RandomNumberGenerator) -> void:
@@ -293,23 +293,27 @@ func _fences(rng: RandomNumberGenerator) -> void:
 			if z < -12.0:
 				continue
 			Props.box(self, Vector3(0.18, 1.2, 0.18), Vector3(side * 18.6, 0.6, z), wood, Vector3(rng.randf_range(-6, 6), 0, rng.randf_range(-6, 6)))
-			Props.box(self, Vector3(0.08, 0.12, 2.6), Vector3(side * 18.6, 0.85, z - 1.3), wood)
+			if z - 2.6 >= -12.0:
+				Props.box(self, Vector3(0.08, 0.12, 2.6), Vector3(side * 18.6, 0.85, z - 1.3), wood)
 	for i in 15:
 		var x := -17.5 + i * 2.6
 		if x > 5.5 and x < 11.5:
 			continue  # the road comes in here
 		Props.box(self, Vector3(0.18, 1.2, 0.18), Vector3(x, 0.6, 18.6), wood, Vector3(rng.randf_range(-6, 6), 0, rng.randf_range(-6, 6)))
-		Props.box(self, Vector3(2.6, 0.12, 0.08), Vector3(x + 1.3, 0.85, 18.6), wood)
+		var nx := x + 2.6
+		if i < 14 and not (nx > 5.5 and nx < 11.5):
+			Props.box(self, Vector3(2.6, 0.12, 0.08), Vector3(x + 1.3, 0.85, 18.6), wood)
 
 
 func _tent(at: Vector3, yaw: float, color: Color) -> void:
 	var t := Props.node(self, at, yaw)
 	Props.box(t, Vector3(0.08, 2.0, 0.08), Vector3(0, 1.0, -1.6), Color(0.35, 0.26, 0.17))
 	Props.box(t, Vector3(0.08, 2.0, 0.08), Vector3(0, 1.0, 1.6), Color(0.35, 0.26, 0.17))
-	# Two panels meeting at the ridge pole (2 m up), down to the ground.
-	Props.box(t, Vector3(2.05, 0.06, 3.4), Vector3(-0.64, 1.22, 0), color, Vector3(0, 0, 50))
-	Props.box(t, Vector3(2.05, 0.06, 3.4), Vector3(0.64, 1.22, 0), color.darkened(0.12), Vector3(0, 0, -50))
+	# Two panels meeting at the ridge pole (2 m up), seated cleanly into the ground.
+	Props.box(t, Vector3(2.62, 0.06, 3.4), Vector3(-0.84, 1.0, 0), color, Vector3(0, 0, 50))
+	Props.box(t, Vector3(2.62, 0.06, 3.4), Vector3(0.84, 1.0, 0), color.darkened(0.12), Vector3(0, 0, -50))
 	Props.box(t, Vector3(0.1, 0.1, 3.5), Vector3(0, 2.0, 0), Color(0.35, 0.26, 0.17))
+	Props.box(t, Vector3(1.5, 1.15, 0.04), Vector3(0, 0.58, 1.6), color.darkened(0.22))
 	Props.box(t, Vector3(0.9, 1.2, 0.04), Vector3(0, 0.6, -1.62), Color(0.12, 0.1, 0.09))
 	_solid(Vector3(2.4, 2.0, 3.4), at + Vector3(0, 1.0, 0), yaw)
 
@@ -387,10 +391,10 @@ func _barracks() -> void:
 	Props.cyl(barracks, 1.62, 1.62, 0.12, Vector3(0, 1.6, -3.78), Color(0.25, 0.24, 0.24), Vector3(90, 0, 0), 10)
 	Props.cyl(barracks, 1.62, 1.62, 0.12, Vector3(0, 1.6, 3.78), Color(0.25, 0.24, 0.24), Vector3(90, 0, 0), 10)
 	for k in 5:
-		Props.box(barracks, Vector3(0.08, 0.36, 0.4), Vector3(1.58, 2.1, -2.6 + k * 1.3), Props.WINDOW)
+		Props.box(barracks, Vector3(0.08, 0.36, 0.4), Vector3(1.52, 2.1, -2.6 + k * 1.3), Props.WINDOW, Vector3(0, 0, 18))
 		# (None over the door, on the camp's side: Thiago, 6 Dec.)
 		if absf(-2.6 + k * 1.3 - DOOR_HINGE.z - 0.5) > 0.75:
-			var w := Props.box(barracks, Vector3(0.08, 0.36, 0.4), Vector3(-1.58, 2.1, -2.6 + k * 1.3), Props.WINDOW)
+			var w := Props.box(barracks, Vector3(0.08, 0.36, 0.4), Vector3(-1.52, 2.1, -2.6 + k * 1.3), Props.WINDOW, Vector3(0, 0, -18))
 			w.name = "WindowCamp%d" % k
 	# The doorway in the midsection, on the camp's side (dark inside), and
 	# its door: a metal panel hinged at one side, shut unless someone's
@@ -412,8 +416,8 @@ func _barracks() -> void:
 		if k == DOOR_STRIPS / 2:
 			var grip := hull_side(y, 1.66) - DOOR_HINGE
 			Props.box(door, Vector3(0.05, 0.05, 0.16), Vector3(grip.x, grip.y, 0.86), Color(0.25, 0.24, 0.24), Vector3(0, 0, tilt))
-	# A tarp over the broken end, and a wooden step.
-	Props.box(barracks, Vector3(3.3, 3.1, 0.06), Vector3(0, 1.6, 3.86), Npc.KINGDOM_BLUE.darkened(0.3))
+	# A tarp strapped over the broken round end, and a wooden step.
+	Props.cyl(barracks, 1.65, 1.65, 0.08, Vector3(0, 1.6, 3.86), Npc.KINGDOM_BLUE.darkened(0.3), Vector3(90, 0, 0), 10)
 	Props.box(barracks, Vector3(0.75, 0.32, 1.0), Vector3(-1.52, 0.16, 0.3), Color(0.38, 0.28, 0.18))
 	if not arrival:
 		# Along the fuselage (it lies east-west).

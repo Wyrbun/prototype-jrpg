@@ -858,7 +858,7 @@ func _rails(path: Array[Vector3]) -> void:
 		var mid := (a + b) / 2.0
 		var side := Vector3(-d.z, 0, d.x).normalized()
 		for s in [-0.5, 0.5]:
-			Props.box(self, Vector3(0.08, 0.1, length + 0.05), mid + side * s + Vector3(0, 0.1, 0), Props.RUST_DARK, Vector3(0, yaw, 0))
+			Props.box(self, Vector3(0.08, 0.1, length + 0.05), mid + side * s + Vector3(0, 0.1 + (j % 2) * 0.002, 0), Props.RUST_DARK, Vector3(0, yaw, 0))
 		var ties := int(length / 0.75)
 		for k in ties:
 			Props.box(self, Vector3(1.5, 0.08, 0.22), a + d * ((k + 0.5) / float(ties)) + Vector3(0, 0.04, 0), Color(0.3, 0.23, 0.17), Vector3(0, yaw, 0))
@@ -921,9 +921,12 @@ func _half_width(at: Vector3, side: Vector3) -> float:
 func _post_lamp(at: Vector3, lit: bool) -> void:
 	Props.box(self, Vector3(0.18, 2.2, 0.18), at + Vector3(0, 1.1, 0), WOOD)
 	Props.box(self, Vector3(0.5, 0.12, 0.12), at + Vector3(0.2, 2.1, 0), WOOD_DARK)
+	Props.box(self, Vector3(0.03, 0.16, 0.03), at + Vector3(0.4, 2.0, 0), IRON)
 	if lit:
-		Props.glow(self, Vector3(0.2, 0.26, 0.2), at + Vector3(0.4, 1.85, 0), Props.LAMP)
+		Props.glow(self, Vector3(0.2, 0.26, 0.2), at + Vector3(0.4, 1.83, 0), Props.LAMP)
 		Props.light(self, at + Vector3(0.4, 1.7, 0), Props.LAMP, 1.2, 7.0)
+	else:
+		Props.box(self, Vector3(0.2, 0.26, 0.2), at + Vector3(0.4, 1.83, 0), IRON)
 	_solid(Vector3(0.3, 2.0, 0.3), at + Vector3(0, 1.0, 0))
 
 

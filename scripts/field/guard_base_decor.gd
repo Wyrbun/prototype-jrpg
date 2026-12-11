@@ -68,8 +68,8 @@ func _ground(rng: RandomNumberGenerator) -> void:
 	# A packed path from the gate to the post and the hangar; the yard
 	# itself trampled bare.
 	Props.box(self, Vector3(HALF_X * 2 - 2, 0.04, 3.0), Vector3(0, 0.02, 0), EARTH.darkened(0.12))
-	Props.box(self, Vector3(3.0, 0.04, 8.0), Vector3(-9.0, 0.021, -4.0), EARTH.darkened(0.12))
-	Props.box(self, Vector3(3.0, 0.04, 4.5), Vector3(6.0, 0.021, -3.0), EARTH.darkened(0.12))
+	Props.box(self, Vector3(3.0, 0.04, 8.0), Vector3(-9.0, 0.026, -4.0), EARTH.darkened(0.12))
+	Props.box(self, Vector3(3.0, 0.04, 4.5), Vector3(6.0, 0.026, -3.0), EARTH.darkened(0.12))
 	for i in 14:
 		var p := Vector3(rng.randf_range(-HALF_X + 2, HALF_X - 2), 0, rng.randf_range(-HALF_Z + 2, HALF_Z - 2))
 		if absf(p.z) < 2.5 or p.distance_to(RING_AT) < RING_R + 1.0:
@@ -96,9 +96,16 @@ func _walls(rng: RandomNumberGenerator) -> void:
 				var at := Vector3(mid, h / 2.0, sgn * off) if along_x else Vector3(sgn * off, h / 2.0, mid)
 				Props.box(self, Vector3(piece, h, 0.3) if along_x else Vector3(0.3, h, piece), at, col)
 			x += piece
+		for k in 6:
+			var px := -half + 2.5 + k * ((half * 2.0 - 5.0) / 5.0)
+			if side == 1 and absf(px) < 3.0:
+				continue
+			var pat := Vector3(px, 2.0, sgn * (off - 0.22)) if along_x else Vector3(sgn * (off - 0.22), 2.0, px)
+			Props.box(self, Vector3(0.22, 4.0, 0.22), pat, Props.STEEL_DARK)
 	for sz in [-2.6, 2.6]:
 		Props.box(self, Vector3(0.5, 4.8, 0.5), Vector3(-HALF_X, 2.4, sz), Props.STEEL_DARK)
 		Props.box(self, Vector3(0.06, 2.2, 0.9), Vector3(-HALF_X + 0.3, 3.3, sz), Npc.KINGDOM_BLUE.darkened(0.35))
+		Props.box(self, Vector3(0.08, 0.3, 0.3), Vector3(-HALF_X + 0.33, 3.55, sz), Npc.GOLD, Vector3(45, 0, 0))
 	Props.box(self, Vector3(0.6, 0.5, 5.8), Vector3(-HALF_X, 4.7, 0), Props.STEEL_DARK)
 	_solid(Vector3(HALF_X * 2, 3, 0.6), Vector3(0, 1.5, -HALF_Z)).add_to_group("bounds")
 	_solid(Vector3(HALF_X * 2, 3, 0.6), Vector3(0, 1.5, HALF_Z)).add_to_group("bounds")
@@ -139,17 +146,24 @@ func _hangar() -> void:
 	Props.cyl(h, HANGAR_R, HANGAR_R, HANGAR_LEN, Vector3(0, 0, 0), HANGAR, Vector3(0, 0, 90), 14)
 	for k in 8:
 		Props.cyl(h, HANGAR_R + 0.05, HANGAR_R + 0.05, 0.12, Vector3(-HANGAR_LEN / 2.0 + 1.0 + k * 1.7, 0, 0), HANGAR.darkened(0.2), Vector3(0, 0, 90), 14)
-	# Below ground half (the cylinder's under the floor): hidden by the earth.
+	# Round end caps matching the hangar's arch, plus a few rusted roof patches.
 	for sx in [-1.0, 1.0]:
-		Props.box(h, Vector3(0.1, HANGAR_R * 1.4, HANGAR_R * 1.6), Vector3(sx * HANGAR_LEN / 2.0, HANGAR_R * 0.5, 0), SHEET.darkened(0.1))
-	# The door and its porch, a lamp over it.
-	Props.box(h, Vector3(1.6, 2.4, 0.3), Vector3(0, 1.2, HANGAR_R - 0.15), WOOD.darkened(0.25))
-	Props.box(h, Vector3(2.2, 0.2, 0.5), Vector3(0, 2.6, HANGAR_R + 0.05), Props.STEEL_DARK)
+		Props.cyl(h, HANGAR_R - 0.02, HANGAR_R - 0.02, 0.14, Vector3(sx * HANGAR_LEN / 2.0, 0, 0), SHEET.darkened(0.12), Vector3(0, 0, 90), 14)
+	for px in [-4.4, 3.6]:
+		Props.box(h, Vector3(2.4, 1.4, 0.08), Vector3(px, 2.65, 3.25), Props.RUST.lerp(SHEET, 0.35), Vector3(-38, 0, 0))
+	# Vestibule frame built out from the curved arch so the door, awning and lamp are grounded.
+	Props.box(h, Vector3(2.2, 2.65, 1.25), Vector3(0, 1.32, HANGAR_R - 0.55), SHEET.darkened(0.18))
+	Props.box(h, Vector3(1.6, 2.4, 0.12), Vector3(0, 1.2, HANGAR_R + 0.08), WOOD.darkened(0.25))
+	Props.box(h, Vector3(2.4, 0.2, 1.55), Vector3(0, 2.7, HANGAR_R - 0.45), Props.STEEL_DARK)
 	Props.box(h, Vector3(2.4, 0.12, 1.2), Vector3(0, 0.06, HANGAR_R + 0.6), WOOD)
-	Props.glow(h, Vector3(0.3, 0.18, 0.1), Vector3(0, 2.9, HANGAR_R + 0.1), Props.LAMP)
+	Props.box(h, Vector3(0.1, 0.25, 0.18), Vector3(0, 2.9, HANGAR_R + 0.12), Props.STEEL_DARK)
+	Props.glow(h, Vector3(0.3, 0.18, 0.1), Vector3(0, 2.9, HANGAR_R + 0.24), Props.LAMP)
+	# Windows seated flush on the curved side (radius 4.2 at y=1.8 -> z=3.79, tilt -25 deg).
 	for k in 4:
 		if k != 1 and k != 2:
-			Props.glow(h, Vector3(0.9, 0.6, 0.06), Vector3(-5.0 + k * 3.3, 1.8, HANGAR_R - 0.6), Props.LAMP.darkened(0.3))
+			Props.box(h, Vector3(1.06, 0.74, 0.1), Vector3(-5.0 + k * 3.3, 1.8, 3.8), Props.STEEL_DARK, Vector3(-25, 0, 0))
+			var win := Props.glow(h, Vector3(0.9, 0.6, 0.06), Vector3(-5.0 + k * 3.3, 1.8, 3.85), Props.LAMP.darkened(0.3))
+			win.rotation_degrees = Vector3(-25, 0, 0)
 	_solid(Vector3(HANGAR_LEN, HANGAR_R, HANGAR_R * 2.0 - 0.4), HANGAR_AT + Vector3(0, HANGAR_R / 2.0, 0))
 
 
@@ -172,6 +186,9 @@ func _training_grounds(rng: RandomNumberGenerator) -> void:
 		Props.ball(d, 0.17, Vector3(0, 1.95, 0), Color(0.6, 0.52, 0.38), 6)
 		_solid(Vector3(0.7, 2.0, 0.7), Vector3(13.0, 1.0, z))
 	var rack := Props.node(self, Vector3(2.2, 0, 9.6), 90)
+	for sx in [-0.92, 0.92]:
+		Props.box(rack, Vector3(0.1, 1.15, 0.12), Vector3(sx, 0.575, 0), WOOD.darkened(0.2))
+		Props.box(rack, Vector3(0.1, 0.08, 0.48), Vector3(sx, 0.04, 0), WOOD.darkened(0.25))
 	Props.box(rack, Vector3(2.0, 0.1, 0.3), Vector3(0, 1.0, 0), WOOD)
 	Props.box(rack, Vector3(2.0, 0.1, 0.3), Vector3(0, 0.3, 0), WOOD)
 	for k in 6:

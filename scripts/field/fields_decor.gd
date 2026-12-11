@@ -79,15 +79,20 @@ func _build_causeway() -> void:
 	for z in [-16.0, -8.5, 4.5, 14.0]:
 		Props.box(self, Vector3(0.65, 0.85, 5.2), Vector3(-4.2, 0.425, z), C_CONCRETE)
 		_solid(Vector3(0.7, 0.9, 5.3), Vector3(-4.2, 0.45, z))
-	# East verge retaining wall enclosing the off-road cache pocket.
-	Props.box(self, Vector3(0.7, 0.95, 11.0), Vector3(5.8, 0.475, -4.0), C_CONCRETE)
-	_solid(Vector3(0.75, 1.0, 11.0), Vector3(5.8, 0.5, -4.0))
-	Props.box(self, Vector3(7.6, 1.1, 0.7), Vector3(9.6, 0.55, -9.2), C_CONCRETE)
-	_solid(Vector3(7.6, 1.1, 0.75), Vector3(9.6, 0.55, -9.2))
-	Props.box(self, Vector3(7.6, 1.1, 0.7), Vector3(9.6, 0.55, 1.2), C_CONCRETE)
-	_solid(Vector3(7.6, 1.1, 0.75), Vector3(9.6, 0.55, 1.2))
-	Props.box(self, Vector3(0.7, 1.1, 11.0), Vector3(13.2, 0.55, -4.0), C_CONCRETE)
-	_solid(Vector3(0.75, 1.1, 11.0), Vector3(13.2, 0.55, -4.0))
+	# East verge retaining wall enclosing the off-road cache pocket (clean non-overlapping corners).
+	Props.box(self, Vector3(0.7, 0.95, 10.4), Vector3(5.8, 0.475, -4.0), C_CONCRETE)
+	_solid(Vector3(0.75, 1.0, 10.6), Vector3(5.8, 0.5, -4.0))
+	Props.box(self, Vector3(8.1, 1.12, 0.7), Vector3(9.5, 0.56, -9.2), C_CONCRETE.darkened(0.05))
+	_solid(Vector3(8.1, 1.12, 0.75), Vector3(9.5, 0.56, -9.2))
+	Props.box(self, Vector3(8.1, 1.12, 0.7), Vector3(9.5, 0.56, 1.2), C_CONCRETE.darkened(0.05))
+	_solid(Vector3(8.1, 1.12, 0.75), Vector3(9.5, 0.56, 1.2))
+	Props.box(self, Vector3(0.7, 1.08, 9.7), Vector3(13.2, 0.54, -4.0), C_CONCRETE)
+	_solid(Vector3(0.75, 1.1, 10.4), Vector3(13.2, 0.55, -4.0))
+	# Salvaged concrete rebar stubs & weathered cap stones on the verge walls.
+	for rz in [-13.4, -5.9, 7.1]:
+		Props.box(self, Vector3(0.06, 0.42, 0.06), Vector3(-4.2, 0.95, rz), C_RUST, Vector3(10, 0, -14))
+	Props.box(self, Vector3(1.6, 0.14, 0.76), Vector3(9.4, 1.16, -9.2), C_CONCRETE.darkened(0.12), Vector3(0, 0, 2))
+	Props.box(self, Vector3(1.4, 0.14, 0.76), Vector3(10.8, 1.16, 1.2), C_CONCRETE.darkened(0.1), Vector3(0, 0, -3))
 
 	# Two-way contextual ledge hop over the east retaining wall to the cache.
 	Ledge.make(self, Vector3(4.6, 0.0, -4.0), Vector3(7.2, 0.0, -4.0), true, 1.05, {
@@ -142,16 +147,21 @@ func _build_relay() -> void:
 	rng.seed = 4202
 	Props.grass(self, Vector3(0, 0, 0), Vector2(34.0, 38.0), 70, rng)
 
-	# Half-buried Architects' relay pylons in the central basin.
+	# Half-buried Architects' relay pylons in the central basin (collar & conduit share the tilt).
 	var pylon_pos := [Vector3(-2.5, 0, -8.0), Vector3(5.2, 0, -4.5), Vector3(1.5, 0, 6.5)]
 	for i in pylon_pos.size():
 		var p: Vector3 = pylon_pos[i]
 		var tilt := Vector3(12, 18 * i, -8) if i != 1 else Vector3(4, 0, 0)
-		Props.box(self, Vector3(1.3, 3.4, 1.3), p + Vector3(0, 1.5, 0), C_CONCRETE, tilt)
-		Props.box(self, Vector3(1.5, 0.28, 1.5), p + Vector3(0, 2.7, 0), C_RUST, tilt)
+		var pyl := Props.node(self, p)
+		pyl.rotation_degrees = tilt
+		Props.box(pyl, Vector3(1.3, 3.4, 1.3), Vector3(0, 1.5, 0), C_CONCRETE)
+		Props.box(pyl, Vector3(1.5, 0.28, 1.5), Vector3(0, 2.75, 0), C_RUST)
+		Props.box(pyl, Vector3(0.08, 0.55, 0.08), Vector3(0.3, 3.3, -0.2), C_RUST, Vector3(8, 0, -10))
+		if i == 1:
+			Props.box(pyl, Vector3(0.14, 1.56, 0.42), Vector3(-0.68, 1.55, 0), Props.STEEL_DARK)
+			Props.glow(pyl, Vector3(0.18, 1.4, 0.26), Vector3(-0.72, 1.55, 0), C_AMBER)
 		_solid(Vector3(1.5, 3.0, 1.5), p + Vector3(0, 1.5, 0))
-	# Pulsing amber conduit on the active pylon.
-	Props.glow(self, Vector3(0.28, 1.4, 0.28), Vector3(4.55, 1.5, -4.5), C_AMBER)
+	# Pulsing amber conduit light on the active pylon.
 	_pulse_light = Props.light(self, Vector3(4.1, 1.7, -4.5), C_AMBER, 0.8, 6.5)
 	var pylon_hum := AudioStreamPlayer3D.new()
 	pylon_hum.stream = MineDecor.hum_loop()
@@ -161,8 +171,12 @@ func _build_relay() -> void:
 	add_child(pylon_hum)
 	pylon_hum.play()
 
-	# Raised relay catwalk (Y = 2.6) on the west side.
+	# Raised relay catwalk (Y = 2.6) on the west side with rusted back-edge railing.
 	_platform(Vector3(-10.5, 2.6, -1.0), Vector3(7.0, 2.6, 13.0), C_CONCRETE.darkened(0.08))
+	for rz in [-7.2, -3.2, 0.8, 4.8]:
+		Props.box(self, Vector3(0.08, 0.95, 0.08), Vector3(-13.85, 3.075, rz), C_RUST)
+	Props.box(self, Vector3(0.08, 0.08, 12.1), Vector3(-13.85, 3.52, -1.2), C_RUST)
+	Props.box(self, Vector3(0.06, 0.06, 12.1), Vector3(-13.85, 3.12, -1.2), C_RUST.darkened(0.15))
 	# Rusted steel ladder up to the catwalk (faces +X into the basin -> yaw = PI/2).
 	Ladder.make(self, Vector3(-7.0, 0.0, -3.0), 2.6, 90.0, "steel", {
 		"name": "RelayCatwalkLadder",
@@ -179,6 +193,8 @@ func _build_relay() -> void:
 
 	# Marble Bag service latch on an isolated concrete strut west of the alcove (Y = 2.6).
 	_platform(Vector3(-16.2, 2.6, 11.0), Vector3(2.2, 2.6, 2.2), C_RUST.darkened(0.15))
+	# Overhead conduit cable visually linking the latch strut to the alcove grate.
+	Props.box(self, Vector3(2.3, 0.07, 0.07), Vector3(-15.0, 2.45, 11.0), Props.STEEL_DARK)
 	var latch_at := Vector3(-16.2, 2.6, 11.0)
 	var latch := Props.node(self, latch_at)
 	latch.name = "RelayLatch"
@@ -327,8 +343,16 @@ func _build_threshold() -> void:
 
 	# Broken Architects' archway marking the southern pass (Y = 3.0, Z = 16.5).
 	Props.box(self, Vector3(1.1, 4.4, 1.1), Vector3(-3.6, 5.2, 16.5), C_CONCRETE)
+	Props.box(self, Vector3(1.3, 0.3, 1.3), Vector3(-3.6, 3.15, 16.5), C_CONCRETE.darkened(0.12))
 	Props.box(self, Vector3(1.1, 3.6, 1.1), Vector3(3.6, 4.8, 16.5), C_CONCRETE)
+	Props.box(self, Vector3(1.3, 0.3, 1.3), Vector3(3.6, 3.15, 16.5), C_CONCRETE.darkened(0.12))
 	Props.box(self, Vector3(4.6, 0.85, 1.2), Vector3(-1.4, 7.3, 16.5), C_CONCRETE, Vector3(0, 0, -6))
+	# Anchored rebar rods jutting from the sheared lintel and right pillar, plus fallen chunks.
+	Props.box(self, Vector3(1.1, 0.08, 0.08), Vector3(1.1, 7.05, 16.3), C_RUST, Vector3(0, 6, -14))
+	Props.box(self, Vector3(0.85, 0.08, 0.08), Vector3(1.0, 7.28, 16.7), C_RUST, Vector3(0, -8, -4))
+	Props.box(self, Vector3(0.08, 0.75, 0.08), Vector3(3.4, 6.85, 16.4), C_RUST, Vector3(10, 0, 12))
+	Props.box(self, Vector3(0.08, 0.55, 0.08), Vector3(3.85, 6.75, 16.65), C_RUST, Vector3(-8, 0, -15))
+	Props.rubble(self, Vector3(2.8, 3.0, 16.2), 1.4, 5, rng, [C_CONCRETE, C_ROCK])
 	_solid(Vector3(1.2, 4.4, 1.2), Vector3(-3.6, 5.2, 16.5))
 	_solid(Vector3(1.2, 3.6, 1.2), Vector3(3.6, 4.8, 16.5))
 

@@ -163,7 +163,7 @@ func _on_wall(wall: CSGBox3D, at: Vector3, size: Vector3, color: Color) -> void:
 ## beaten), the shut way west (stage 3), the round automatons' alarm.
 func _intake() -> void:
 	for k in TRACK.size():
-		_track_strip(TRACK[k], TRACK[(k + 1) % TRACK.size()])
+		_track_strip(TRACK[k], TRACK[(k + 1) % TRACK.size()], (k % 2) * 0.002)
 	# The console on the pillar: a slanted screen, dead.
 	Props.box(self, Vector3(1.2, 0.5, 0.6), Vector3(0, 2.45, 0.5), C_PLATE.darkened(0.1), Vector3(-25, 0, 0))
 	Props.box(self, Vector3(0.9, 0.3, 0.04), Vector3(0, 2.5, 0.82), Color(0.08, 0.1, 0.1), Vector3(-25, 0, 0))
@@ -197,14 +197,14 @@ func _near_alcove(at: Vector3) -> bool:
 
 
 ## A sunk line of track in the floor from a to b (where the round ones roll).
-func _track_strip(a: Vector3, b: Vector3) -> void:
+func _track_strip(a: Vector3, b: Vector3, lift := 0.0) -> void:
 	var d := b - a
 	var mid := (a + b) / 2.0
 	var yaw := rad_to_deg(atan2(-d.x, -d.z))
-	Props.box(self, Vector3(0.5, 0.012, d.length() + 0.5), mid + Vector3(0, 0.006, 0), Color(0.18, 0.18, 0.19), Vector3(0, yaw, 0))
+	Props.box(self, Vector3(0.5, 0.012, d.length() + 0.5), mid + Vector3(0, 0.006 + lift, 0), Color(0.18, 0.18, 0.19), Vector3(0, yaw, 0))
 	var side := Vector3(-d.z, 0, d.x).normalized()
 	for f in [-1.0, 1.0]:
-		Props.box(self, Vector3(0.05, 0.02, d.length() + 0.5), mid + side * f * 0.27 + Vector3(0, 0.01, 0), C_PLATE.lightened(0.1), Vector3(0, yaw, 0))
+		Props.box(self, Vector3(0.05, 0.02, d.length() + 0.5), mid + side * f * 0.27 + Vector3(0, 0.01 + lift, 0), C_PLATE.lightened(0.1), Vector3(0, yaw, 0))
 
 
 ## The alcove: a metal frame against the north wall, a panel across its
@@ -415,6 +415,8 @@ func _assembly() -> void:
 		Props.box(self, Vector3(0.2, 3.0, 0.2), fr + c + Vector3(0, 1.5, 0), C_PLATE.darkened(0.2))
 	Props.box(self, Vector3(2.6, 0.2, 2.2), fr + Vector3(0, 3.0, 0), C_PLATE.darkened(0.2))
 	Props.box(self, Vector3(2.0, 1.0, 1.6), fr + Vector3(0, 0.5, 0), C_PLATE.darkened(0.05))
+	Props.box(self, Vector3(2.8, 0.1, 0.1), fr + Vector3(0, 1.9, -1.0), C_RUST, Vector3(0, 0, 36))
+	Props.box(self, Vector3(2.8, 0.1, 0.1), fr + Vector3(0, 1.9, -1.0), C_RUST, Vector3(0, 0, -36))
 	_solid(Vector3(2.8, 3.2, 2.4), fr + Vector3(0, 1.6, 0))
 	for c in [Vector3(-9.5, 0, 7.5), Vector3(-8.4, 0, 8.0), Vector3(9.0, 0, 7.6)]:
 		Props.box(self, Vector3(1.0, 0.9, 1.0), c + Vector3(0, 0.45, 0), Color(0.3, 0.29, 0.27))
@@ -693,12 +695,15 @@ func _corridor() -> void:
 		Props.box(pipe, Vector3(0.06, 0.4, 0.06), Vector3(-1.2, 0.25, -0.1), C_PLATE.darkened(0.3))
 		Props.box(pipe, Vector3(0.06, 0.4, 0.06), Vector3(1.2, 0.25, -0.1), C_PLATE.darkened(0.3))
 		pipes.append(pipe)
-	# Collapsed beams and plates at the dead end.
+	# Collapsed beams and plates stacked from the floor at the dead end.
 	var d := _at("dead_end")
 	for k in 5:
-		Props.box(self, Vector3(_rng.randf_range(0.6, 1.4), _rng.randf_range(0.3, 0.8), _rng.randf_range(0.4, 1.0)),
-				d + Vector3(-0.8, _rng.randf_range(0.2, 1.6), _rng.randf_range(-1.0, 1.0)), C_PLATE.darkened(_rng.randf_range(0.1, 0.3)),
-				Vector3(_rng.randf_range(-30, 30), _rng.randf_range(0, 90), _rng.randf_range(-30, 30)))
+		var h := _rng.randf_range(0.35, 0.65)
+		var y := h * 0.5 + (0.35 if k >= 3 else 0.0)
+		Props.box(self, Vector3(_rng.randf_range(0.7, 1.4), h, _rng.randf_range(0.5, 1.0)),
+				d + Vector3(-0.85 + (k % 2) * 0.2, y, -0.9 + k * 0.45), C_PLATE.darkened(_rng.randf_range(0.1, 0.3)),
+				Vector3(_rng.randf_range(-12, 12), _rng.randf_range(0, 90), _rng.randf_range(-12, 12)))
+	Props.box(self, Vector3(0.18, 2.1, 0.18), d + Vector3(-0.65, 0.95, 0.25), C_PIPE, Vector3(16, 0, -28))
 	# Hairline cracks in the weak floor (they spread when it gives).
 	var weak := get_parent().get_node_or_null("Geometry/WeakFloor") as CSGBox3D
 	if weak:
@@ -861,8 +866,8 @@ func _sorting() -> void:
 		var lane_z := 0.0
 		if i < sorters.size():
 			lane_z = (sorters[i] as Node3D).position.z
-		_track_strip(Vector3(-8.0, 0, lane_z), Vector3(8.0, 0, lane_z))
-		_track_strip(Vector3(spur_x, 0, lane_z), plate_at)
+		_track_strip(Vector3(-8.0, 0, lane_z), Vector3(8.0, 0, lane_z), 0.0)
+		_track_strip(Vector3(spur_x, 0, lane_z), plate_at, 0.002)
 		Props.cyl(self, SORT_PLATE_R + 0.08, SORT_PLATE_R + 0.08, 0.04, plate_at + Vector3(0, 0.02, 0), C_PLATE.darkened(0.3), Vector3.ZERO, 10)
 		var done := FieldState.flag("sort_plate_%d" % i)
 		var top := Props.cyl(self, SORT_PLATE_R, SORT_PLATE_R, 0.06, plate_at + Vector3(0, 0.02 if done else 0.05, 0), C_PLATE.lightened(0.1), Vector3.ZERO, 10)
@@ -877,9 +882,11 @@ func _sorting() -> void:
 			else:
 				a.knock_along_track = true
 				a.stunned.connect(_on_sorter_knocked)
-	# Railing posts along the walkway's edge (marbles roll under the rail).
+	# Railing along the walkway's edge (marbles roll under the rail).
 	for k in 10:
 		Props.box(self, Vector3(0.1, 1.1, 0.1), Vector3(-8.5 + k * (17.0 / 9.0), 0.55, 2.5), C_PIPE)
+	Props.box(self, Vector3(17.1, 0.08, 0.08), Vector3(0.0, 1.06, 2.5), C_PIPE)
+	Props.box(self, Vector3(17.1, 0.06, 0.06), Vector3(0.0, 0.62, 2.5), C_PIPE.darkened(0.12))
 
 
 ## A sorting automaton knocked: near its spur (and not pushed back the
@@ -1546,7 +1553,10 @@ func _shaft() -> void:
 	for k in 4:
 		var x := -2.0 - k * 4.5
 		var y := clampf((-x - 3.0) / 12.0, 0.0, 1.0) * 4.0
-		Props.light(self, Vector3(x, y + 2.4, 0), Color(0.6, 0.68, 0.75) if k < 2 else Color(0.9, 0.7, 0.45), 0.6, 4.0)
+		var col := Color(0.6, 0.68, 0.75) if k < 2 else Color(0.9, 0.7, 0.45)
+		Props.box(self, Vector3(0.45, 0.08, 0.18), Vector3(x, y + 2.65, -1.0), C_PIPE)
+		Props.glow(self, Vector3(0.32, 0.06, 0.12), Vector3(x, y + 2.58, -0.96), col)
+		Props.light(self, Vector3(x, y + 2.4, 0), col, 0.6, 4.0)
 	for z in [-1.0, 1.0]:
 		Props.box(self, Vector3(9.0, 0.12, 0.12), Vector3(-7.0, halfway.y + 0.2, z * 1.05), Color(0.32, 0.3, 0.27), Vector3(0, 0, -18.4))
 

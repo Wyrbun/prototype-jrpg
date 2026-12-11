@@ -223,14 +223,15 @@ func _puzzle() -> void:
 	_groove_strip(hole + Vector3(0.25, 0, 0), c + PLATES[1] - Vector3(PLATE_R + 0.08, 0, 0))
 	# The groove, and its funnel.
 	for k in GROOVE.size() - 1:
-		_groove_strip(c + GROOVE[k], c + GROOVE[k + 1])
+		var lift := (k % 2) * 0.002
+		_groove_strip(c + GROOVE[k], c + GROOVE[k + 1], lift)
 		# (Thiago, 8 Dec) A grate over it all the way, the funnel aside: a
 		# marble can't be dropped in anywhere else, so it has to go in the
 		# hole and round the room.
 		var from: Vector3 = c + GROOVE[k]
 		if k == 0:
 			from += (c + GROOVE[1] - from).normalized() * 0.45
-		_groove_grate(from, c + GROOVE[k + 1])
+		_groove_grate(from, c + GROOVE[k + 1], lift)
 	for k in GROOVE.size():
 		Props.cyl(self, 0.13, 0.13, 0.016, c + GROOVE[k] + Vector3(0, 0.008, 0), GROOVE_DARK, Vector3.ZERO, 8)
 	var funnel_at: Vector3 = c + GROOVE[0]
@@ -281,21 +282,21 @@ func _puzzle() -> void:
 
 ## A sunk line in the floor from a to b: a dark channel with a stone lip
 ## each side.
-func _groove_strip(a: Vector3, b: Vector3) -> void:
+func _groove_strip(a: Vector3, b: Vector3, lift := 0.0) -> void:
 	var d := b - a
 	d.y = 0.0
 	var yaw := rad_to_deg(atan2(-d.x, -d.z))
 	var mid := (a + b) / 2.0
 	mid.y = 0.0
-	Props.box(self, Vector3(0.24, 0.014, d.length()), mid + Vector3(0, 0.007, 0), GROOVE_DARK, Vector3(0, yaw, 0))
+	Props.box(self, Vector3(0.24, 0.014, d.length()), mid + Vector3(0, 0.007 + lift, 0), GROOVE_DARK, Vector3(0, yaw, 0))
 	var side := Vector3(-d.z, 0, d.x).normalized()
 	for f in [-1.0, 1.0]:
-		Props.box(self, Vector3(0.07, 0.03, d.length() + 0.14), mid + side * f * 0.155 + Vector3(0, 0.015, 0), STONE.lightened(0.12), Vector3(0, yaw, 0))
+		Props.box(self, Vector3(0.07, 0.03, d.length() + 0.14), mid + side * f * 0.155 + Vector3(0, 0.015 + lift, 0), STONE.lightened(0.12), Vector3(0, yaw, 0))
 
 
 ## An iron grate over a stretch of groove (fine bars across it, two along
 ## its edges), seen through, level with its rims.
-func _groove_grate(a: Vector3, b: Vector3) -> void:
+func _groove_grate(a: Vector3, b: Vector3, lift := 0.0) -> void:
 	var d := b - a
 	d.y = 0.0
 	if d.length() < 0.05:
@@ -316,7 +317,7 @@ func _groove_grate(a: Vector3, b: Vector3) -> void:
 	grate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(grate)
 	grate.position = (a + b) / 2.0
-	grate.position.y = 0.032
+	grate.position.y = 0.032 + lift
 	grate.rotation.y = atan2(-d.x, -d.z)
 	grate.name = "GrooveGrate"
 
@@ -445,7 +446,7 @@ func _hunters() -> void:
 		Props.cyl(_seal, 0.5, 0.5, 0.12, Vector3(0, 0, 0.02), metal.darkened(0.2), Vector3(90, 0, 0), 12)
 		_core = Props.cyl(_seal, 0.12, 0.12, 0.14, Vector3(0, 0, 0.04), Color(0.45, 0.62, 0.72), Vector3(90, 0, 0), 8)
 		for k in 2:
-			Props.cyl(_seal, 1.05 + k * 0.25, 1.05 + k * 0.25, 0.02, Vector3(0, 0, -0.01), metal.darkened(0.25), Vector3(90, 0, 0), 16)
+			Props.cyl(_seal, 1.05 + k * 0.25, 1.05 + k * 0.25, 0.02, Vector3(0, 0, -0.008 - k * 0.012), metal.darkened(0.25 + k * 0.06), Vector3(90, 0, 0), 16)
 		_door_out = out
 		_door_at = at
 		_door_slide = Props.node(d, Vector3.ZERO)

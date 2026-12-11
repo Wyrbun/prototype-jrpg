@@ -77,7 +77,7 @@ func _run() -> void:
 	check(yard != null, "the yard loads")
 	# The Captain: two lines the first time, one after.
 	await _talk(yard.people["captain"])
-	check(said_by("Captain", "Keeper now") and said_by("Captain", "Your squad's in the barracks"), "the Captain, the first time")
+	check(said_by("Captain", "Keeper now") and said_by("Captain", "The pair from the road are in the barracks"), "the Captain, the first time")
 	await _talk(yard.people["captain"])
 	check(said_by("Captain", "won't walk themselves"), "the Captain, after")
 	# Brask: the greeting, two topics, then done.
@@ -106,7 +106,7 @@ func _run() -> void:
 	check(bk.corin.has_meta("seated") and bk.dace.has_meta("seated"), "the squad sat at their cards")
 	await _talk(bk.corin)
 	await _talk(bk.dace)
-	check(said_by("Corin", "met the King") and said_by("Corin", "who jumped us"), "Corin, on the road")
+	check(said_by("Ciran", "met the King") and said_by("Ciran", "who jumped us"), "Ciran, on the road")
 	check(said_by("Dace", "wasn't deep") and said_by("Aurora", "much better company"), "Dace, and Aurora on him")
 	await _talk(bk.dace)
 	check(said_by("Dace", "win creatively"), "Dace, again")
