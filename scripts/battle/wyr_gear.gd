@@ -89,6 +89,12 @@ static func helm_point(fig: Node) -> Vector3:
 ## Wyr's lop ears (their pivots).
 static func ears(fig: Node) -> Array:
 	var out := []
+	for ear_name in ["EarL", "EarR"]:
+		var n := fig.find_child(ear_name, true, false)
+		if n:
+			out.append(n)
+	if not out.is_empty():
+		return out
 	for mi in _meshes(fig):
 		if _box_is(mi, Vector3(0.06, 0.42, 0.13)):
 			out.append(mi.get_parent())
@@ -122,13 +128,52 @@ static func _hair_top(head: Node3D) -> void:
 	hair.mesh = hair_mesh()
 	hair.material_override = Figure.material(Figure.WYR_HAIR)
 	head.add_child(hair)
+	_hair_locks(hair)
+
+
+## Sculpted low-poly hair locks attached to WyrHairTop: center-parted
+## wispy curtain bangs, layered temple/cheek tufts, and shaggy flared
+## back-bob tips matching Wyr's reference sheet.
+static func _hair_locks(parent: Node3D) -> void:
+	var col := Figure.WYR_HAIR
+	var shade := col.darkened(0.07)
+	var light := col.lightened(0.05)
+	# Two little inner brow wisps curving inward from the center part.
+	for s in [-1.0, 1.0]:
+		_lock_prism(parent, Vector3(s * 0.036, 0.345, -0.188), Vector3(0.038, 0.115, 0.032), Vector3(-12, s * 10, -s * 18), light)
+		# Main swept curtain bangs arching from the center part out to the temples.
+		_lock_prism(parent, Vector3(s * 0.095, 0.315, -0.182), Vector3(0.068, 0.165, 0.045), Vector3(-10, s * 22, s * 24), col)
+		# Outer temple framing locks tucked beside/behind the lop ears.
+		_lock_prism(parent, Vector3(s * 0.165, 0.215, -0.125), Vector3(0.056, 0.22, 0.062), Vector3(4, s * 18, s * 14), shade)
+		_lock_prism(parent, Vector3(s * 0.188, 0.165, -0.055), Vector3(0.052, 0.21, 0.068), Vector3(8, s * 10, s * 18), col)
+		# Shaggy back-side flared bob tufts (ref sheet back view).
+		_lock_prism(parent, Vector3(s * 0.165, 0.135, 0.115), Vector3(0.072, 0.19, 0.068), Vector3(18, -s * 24, s * 24), col)
+		_lock_prism(parent, Vector3(s * 0.085, 0.11, 0.188), Vector3(0.078, 0.16, 0.058), Vector3(22, -s * 12, s * 12), shade)
+	# Crown volume puff & nape center tuft.
+	_lock_prism(parent, Vector3(0.0, 0.105, 0.198), Vector3(0.085, 0.15, 0.055), Vector3(18, 0, 0), col)
+
+
+static func _lock_prism(parent: Node3D, at: Vector3, size: Vector3, rot_deg: Vector3, col: Color) -> void:
+	var cy := CylinderMesh.new()
+	cy.top_radius = size.x * 0.52
+	cy.bottom_radius = 0.008
+	cy.height = size.y
+	cy.radial_segments = 4
+	cy.rings = 1
+	var mi := MeshInstance3D.new()
+	mi.mesh = cy
+	mi.position = at
+	mi.rotation_degrees = rot_deg
+	mi.scale = Vector3(1.0, 1.0, maxf(size.z / maxf(size.x, 0.01), 0.35))
+	mi.material_override = Figure.material(col)
+	parent.add_child(mi)
 
 
 ## How many facets round the hair, and its rings (half widths, heights).
 const HAIR_SIDES := 24
-const HAIR_CROWN := Vector3(0.0, 0.505, 0.0)
-const HAIR_RING_A := Vector2(0.128, 0.462)  # (half width, y)
-const HAIR_RING_B := Vector2(0.18, 0.37)
+const HAIR_CROWN := Vector3(0.0, 0.515, 0.01)
+const HAIR_RING_A := Vector2(0.138, 0.468)  # (half width, y)
+const HAIR_RING_B := Vector2(0.19, 0.365)
 
 
 ## The hair's shell, flat-shaded.
@@ -139,17 +184,17 @@ static func hair_mesh() -> ArrayMesh:
 ## Where the hair ends, going round from the front (degrees off the front,
 ## which side, which facet): height and how far out.
 static func _hair_rim(off: float, side: float, k: int) -> Vector2:
-	var jag := 0.0 if k % 2 == 0 else -0.035
+	var jag := 0.0 if k % 2 == 0 else -0.042
 	if off < 10.0:
-		return Vector2(0.33, 0.186)  # the parting
-	if off < 50.0:
-		# Locks swept aside over the forehead, lower toward the temples.
-		return Vector2(lerpf(0.3, 0.215, (off - 10.0) / 40.0) + jag, 0.188)
-	if off < 112.0:
-		# The curtains, framing the face down to the jaw.
-		return Vector2(lerpf(0.13, 0.04, clampf((off - 50.0) / 30.0, 0.0, 1.0)) + jag * 1.4, 0.2)
-	# A short bob round the back.
-	return Vector2(lerpf(0.06, 0.08, (off - 112.0) / 68.0) + jag, 0.192)
+		return Vector2(0.355, 0.184)  # crisp center parting over the forehead
+	if off < 52.0:
+		# Swept bangs arching outward toward the temples.
+		return Vector2(lerpf(0.32, 0.205, (off - 10.0) / 42.0) + jag, 0.194)
+	if off < 116.0:
+		# Layered side curtains framing the cheeks.
+		return Vector2(lerpf(0.145, 0.045, clampf((off - 52.0) / 36.0, 0.0, 1.0)) + jag * 1.35, 0.21)
+	# Shaggy flared bob round the back.
+	return Vector2(lerpf(0.055, 0.095, (off - 116.0) / 64.0) + jag * 1.1, 0.208)
 
 
 ## The helmet: the hair's own shape, a size up, in steel, its rim at the

@@ -445,27 +445,40 @@ static func _head(look: Dictionary) -> Array:
 			parts += [
 				["box", Vector3(0.11, 0.09, 0.21), Vector3(0, 0.56, -0.22), Vector3(4, 0, 0), light],
 				["box", Vector3(0.05, 0.04, 0.03), Vector3(0, 0.58, -0.33), Vector3.ZERO, BLACK],
-				["cyl", 0.0, 0.085, 0.25, 4, Vector3(-0.11, 0.95, 0.0), Vector3(0, 0, 14), fur],
-				["cyl", 0.0, 0.085, 0.25, 4, Vector3(0.11, 0.95, 0.0), Vector3(0, 0, -14), fur],
-				["cyl", 0.0, 0.035, 0.08, 4, Vector3(-0.135, 1.05, 0.0), Vector3(0, 0, 14), DARK],
-				["cyl", 0.0, 0.035, 0.08, 4, Vector3(0.135, 1.05, 0.0), Vector3(0, 0, -14), DARK],
+				# fox cheek ruffs & lined pointed ears
+				["cyl", 0.0, 0.055, 0.12, 4, Vector3(-0.16, 0.56, -0.05), Vector3(0, 12, 74), light],
+				["cyl", 0.0, 0.055, 0.12, 4, Vector3(0.16, 0.56, -0.05), Vector3(0, -12, -74), light],
+				["cyl", 0.0, 0.085, 0.26, 4, Vector3(-0.11, 0.95, 0.0), Vector3(0, 0, 14), fur],
+				["cyl", 0.0, 0.085, 0.26, 4, Vector3(0.11, 0.95, 0.0), Vector3(0, 0, -14), fur],
+				["cyl", 0.0, 0.052, 0.17, 4, Vector3(-0.105, 0.92, -0.025), Vector3(0, 0, 14), light],
+				["cyl", 0.0, 0.052, 0.17, 4, Vector3(0.105, 0.92, -0.025), Vector3(0, 0, -14), light],
+				["cyl", 0.0, 0.035, 0.08, 4, Vector3(-0.135, 1.055, 0.0), Vector3(0, 0, 14), DARK],
+				["cyl", 0.0, 0.035, 0.08, 4, Vector3(0.135, 1.055, 0.0), Vector3(0, 0, -14), DARK],
 			]
 		"cat":
 			eye = Color(0.45, 0.6, 0.3)
 			parts += [
 				["box", Vector3(0.12, 0.08, 0.07), Vector3(0, 0.57, -0.17), Vector3.ZERO, light],
 				["box", Vector3(0.04, 0.03, 0.02), Vector3(0, 0.6, -0.21), Vector3.ZERO, PINK],
-				["cyl", 0.0, 0.07, 0.15, 4, Vector3(-0.11, 0.9, 0.0), Vector3(0, 0, 14), fur],
-				["cyl", 0.0, 0.07, 0.15, 4, Vector3(0.11, 0.9, 0.0), Vector3(0, 0, -14), fur],
-				["box", Vector3(0.16, 0.008, 0.008), Vector3(-0.12, 0.57, -0.19), Vector3(0, 0, 8), light.lightened(0.3)],
-				["box", Vector3(0.16, 0.008, 0.008), Vector3(0.12, 0.57, -0.19), Vector3(0, 0, -8), light.lightened(0.3)],
+				["cyl", 0.0, 0.072, 0.16, 4, Vector3(-0.11, 0.905, 0.0), Vector3(0, 0, 14), fur],
+				["cyl", 0.0, 0.072, 0.16, 4, Vector3(0.11, 0.905, 0.0), Vector3(0, 0, -14), fur],
+				["cyl", 0.0, 0.045, 0.11, 4, Vector3(-0.108, 0.89, -0.022), Vector3(0, 0, 14), PINK],
+				["cyl", 0.0, 0.045, 0.11, 4, Vector3(0.108, 0.89, -0.022), Vector3(0, 0, -14), PINK],
+				["cyl", 0.0, 0.045, 0.09, 4, Vector3(-0.15, 0.56, -0.06), Vector3(0, 10, 72), fur],
+				["cyl", 0.0, 0.045, 0.09, 4, Vector3(0.15, 0.56, -0.06), Vector3(0, -10, -72), fur],
+				["box", Vector3(0.15, 0.006, 0.006), Vector3(-0.12, 0.575, -0.19), Vector3(0, 0, 10), light.lightened(0.3)],
+				["box", Vector3(0.14, 0.006, 0.006), Vector3(-0.12, 0.555, -0.19), Vector3(0, 0, -4), light.lightened(0.3)],
+				["box", Vector3(0.15, 0.006, 0.006), Vector3(0.12, 0.575, -0.19), Vector3(0, 0, -10), light.lightened(0.3)],
+				["box", Vector3(0.14, 0.006, 0.006), Vector3(0.12, 0.555, -0.19), Vector3(0, 0, 4), light.lightened(0.3)],
 			]
 		"dog":
 			parts += [
 				["box", Vector3(0.14, 0.12, 0.18), Vector3(0, 0.56, -0.21), Vector3.ZERO, light],
 				["box", Vector3(0.07, 0.05, 0.04), Vector3(0, 0.6, -0.3), Vector3.ZERO, BLACK],
-				["box", Vector3(0.06, 0.24, 0.14), Vector3(-0.18, 0.68, 0.0), Vector3(0, 0, -12), fur.darkened(0.2)],
-				["box", Vector3(0.06, 0.24, 0.14), Vector3(0.18, 0.68, 0.0), Vector3(0, 0, 12), fur.darkened(0.2)],
+				["cyl", 0.0, 0.048, 0.09, 4, Vector3(-0.15, 0.55, -0.05), Vector3(0, 0, 74), fur],
+				["cyl", 0.0, 0.048, 0.09, 4, Vector3(0.15, 0.55, -0.05), Vector3(0, 0, -74), fur],
+				["oval", Vector3(0.042, 0.15, 0.082), 6, Vector3(-0.185, 0.66, 0.0), Vector3(4, 0, -14), fur.darkened(0.18)],
+				["oval", Vector3(0.042, 0.15, 0.082), 6, Vector3(0.185, 0.66, 0.0), Vector3(4, 0, 14), fur.darkened(0.18)],
 			]
 		"mouse":
 			parts += [
@@ -538,15 +551,20 @@ static func _head(look: Dictionary) -> Array:
 		"lion":
 			eye = Color(0.62, 0.45, 0.16)
 			var mane: Color = look.get("mane", MANE)
+			var mane_grey := mane.lerp(Color(0.72, 0.71, 0.7), 0.35)
 			parts += [
-				# The mane: a ring behind the face, fuller on top and at the chin.
+				# Layered royal lion mane: core ring, chin ruff, and radial low-poly tufts.
 				["cyl", 0.27, 0.27, 0.2, 10, Vector3(0, 0.71, 0.05), Vector3(90, 0, 0), mane],
-				["ball", 0.2, 6, Vector3(0, 0.82, 0.08), Vector3.ZERO, mane],
-				["box", Vector3(0.26, 0.16, 0.16), Vector3(0, 0.5, 0.02), Vector3.ZERO, mane],
+				["ball", 0.21, 6, Vector3(0, 0.82, 0.08), Vector3.ZERO, mane],
+				["oval", Vector3(0.16, 0.12, 0.11), 6, Vector3(0, 0.48, -0.02), Vector3(10, 0, 0), mane_grey],
+				["cyl", 0.0, 0.095, 0.19, 4, Vector3(-0.24, 0.72, 0.02), Vector3(0, 0, 78), mane_grey],
+				["cyl", 0.0, 0.095, 0.19, 4, Vector3(0.24, 0.72, 0.02), Vector3(0, 0, -78), mane_grey],
+				["cyl", 0.0, 0.09, 0.18, 4, Vector3(-0.20, 0.56, 0.01), Vector3(0, 0, 118), mane],
+				["cyl", 0.0, 0.09, 0.18, 4, Vector3(0.20, 0.56, 0.01), Vector3(0, 0, -118), mane],
 				["box", Vector3(0.14, 0.1, 0.12), Vector3(0, 0.57, -0.19), Vector3.ZERO, light],
 				["box", Vector3(0.06, 0.04, 0.03), Vector3(0, 0.61, -0.255), Vector3.ZERO, BLACK.lightened(0.15)],
-				["cyl", 0.05, 0.05, 0.03, 6, Vector3(-0.13, 0.88, -0.02), Vector3(90, 0, 0), fur],
-				["cyl", 0.05, 0.05, 0.03, 6, Vector3(0.13, 0.88, -0.02), Vector3(90, 0, 0), fur],
+				["cyl", 0.055, 0.055, 0.035, 6, Vector3(-0.13, 0.88, -0.02), Vector3(90, 0, 0), fur],
+				["cyl", 0.055, 0.055, 0.035, 6, Vector3(0.13, 0.88, -0.02), Vector3(90, 0, 0), fur],
 			]
 		"snow_leopard":
 			eye = Color(0.55, 0.65, 0.68)
@@ -554,8 +572,10 @@ static func _head(look: Dictionary) -> Array:
 			parts += [
 				["box", Vector3(0.12, 0.08, 0.08), Vector3(0, 0.57, -0.17), Vector3.ZERO, light],
 				["box", Vector3(0.04, 0.03, 0.02), Vector3(0, 0.6, -0.215), Vector3.ZERO, PINK.darkened(0.2)],
-				["cyl", 0.045, 0.05, 0.05, 6, Vector3(-0.12, 0.88, 0.0), Vector3(0, 0, 18), fur],
-				["cyl", 0.045, 0.05, 0.05, 6, Vector3(0.12, 0.88, 0.0), Vector3(0, 0, -18), fur],
+				["cyl", 0.048, 0.055, 0.055, 6, Vector3(-0.12, 0.88, 0.0), Vector3(0, 0, 18), fur],
+				["cyl", 0.048, 0.055, 0.055, 6, Vector3(0.12, 0.88, 0.0), Vector3(0, 0, -18), fur],
+				["cyl", 0.0, 0.046, 0.09, 4, Vector3(-0.15, 0.56, -0.05), Vector3(0, 0, 74), light],
+				["cyl", 0.0, 0.046, 0.09, 4, Vector3(0.15, 0.56, -0.05), Vector3(0, 0, -74), light],
 				["box", Vector3(0.04, 0.04, 0.02), Vector3(-0.1, 0.8, -0.15), Vector3.ZERO, spot],
 				["box", Vector3(0.035, 0.035, 0.02), Vector3(0.11, 0.82, -0.14), Vector3.ZERO, spot],
 				["box", Vector3(0.04, 0.035, 0.02), Vector3(0.0, 0.88, -0.13), Vector3.ZERO, spot],
@@ -599,6 +619,31 @@ static func _head(look: Dictionary) -> Array:
 				["ball", 0.11, 5, Vector3(0.07, 0.9, 0.02), Vector3.ZERO, wool],
 				["ball", 0.09, 5, Vector3(0.0, 0.86, -0.1), Vector3.ZERO, wool],
 			]
+	var hair := String(look.get("hair", "none"))
+	if hair != "none":
+		var hcol: Color = look.get("hair_color", fur.darkened(0.14))
+		match hair:
+			"tuft":
+				parts += [
+					["cyl", 0.0, 0.055, 0.14, 4, Vector3(-0.02, 0.90, -0.10), Vector3(-24, 0, 18), hcol],
+					["cyl", 0.0, 0.042, 0.11, 4, Vector3(0.04, 0.89, -0.11), Vector3(-28, 0, -16), hcol.lightened(0.08)],
+				]
+			"bob":
+				parts += [
+					["oval", Vector3(0.178, 0.12, 0.185), 8, Vector3(0, 0.81, 0.02), Vector3.ZERO, hcol],
+					["cyl", 0.045, 0.018, 0.13, 4, Vector3(-0.07, 0.74, -0.165), Vector3(-14, 0, -24), hcol],
+					["cyl", 0.045, 0.018, 0.13, 4, Vector3(0.07, 0.74, -0.165), Vector3(-14, 0, 24), hcol],
+					["cyl", 0.048, 0.022, 0.24, 5, Vector3(-0.165, 0.65, -0.02), Vector3(8, 0, -10), hcol],
+					["cyl", 0.048, 0.022, 0.24, 5, Vector3(0.165, 0.65, -0.02), Vector3(8, 0, 10), hcol],
+					["box", Vector3(0.30, 0.22, 0.11), Vector3(0, 0.64, 0.135), Vector3(8, 0, 0), hcol],
+				]
+			"swept":
+				parts += [
+					["cyl", 0.045, 0.015, 0.15, 4, Vector3(0.05, 0.75, -0.165), Vector3(-14, 0, 32), hcol],
+					["cyl", 0.042, 0.018, 0.26, 5, Vector3(-0.155, 0.64, 0.02), Vector3(10, 0, -8), hcol],
+					["cyl", 0.042, 0.018, 0.26, 5, Vector3(0.155, 0.64, 0.02), Vector3(10, 0, 8), hcol],
+					["cyl", 0.095, 0.06, 0.28, 6, Vector3(0, 0.60, 0.155), Vector3(16, 0, 0), hcol],
+				]
 	Figure._clear_eyes(parts, eye)  # eyes never vanish into a marking
 	if sp != "owl":
 		parts += [
