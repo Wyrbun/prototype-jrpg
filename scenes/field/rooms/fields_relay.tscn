@@ -19,6 +19,7 @@ script = ExtResource("1_room")
 room_name = "Southern Geldast Fields"
 sub_name = "Sunken Relay"
 battle_area = Rect2(-12, -12, 24, 24)
+open_battle_radius = 9.5
 ambient = Color(0.62, 0.64, 0.62, 1)
 ambient_energy = 0.76
 dungeon = true

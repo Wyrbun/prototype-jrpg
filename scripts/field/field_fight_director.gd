@@ -30,6 +30,11 @@ const ESCAPE_ZONE_DEPTH := 3.2
 const ESCAPE_ANGLE := 50.0
 const ZONE_COLOR := Color(0.55, 0.75, 0.8, 0.16)
 const ZONE_COLOR_ACTIVE := Color(0.6, 0.85, 0.9, 0.34)
+const RING_WIDTH := 0.28
+const RING_ESCAPE_MARGIN := 0.85
+const RING_COLOR := Color(0.55, 0.82, 0.9, 0.38)
+const RING_COLOR_ACTIVE := Color(0.7, 0.95, 1.0, 0.78)
+const RING_COLOR_LOCKED := Color(0.75, 0.55, 0.35, 0.32)
 ## Enemies' timeline start when the party was caught (out of 100).
 const CAUGHT_ENEMY_START := Vector2(55.0, 70.0)
 ## The Prologue's fight music (Thiago, 22 Nov): every encounter Battle
@@ -54,6 +59,8 @@ var room: FieldRoom
 ## Seconds of steering towards the current exit, and which one.
 var escape_time := 0.0
 var escape_exit := -1
+var _escape_dir := Vector3.BACK
+var _ring: MeshInstance3D = null
 var escaped := false
 var _stall_ap := false
 var _first_frame := true
@@ -72,11 +79,17 @@ var _start_hp: Array = []
 
 
 ## Called by the battle instead of loading a Boss Rush round.
+func _arena_center() -> Vector3:
+	if fight and fight.circular:
+		return fight.circle_center
+	return Vector3(fight.area.get_center().x, 0.0, fight.area.get_center().y)
+
+
 func build(b: BattleArena, f: FieldFight) -> void:
 	battle = b
 	fight = f
 	name = "FieldFight"
-	var center := Vector3(f.area.get_center().x, 0.0, f.area.get_center().y)
+	var center := _arena_center()
 	var encounter := Encounter.new()
 	encounter.title = "Battle"
 	for m in f.party:
@@ -88,8 +101,12 @@ func build(b: BattleArena, f: FieldFight) -> void:
 	# battle's origin (the room moves by -center).
 	var arena := Arena.new()
 	arena.name = "Arena"
-	arena.shape = Arena.Shape.RECTANGLE
-	arena.size = f.area.size
+	if f.circular:
+		arena.shape = Arena.Shape.CIRCLE
+		arena.size = Vector2(f.circle_radius * 2.0, f.circle_radius * 2.0)
+	else:
+		arena.shape = Arena.Shape.RECTANGLE
+		arena.size = f.area.size
 	arena.setting = "none"
 	for o in f.obstacles:
 		var rock := ArenaObstacle.new()
@@ -213,8 +230,11 @@ func after_ready() -> void:
 				m.timeline_pos = 0.0
 		_:
 			battle._intro_message = ""
-	if fight.can_escape and not fight.exits.is_empty():
-		battle._intro_message += ("\n" if battle._intro_message != "" else "") + "To escape, walk out through a door (its marked area)."
+	if fight.can_escape:
+		if fight.circular:
+			battle._intro_message += ("\n" if battle._intro_message != "" else "") + "To escape, push against the boundary ring."
+		elif not fight.exits.is_empty():
+			battle._intro_message += ("\n" if battle._intro_message != "" else "") + "To escape, walk out through a door (its marked area)."
 	battle._intro_left = 4.0 if battle._intro_message != "" else 0.0
 	if not fight.aurora:
 		# Before Aurora: a plain Command Bar with only Wyr's turn on it.
@@ -292,10 +312,15 @@ func _process(delta: float) -> void:
 	_escape_bar.visible = escape_time > 0.0 and not escaped
 	_escape_label.visible = _escape_bar.visible
 	_escape_bar.value = escape_time
+	if _ring:
+		var ring_col := RING_COLOR_LOCKED if not fight.can_escape else (RING_COLOR_ACTIVE if escape_time > 0.0 else RING_COLOR)
+		(_ring.material_override as StandardMaterial3D).albedo_color = ring_col
 	for i in _zones.size():
 		var lit := escape_time > 0.0 and i == escape_exit
 		(_zones[i].material_override as StandardMaterial3D).albedo_color = ZONE_COLOR_ACTIVE if lit else ZONE_COLOR
-	if escape_exit >= 0 and escape_exit < fight.exits.size():
+	if fight.circular:
+		_escape_label.text = "Escaping..."
+	elif escape_exit >= 0 and escape_exit < fight.exits.size():
 		_escape_label.text = "Escaping %s..." % String(fight.exits[escape_exit].get("label", "through the door"))
 
 
@@ -436,7 +461,9 @@ func ap_regen_allowed() -> bool:
 ## From the battle's free roam: the steered fighter heading for a door.
 func tick_escape(input: Vector2, delta: float) -> void:
 	_heading = false
-	if escaped or not fight.can_escape or fight.exits.is_empty() or battle._game_over:
+	if escaped or not fight.can_escape or battle._game_over:
+		return
+	if not fight.circular and fight.exits.is_empty():
 		return
 	var who := battle.controlled
 	if who == null or who.is_down or who.has_meta("knocked") or input.length() < 0.3:
@@ -446,7 +473,19 @@ func tick_escape(input: Vector2, delta: float) -> void:
 	if dir.length() < 0.01:
 		return
 	dir = dir.normalized()
-	var center := Vector3(fight.area.get_center().x, 0.0, fight.area.get_center().y)
+	if fight.circular:
+		var flat := Vector3(who.global_position.x, 0.0, who.global_position.z)
+		var rim := fight.circle_radius - who.body_radius
+		if flat.length() >= maxf(rim - RING_ESCAPE_MARGIN, 0.5) and flat.length() > 0.01:
+			var out := flat.normalized()
+			if dir.dot(out) >= cos(deg_to_rad(ESCAPE_ANGLE)):
+				_heading = true
+				_escape_dir = out
+				escape_time += delta
+				if escape_time >= ESCAPE_SECONDS:
+					_escape()
+		return
+	var center := _arena_center()
 	var at := who.global_position + center  # room coordinates
 	var best := -1
 	for i in fight.exits.size():
@@ -488,6 +527,9 @@ var _zones: Array[MeshInstance3D] = []
 
 
 func _build_zones(center: Vector3) -> void:
+	if fight.circular:
+		_build_ring()
+		return
 	if not fight.can_escape:
 		return
 	for i in fight.exits.size():
@@ -511,11 +553,47 @@ func _build_zones(center: Vector3) -> void:
 		_zones.append(zone)
 
 
+func _build_ring() -> void:
+	var r := fight.circle_radius
+	var r_in := maxf(r - RING_WIDTH, 0.5)
+	var segs := 64
+	var verts := PackedVector3Array()
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		var y := Vector3(0.0, 0.04, 0.0)
+		verts.append_array([d0 * r_in + y, d0 * r + y, d1 * r + y,
+				d0 * r_in + y, d1 * r + y, d1 * r_in + y])
+	var mesh := ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_ring = MeshInstance3D.new()
+	_ring.name = "OpenArenaRing"
+	_ring.mesh = mesh
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = RING_COLOR if fight.can_escape else RING_COLOR_LOCKED
+	_ring.material_override = mat
+	battle.add_child(_ring)
+
+
 func _escape() -> void:
 	escaped = true
 	Sfx.play("teleport")
 	fight.outcome = "escaped"
 	fight.exit_index = escape_exit
+	if fight.circular:
+		var out := _escape_dir if _escape_dir.length() > 0.01 else Vector3.BACK
+		fight.escape_pos = _arena_center() + out * (fight.circle_radius + 1.2)
+		fight.escape_facing = atan2(-out.x, -out.z)
+		fight.has_escape_pos = true
 	_finish_and_return()
 
 
@@ -561,7 +639,7 @@ func _finish_and_return() -> void:
 	if _finished:
 		return
 	_finished = true
-	var center := Vector3(fight.area.get_center().x, 0.0, fight.area.get_center().y)
+	var center := _arena_center()
 	fight.party_hp = []
 	for m in battle.party:
 		fight.party_hp.append(m.hp)
@@ -575,11 +653,11 @@ func _finish_and_return() -> void:
 	fight.party_pos = []
 	for m in battle.party:
 		var p: Vector3 = m.global_position + center
-		p.y = 0.0
+		p.y = center.y
 		fight.party_pos.append(p)
 	var lead: Combatant = battle.party[0]
 	fight.leader_pos = lead.global_position + center
-	fight.leader_pos.y = 0.0
+	fight.leader_pos.y = center.y
 	fight.leader_facing = lead.rotation.y
 	FieldState.returning = fight
 	BattleArena.field_fight = null

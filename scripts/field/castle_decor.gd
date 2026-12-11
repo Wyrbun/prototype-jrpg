@@ -273,18 +273,18 @@ func _dais_and_thrones() -> void:
 func _academy_door() -> void:
 	var d := Props.node(self, ACADEMY_DOOR, 90)
 	d.name = "AcademyDoor"
-	Props.box(d, Vector3(2.4, 3.0, 0.35), Vector3(0, 1.5, 0.1), WALL.darkened(0.1))
+	Props.box(d, Vector3(2.4, 3.0, 0.22), Vector3(0, 1.5, -0.12), WALL.darkened(0.1))
 	# The way through, dark, behind the door (its leaf hinged at one side).
-	Props.box(d, Vector3(1.7, 2.5, 0.05), Vector3(0, 1.25, 0.02), Color(0.07, 0.06, 0.06))
-	var leaf := Props.node(d, Vector3(-0.85, 0, -0.12))
+	Props.box(d, Vector3(1.7, 2.5, 0.04), Vector3(0, 1.25, 0.0), Color(0.07, 0.06, 0.06))
+	var leaf := Props.node(d, Vector3(-0.85, 0, 0.06))
 	leaf.name = "Leaf"
-	Props.box(leaf, Vector3(1.7, 2.5, 0.1), Vector3(0.85, 1.25, 0), WOOD.darkened(0.15))
-	Props.box(leaf, Vector3(0.12, 0.12, 0.06), Vector3(1.5, 1.2, -0.06), Npc.GOLD.darkened(0.2))
+	Props.box(leaf, Vector3(1.7, 2.5, 0.08), Vector3(0.85, 1.25, 0), WOOD.darkened(0.15))
+	Props.box(leaf, Vector3(0.12, 0.12, 0.06), Vector3(1.5, 1.2, 0.06), Npc.GOLD.darkened(0.2))
 	for y in [0.5, 1.25, 2.0]:
-		Props.box(leaf, Vector3(1.6, 0.06, 0.11), Vector3(0.85, y, 0), WOOD.darkened(0.35))
+		Props.box(leaf, Vector3(1.6, 0.06, 0.09), Vector3(0.85, y, 0), WOOD.darkened(0.35))
 	# Its sign: an open book.
-	Props.box(d, Vector3(0.36, 0.26, 0.04), Vector3(-0.2, 2.75, -0.18), Color(0.85, 0.8, 0.68), Vector3(0, 15, 0))
-	Props.box(d, Vector3(0.36, 0.26, 0.04), Vector3(0.2, 2.75, -0.18), Color(0.85, 0.8, 0.68), Vector3(0, -15, 0))
+	Props.box(d, Vector3(0.36, 0.26, 0.04), Vector3(-0.2, 2.75, 0.06), Color(0.85, 0.8, 0.68), Vector3(0, 15, 0))
+	Props.box(d, Vector3(0.36, 0.26, 0.04), Vector3(0.2, 2.75, 0.06), Color(0.85, 0.8, 0.68), Vector3(0, -15, 0))
 	Props.lantern(self, ACADEMY_DOOR + Vector3(0.5, 0, 1.6), 2.2)
 
 
@@ -512,9 +512,11 @@ func _audience() -> void:
 	_shot(Vector3(-4.6, 2.6, -2.0), Vector3(-1.2, 0.9, 3.0), 0.8)
 	var push := create_tween().set_parallel()
 	push.tween_property(cart, "position", CART_AT, 4.0)
-	Actor.walk(albert, ALBERT_AT, 4.0)
-	Actor.walk(merlowe, MERLOWE_AT, 4.0)
+	Actor.walk(albert, CART_AT + Vector3(-0.55, 0, 0.95), 4.0)
+	Actor.walk(merlowe, CART_AT + Vector3(0.55, 0, 0.95), 4.0)
 	await push.finished
+	Actor.walk(albert, ALBERT_AT, 0.75)
+	await Actor.walk(merlowe, MERLOWE_AT, 0.75).finished
 	field.face_toward(albert, (KING_AT + QUEEN_AT) / 2.0)
 	field.face_toward(merlowe, CART_AT)
 	_shot(Vector3(-4.4, 2.0, -6.8), Vector3(-1.8, 1.1, -3.4), 1.0)
@@ -556,7 +558,7 @@ func _audience() -> void:
 	await field.say("King Aldric", "Most.", "aldric", king)
 	await _screen("MY MEMORY IS BROKEN. PIECES ARE MISSING. I THINK THEY ARE IN OTHER PLACES LIKE THE ONE WYR FOUND ME IN.")
 	await field.say("King Aldric", "And what do you want?", "aldric", king)
-	await _screen("TO FIND THEM. TO KNOW WHAT I WAS FOR.")
+	await _screen("TO FIND THEM. TO REMEMBER MY PURPOSE.")
 	_shot(Vector3(0.0, 1.6, -5.0), (KING_AT + QUEEN_AT) / 2.0 + Vector3(0, 1.2, 0), 1.0)
 	await get_tree().create_timer(1.2).timeout
 	# 4. The vault.
@@ -690,9 +692,9 @@ func _goodbye() -> void:
 	await Actor.walk(merlowe, BYE_MERLOWE + Vector3(0.6, 0, 0.1), 0.5).finished
 	field.face_toward(merlowe, BYE_WYR)
 	_shot(BYE_WYR + Vector3(0.9, 1.6, -0.9), ACADEMY_DOOR + Vector3(2.0, 1.15, -0.6), 0.8)
-	await field.say("Merlowe", "And these. For when the Architects' ruins get exciting.", "merlowe", merlowe, "happy")
-	FieldState.pouch[Items.POTION] = int(FieldState.pouch.get(Items.POTION, 0)) + GIFT_POTIONS
-	await field.announce("Received *%d Potions*." % GIFT_POTIONS)
+	await field.say("Merlowe", "And this—an Item Shop Voucher. Take it to Pell at the inn and she'll stitch an extra slot into your pouch, for a Potion or an Ether.", "merlowe", merlowe, "happy")
+	FieldState.set_flag("pouch_voucher")
+	await field.announce("Received an *Item Shop Voucher*.")
 	await Actor.walk(merlowe, BYE_MERLOWE, 0.5).finished
 	field.face_toward(merlowe, BYE_WYR)
 	_shot(BYE_WYR + Vector3(1.6, 1.75, 1.1), ACADEMY_DOOR + Vector3(1.3, 1.1, 0.0), 0.8)

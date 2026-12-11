@@ -53,6 +53,12 @@ extends Node3D
 ## ground only (fights don't climb yet). Fighters outside it at the start
 ## are moved in.
 @export var battle_area := Rect2(-6, -6, 12, 12)
+## Open-area dynamic circular battle arena radius for a solo fighter.
+## 0 keeps the fixed battle_area rectangle (indoor rooms).
+@export var open_battle_radius := 0.0
+const OPEN_RADIUS_PER_ALLY := 1.5
+const OPEN_RAYS := 16
+const OPEN_SHIFT_PASSES := 6
 
 
 func _ready() -> void:
@@ -200,7 +206,58 @@ func reset_enemies() -> void:
 ## The fight's obstacles: [[position, radius], ...] (CSG boxes and
 ## cylinders in the "obstacle" group, and every other solid box standing in
 ## the fight's area: pillars, shelves, bars, gates).
-func battle_obstacles() -> Array:
+## Radius of an open-area battle circle, scaled for party size.
+func open_battle_radius_for(party_size: int) -> float:
+	if open_battle_radius <= 0.0:
+		return 0.0
+	return open_battle_radius + float(maxi(party_size - 1, 0)) * OPEN_RADIUS_PER_ALLY
+
+
+## Resolves a circular battle arena around `anchor` (room/world space),
+## pushing the centre away from nearby walls/bounds into open space.
+func resolve_open_arena(anchor: Vector3, radius: float, must_include: Array = []) -> Dictionary:
+	var center := Vector3(anchor.x, anchor.y, anchor.z)
+	var world := get_world_3d()
+	if world == null or radius <= 0.0:
+		return {"center": center, "radius": radius}
+	var space := world.direct_space_state
+	var probe_y := center.y + 0.85
+	for _pass in OPEN_SHIFT_PASSES:
+		var push := Vector3.ZERO
+		var hits := 0
+		for i in OPEN_RAYS:
+			var ang := TAU * float(i) / float(OPEN_RAYS)
+			var dir := Vector3(cos(ang), 0.0, sin(ang))
+			var from := Vector3(center.x, probe_y, center.z)
+			var to := from + dir * (radius + 0.5)
+			var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				continue
+			var d := from.distance_to(Vector3(hit["position"]))
+			if d < radius:
+				push -= dir * (radius - d)
+				hits += 1
+		if hits == 0:
+			break
+		var step := push / float(hits) * 0.9
+		var max_step := radius * 0.6
+		if step.length() > max_step:
+			step = step.normalized() * max_step
+		center.x += step.x
+		center.z += step.z
+		# Keep required combatants reasonably inside the shifted circle.
+		for pt in must_include:
+			var flat := Vector3(center.x - float(pt.x), 0.0, center.z - float(pt.z))
+			var max_off := maxf(radius - 1.5, 2.0)
+			if flat.length() > max_off:
+				flat = flat.normalized() * max_off
+				center.x = float(pt.x) + flat.x
+				center.z = float(pt.z) + flat.z
+	return {"center": center, "radius": radius}
+
+
+func battle_obstacles(custom_area: Rect2 = Rect2(), circle_center := Vector3.ZERO, circle_radius := 0.0) -> Array:
 	var list: Array = []
 	for node in get_tree().get_nodes_in_group("obstacle"):
 		if not is_ancestor_of(node) or not node is Node3D:
@@ -216,7 +273,7 @@ func battle_obstacles() -> Array:
 	# room had tagged anything.) Every solid box standing in the fight's
 	# area counts too, walls and floors aside: a long one (a shelf, a run of
 	# bars) becomes a row of small circles along it.
-	var area := battle_area.grow(0.2)
+	var area := (custom_area if custom_area.has_area() else battle_area).grow(0.2)
 	for node in find_children("*", "CSGBox3D", true, false):
 		var box := node as CSGBox3D
 		# (Hidden boxes count: rooms' Decor keeps its colliders invisible.)
@@ -244,7 +301,11 @@ func battle_obstacles() -> Array:
 			if count > 1:
 				at += long.normalized() * lerpf(-length / 2.0 + r, length / 2.0 - r, float(k) / float(count - 1))
 			var here := to_local(at)
-			if area.has_point(Vector2(here.x, here.z)):
+			if circle_radius > 0.0:
+				var flat_d := Vector2(at.x - circle_center.x, at.z - circle_center.z).length()
+				if flat_d <= circle_radius + 0.5 and absf(at.y - circle_center.y) < 2.2:
+					list.append([Vector3(at.x, circle_center.y, at.z), r])
+			elif area.has_point(Vector2(here.x, here.z)):
 				list.append([Vector3(at.x, global_position.y, at.z), r])
 	return list
 

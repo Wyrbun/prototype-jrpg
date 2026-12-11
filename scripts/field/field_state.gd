@@ -225,11 +225,16 @@ static func set_flag(name: String, on := true) -> void:
 
 ## The camp's quartermaster tops the pouch back up to a full kit. Returns
 ## true if anything was missing.
+static func pouch_cap(item: String) -> int:
+	return int(START_POUCH.get(item, 0)) + (1 if flag("pouch_cap_" + item) else 0)
+
+
 static func restock() -> bool:
 	var added := false
 	for item in START_POUCH:
-		if int(pouch.get(item, 0)) < int(START_POUCH[item]):
-			pouch[item] = START_POUCH[item]
+		var cap := pouch_cap(item)
+		if int(pouch.get(item, 0)) < cap:
+			pouch[item] = cap
 			added = true
 	return added
 

@@ -120,7 +120,8 @@ func _run() -> void:
 	check(said_by("Merlowe", "Did the Queen frighten you?") and said_by("Wyr", "A little."), "the goodbye: did the Queen frighten you?")
 	check(said_by("Albert", "I've ruled the pages for you"), "Albert gives the notebook")
 	check(Journal.owned() and lines.any(func(l): return String(l[1]).contains("Received the Journal")), "\"Received the Journal.\"")
-	check(int(FieldState.pouch.get(Items.POTION, 0)) == potions_before + CastleDecor.GIFT_POTIONS, "Merlowe's Potions (+%d)" % CastleDecor.GIFT_POTIONS)
+	check(FieldState.flag("pouch_voucher") and int(FieldState.pouch.get(Items.POTION, 0)) == int(FieldState.START_POUCH[Items.POTION]),
+		"Merlowe's Item Shop Voucher")
 	check(said_by("Merlowe", "That's the whole request"), "come back, Wyr")
 	check(said_by("Aurora", "I'll miss them"), "Aurora: I'll miss them")
 	check(FieldState.flag("geldast_goodbye"), "the goodbye's flagged")

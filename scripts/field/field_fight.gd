@@ -12,6 +12,10 @@ const CAUGHT := "caught"
 ## The room (its scene), and the part of its floor the fight uses.
 var room_path := ""
 var area := Rect2(-7, -5, 14, 10)
+## Open-area circular arena (overrides the fixed rectangle when true).
+var circular := false
+var circle_center := Vector3.ZERO
+var circle_radius := 0.0
 ## Round obstacles inside the area: [[position, radius], ...].
 var obstacles: Array = []
 ## Party: [{scene, pos, facing, hp (-1 full)}], the leader first.
@@ -52,6 +56,10 @@ var party_hp: Array = []
 var beaten: Array = []
 ## Escaped: which exit.
 var exit_index := -1
+## Escaped through an open-area ring: spot just outside the boundary.
+var has_escape_pos := false
+var escape_pos := Vector3.ZERO
+var escape_facing := 0.0
 ## The leader's position at the end (room coordinates).
 var leader_pos := Vector3.ZERO
 ## Everyone's position at the end (room coordinates), the leader first.

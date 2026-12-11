@@ -703,7 +703,7 @@ func _update_talk_marker(delta: float) -> void:
 		elif room_verb != "":
 			_talk_hint.text = Keybinds.fill("{confirm}: " + room_verb)
 	if talk_target:
-		var top := float(talk_target.get_meta("marker_y", 2.35 * talk_target.scale.y))
+		var top := 2.35 * talk_target.scale.y
 		_talk_marker.global_position = talk_target.global_position + Vector3(0, top + 0.08 * sin(Time.get_ticks_msec() / 250.0), 0)
 		_talk_marker.rotate_y(delta * 2.0)
 
@@ -1288,8 +1288,7 @@ func _talk_to(who: Node3D) -> void:
 	# (Things don't turn round; nor does someone lying down or hurt, who
 	# only turns their head: "no_turn".)
 	var thing := who.has_meta("examine") or who.has_meta("no_turn")
-	if not who.has_meta("traverse"):
-		face_toward(leader, who.global_position)
+	face_toward(leader, who.global_position)
 	if not thing:
 		face_toward(who, leader.global_position)
 	await talk.call(self)
@@ -1316,8 +1315,6 @@ func _find_talk_target() -> Node3D:
 		if room.dungeon and not c.has_meta("examine"):
 			continue
 		var d := c.global_position - leader.global_position
-		if absf(d.y) > 1.4:
-			continue
 		d.y = 0.0
 		if d.length() < best_d and (d.length() < 0.8 or ahead.dot(d.normalized()) > 0.35):
 			best = c
@@ -1342,10 +1339,15 @@ func _fade_to(alpha: float) -> void:
 
 ## Everything the battle needs, a short transition, then the battle scene.
 func _start_fight(enemy: FieldEnemy, how: String) -> void:
-	var f := _new_fight(how)
+	var f := _new_fight(how, enemy.global_position if enemy else leader.global_position)
 	for e in enemies:
 		if e.gone or e.fighter_scene == null:
 			continue
+		# In open-area rooms, only pull nearby enemies into the circular arena.
+		if f.circular and e != enemy:
+			var flat_d := Vector2(e.global_position.x - f.circle_center.x, e.global_position.z - f.circle_center.z).length()
+			if flat_d > f.circle_radius + 3.0 or absf(e.global_position.y - f.circle_center.y) > 2.0:
+				continue
 		if e == enemy and how == CAUGHT:
 			f.catcher = f.enemies.size()
 		f.enemies.append({"scene": e.fighter_scene.resource_path, "pos": e.global_position, "facing": e.facing, "name": String(e.name)})
@@ -1356,7 +1358,13 @@ func _start_fight(enemy: FieldEnemy, how: String) -> void:
 ## enemies ([{scene, pos, facing, name, ...}], see FieldFight), `opts` the
 ## fight's settings: kind, allies_hold, can_escape (default false).
 func start_set_fight(list: Array, opts := {}) -> void:
-	var f := _new_fight(String(opts.get("how", NORMAL)))
+	var enemy_anchor := leader.global_position
+	if not list.is_empty():
+		var sum := Vector3.ZERO
+		for e in list:
+			sum += Vector3(e.get("pos", leader.global_position))
+		enemy_anchor = sum / float(list.size())
+	var f := _new_fight(String(opts.get("how", NORMAL)), enemy_anchor)
 	for e in list:
 		f.enemies.append(e)
 	f.can_escape = bool(opts.get("can_escape", false))
@@ -1369,14 +1377,27 @@ func start_set_fight(list: Array, opts := {}) -> void:
 	await _to_battle(f)
 
 
-func _new_fight(how: String) -> FieldFight:
+func _new_fight(how: String, enemy_anchor := Vector3.INF) -> FieldFight:
 	_set_frozen(true)
 	for e in enemies:
 		e.process_mode = Node.PROCESS_MODE_DISABLED
 	var f := FieldFight.new()
 	f.room_path = room_path
-	f.area = room.battle_area
-	f.obstacles = room.battle_obstacles()
+	if room.open_battle_radius > 0.0:
+		var r := room.open_battle_radius_for(party.size())
+		var lp := leader.global_position
+		var ep := enemy_anchor if enemy_anchor != Vector3.INF else lp
+		var anchor := (lp + ep) * 0.5
+		anchor.y = lp.y
+		var resolved := room.resolve_open_arena(anchor, r, [lp, ep])
+		f.circular = true
+		f.circle_center = Vector3(resolved["center"])
+		f.circle_radius = float(resolved["radius"])
+		f.area = Rect2(f.circle_center.x - f.circle_radius, f.circle_center.z - f.circle_radius, f.circle_radius * 2.0, f.circle_radius * 2.0)
+		f.obstacles = room.battle_obstacles(f.area, f.circle_center, f.circle_radius)
+	else:
+		f.area = room.battle_area
+		f.obstacles = room.battle_obstacles()
 	f.how = how
 	for i in party.size():
 		f.party.append({"scene": FieldState.party[i], "pos": party[i].global_position, "facing": party[i].facing,
@@ -1456,9 +1477,12 @@ func _resume(f: FieldFight) -> void:
 			show_message("The party comes to, back at the entrance." if FieldState.respawn_room == start_room else "The party comes to at the save point.")
 		"escaped":
 			_load_room(f.room_path, "")
-			var exit: Dictionary = f.exits[clampi(f.exit_index, 0, f.exits.size() - 1)] if not f.exits.is_empty() else {}
-			if not exit.is_empty():
-				place_party(Vector3(exit["inside"]), float(exit["facing"]))
+			if f.has_escape_pos:
+				place_party(f.escape_pos, f.escape_facing)
+			else:
+				var exit: Dictionary = f.exits[clampi(f.exit_index, 0, f.exits.size() - 1)] if not f.exits.is_empty() else {}
+				if not exit.is_empty():
+					place_party(Vector3(exit["inside"]), float(exit["facing"]))
 			for e in enemies:
 				e.calm_left = ESCAPE_CALM
 			show_message("Escaped!")
@@ -1493,7 +1517,7 @@ func _put_away_after_fight() -> void:
 
 
 ## After escaping: seconds the room's enemies can't notice the party.
-const ESCAPE_CALM := 2.0
+const ESCAPE_CALM := 4.0
 ## The fight that just ended (tests).
 var last_fight: FieldFight = null
 ## Followers moved to the leader by _settle_followers (tests).

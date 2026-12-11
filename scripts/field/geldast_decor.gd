@@ -88,17 +88,17 @@ func _ground(rng: RandomNumberGenerator) -> void:
 	Props.box(self, Vector3(HALF * 2.0 + 30, 0.4, HALF * 2.0 + 30), Vector3(0, -0.21, 0), EARTH)
 	# The streets: one worn surface each, a few cracks and patches on it.
 	var paving := Props.ASPHALT.lerp(EARTH, 0.25)
-	Props.box(self, Vector3(6.0, 0.06, HALF * 2.0), Vector3(0, 0.03, 0), paving)
-	Props.box(self, Vector3(HALF * 2.0, 0.06, 5.0), Vector3(0, 0.035, 0), paving)
+	Props.box(self, Vector3(6.0, 0.06, HALF * 2.0), Vector3(0, 0.02, 0), paving)
+	Props.box(self, Vector3(HALF * 2.0, 0.06, 5.0), Vector3(0, 0.03, 0), paving)
 	for i in 24:
 		var along := rng.randf_range(-HALF + 2, HALF - 2)
 		var across := rng.randf_range(-2.0, 2.0)
-		var at := Vector3(across, 0.07, along) if i % 2 == 0 else Vector3(along, 0.075, across)
-		if at.length() < 4.5:
+		var at := Vector3(across, 0.065, along) if i % 2 == 0 else Vector3(along, 0.075, across)
+		if at.length() < 9.2:
 			continue
 		Props.box(self, Vector3(rng.randf_range(0.6, 1.6), 0.02, rng.randf_range(0.5, 1.4)), at,
 				paving.darkened(0.12) if rng.randf() < 0.6 else paving.lightened(0.08), Vector3(0, rng.randf_range(0, 90), 0))
-	Props.cyl(self, 8.5, 8.5, 0.1, Vector3(0, 0.03, 0), Props.CONCRETE.darkened(0.1), Vector3.ZERO, 12)
+	Props.cyl(self, 8.5, 8.5, 0.1, Vector3(0, 0.045, 0), Props.CONCRETE.darkened(0.1), Vector3.ZERO, 12)
 	for i in 30:
 		var p := Vector3(rng.randf_range(-HALF + 3, HALF - 3), 0, rng.randf_range(-HALF + 3, HALF - 3))
 		if absf(p.x) < 4.0 or absf(p.z) < 4.0 or p.length() < 9.0:
@@ -194,8 +194,8 @@ func _plaza(rng: RandomNumberGenerator) -> void:
 			Vector3(0.5, 0.1, 0), deg_to_rad(60))
 	_solid(Vector3(1.8, 4.0, 1.8), cr.position + Vector3(0, 2.0, 0))
 	# Benches (planks on tyres), lamps round the plaza.
-	for a in [30.0, 150.0, 260.0]:
-		var at := PLAZA + Vector3(cos(deg_to_rad(a)), 0, sin(deg_to_rad(a))) * 5.6
+	for a in [45.0, 135.0, 315.0]:
+		var at := PLAZA + Vector3(cos(deg_to_rad(a)), 0, sin(deg_to_rad(a))) * 6.4
 		var b := Props.node(self, at, -a + 90.0)
 		Props.box(b, Vector3(2.2, 0.1, 0.5), Vector3(0, 0.48, 0), WOOD)
 		for sx in [-0.8, 0.8]:
@@ -556,21 +556,45 @@ func open_shop(f: FieldScene, shop: Dictionary) -> void:
 func at_the_inn(f: FieldScene, pell: Combatant) -> void:
 	await f.say("Pell", "Name in the book, boots off the bed. Breakfast's when I say it is.", "pell", pell)
 	while true:
-		var pick: int = await f.talk_ui.choose(PackedStringArray([
-				"Stay the night (%d Marks)" % INN_PRICE, "Sign the book (save)", "Nothing, thanks"]))
-		match pick:
-			0:
-				if FieldState.marks < INN_PRICE:
-					await f.say("Pell", "Thirty Marks, keeper. I don't run a charity.", "pell", pell, "stern")
-					continue
-				await stay_the_night(f)
-				await f.say("Pell", "Up you get. You look less like a ghost.", "pell", pell, "happy")
-				return
-			1:
-				await sign_the_book(f)
-				return
-			_:
-				return
+		var has_voucher := FieldState.flag("pouch_voucher") and not FieldState.flag("pouch_voucher_used")
+		var opts := PackedStringArray(["Stay the night (%d Marks)" % INN_PRICE, "Sign the book (save)"])
+		if has_voucher:
+			opts.append("Redeem Item Shop Voucher (upgrade pouch)")
+		opts.append("Nothing, thanks")
+		var pick: int = await f.talk_ui.choose(opts)
+		if pick == 0:
+			if FieldState.marks < INN_PRICE:
+				await f.say("Pell", "Thirty Marks, keeper. I don't run a charity.", "pell", pell, "stern")
+				continue
+			await stay_the_night(f)
+			await f.say("Pell", "Up you get. You look less like a ghost.", "pell", pell, "happy")
+			return
+		elif pick == 1:
+			await sign_the_book(f)
+			return
+		elif has_voucher and pick == 2:
+			await _redeem_pouch_voucher(f, pell)
+			continue
+		else:
+			return
+
+
+func _redeem_pouch_voucher(f: FieldScene, pell: Combatant) -> void:
+	await f.say("Pell", "Merlowe's voucher? Hand me your pouch. I can stitch room for one more Potion or one more Ether—your pick.", "pell", pell)
+	var choice: int = await f.talk_ui.choose(PackedStringArray([
+			"+1 Max Potion capacity", "+1 Max Ether capacity", "Decide later"]))
+	if choice == 0:
+		FieldState.set_flag("pouch_cap_" + Items.POTION)
+		FieldState.set_flag("pouch_voucher_used")
+		FieldState.pouch[Items.POTION] = int(FieldState.pouch.get(Items.POTION, 0)) + 1
+		await f.announce("Pouch upgraded: can now carry *+1 Potion*.")
+		await f.say("Pell", "There. Extra pocket for a Potion, and I topped it off for you.", "pell", pell, "happy")
+	elif choice == 1:
+		FieldState.set_flag("pouch_cap_" + Items.ETHER)
+		FieldState.set_flag("pouch_voucher_used")
+		FieldState.pouch[Items.ETHER] = int(FieldState.pouch.get(Items.ETHER, 0)) + 1
+		await f.announce("Pouch upgraded: can now carry *+1 Ether*.")
+		await f.say("Pell", "There. Extra pocket for an Ether, and I topped it off for you.", "pell", pell, "happy")
 
 
 ## A night: Marks paid, the screen dark a moment, HP healed and the pouch
@@ -697,12 +721,16 @@ func _arrival() -> void:
 	var fig := field.leader.figure
 	bus = IntroSets._bus(self)
 	bus.name = "Transport"
-	bus.position = GATE_S + Vector3(STOP.x, 0.1, 14.0)
+	bus.position = Vector3(0.0, 0.1, GATE_S.z + 14.0)
 	field.leader.visible = false
-	field.camera.hold_shot(Vector3(-5.0, 4.5, 14.0), Vector3(3.0, 1.2, 22.0), 0.0)
+	field.camera.hold_shot(Vector3(-5.0, 4.5, 14.0), Vector3(2.0, 1.2, 23.0), 0.0)
 	await field._fade_to(0.0)
+	var through_gate := Vector3(0.0, 0.1, GATE_S.z - 2.2)
 	var t := create_tween()
-	t.tween_property(bus, "position", STOP + Vector3(0, 0.1, 0), 5.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t.tween_property(bus, "position", through_gate, 2.6).set_trans(Tween.TRANS_LINEAR)
+	t.tween_property(bus, "rotation_degrees:y", -14.0, 0.6).set_trans(Tween.TRANS_SINE)
+	t.parallel().tween_property(bus, "position", STOP + Vector3(0, 0.1, 0), 2.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t.tween_property(bus, "rotation_degrees:y", 0.0, 0.5).set_trans(Tween.TRANS_SINE)
 	await t.finished
 	# Down the steps: Albert, Merlowe, the Captain, Wyr.
 	_companions()

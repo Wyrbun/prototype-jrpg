@@ -161,7 +161,8 @@ func field_enter(f: FieldScene) -> void:
 		else:
 			await ff.say("Dace", "I do not cheat. I win creatively.", "wounded", dace))
 	bunk.add_to_group("talkable")
-	bunk.set_meta("examine", true)
+	bunk.set_meta("examine", "Rest")
+	bunk.set_meta("marker_y", 1.25)
 	bunk.set_meta("on_talk", func(ff: FieldScene):
 		await rest_in_bunk(ff))
 
