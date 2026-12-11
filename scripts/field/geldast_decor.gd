@@ -90,13 +90,18 @@ func _ground(rng: RandomNumberGenerator) -> void:
 	var paving := Props.ASPHALT.lerp(EARTH, 0.25)
 	Props.box(self, Vector3(6.0, 0.06, HALF * 2.0), Vector3(0, 0.02, 0), paving)
 	Props.box(self, Vector3(HALF * 2.0, 0.06, 5.0), Vector3(0, 0.03, 0), paving)
+	var patch_idx := 0
 	for i in 24:
 		var along := rng.randf_range(-HALF + 2, HALF - 2)
 		var across := rng.randf_range(-2.0, 2.0)
-		var at := Vector3(across, 0.065, along) if i % 2 == 0 else Vector3(along, 0.075, across)
+		var at := Vector3(across, 0.0, along) if i % 2 == 0 else Vector3(along, 0.0, across)
 		if at.length() < 9.2:
 			continue
-		Props.box(self, Vector3(rng.randf_range(0.6, 1.6), 0.02, rng.randf_range(0.5, 1.4)), at,
+		var thick := 0.02
+		# Step each patch cleanly above the street slab (top at y=0.05..0.06) and stagger each patch by +0.6mm so patches never Z-fight.
+		at.y = 0.05 + thick * 0.5 + patch_idx * 0.0006
+		patch_idx += 1
+		Props.box(self, Vector3(rng.randf_range(0.6, 1.6), thick, rng.randf_range(0.5, 1.4)), at,
 				paving.darkened(0.12) if rng.randf() < 0.6 else paving.lightened(0.08), Vector3(0, rng.randf_range(0, 90), 0))
 	Props.cyl(self, 8.5, 8.5, 0.1, Vector3(0, 0.045, 0), Props.CONCRETE.darkened(0.1), Vector3.ZERO, 12)
 	for i in 30:
