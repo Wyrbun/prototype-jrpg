@@ -45,6 +45,7 @@ var shot_look := Vector3.ZERO
 
 
 func _ready() -> void:
+	process_physics_priority = 10  # follow right after FieldWalker moves in _physics_process
 	fov = 55.0
 	far = 200.0
 
@@ -85,7 +86,7 @@ func release_shot() -> void:
 	shot_on = false
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if shot_on:
 		global_position = shot_pos
 		look_at(shot_look, Vector3.UP)

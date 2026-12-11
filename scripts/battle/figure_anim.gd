@@ -37,6 +37,15 @@ var _walk := 0.0
 ## sway), Thiago 5 Dec.
 var still := false
 var _last_pos := Vector3.ZERO
+var _last_yaw := 0.0
+var _pony: Node3D = null
+var _pony_tip: Node3D = null
+var _pony_rest := Vector3.ZERO
+var _pony_tip_rest := Vector3.ZERO
+var _pony_rot := Vector3.ZERO
+var _pony_vel := Vector3.ZERO
+var _pony_tip_rot := Vector3.ZERO
+var _pony_tip_vel := Vector3.ZERO
 ## Set by things that move their fighter on physics ticks (the field): its
 ## real speed in m/s, so the walk cycle doesn't fade out when the screen
 ## draws faster than physics runs (most frames would show no movement).
@@ -125,6 +134,8 @@ static func attach(c: Combatant) -> FigureAnim:
 func _ready() -> void:
 	_style = String(fighter.get_meta("figure_style", "biped"))
 	_last_pos = fighter.global_position
+	_last_yaw = fighter.global_rotation.y
+	_find_ponytail()
 	_time = randf() * 10.0  # not everyone breathes in step
 
 
@@ -715,6 +726,7 @@ func _process(delta: float) -> void:
 		pose[key] = Vector3(pose.get(key, Vector3.ZERO)) + Vector3(_extra_now[key])
 	_hold_steady(pose)
 	_apply(pose)
+	_tick_ponytail(delta, moved)
 
 
 ## What's held stays held the way it was meant to be (Thiago, 29 Nov): the
@@ -926,6 +938,59 @@ func _ease_extra(delta: float) -> void:
 ## Held poses straight to where they're going (no easing).
 func snap_extra() -> void:
 	_extra_now = extra.duplicate()
+
+
+
+func _find_ponytail() -> void:
+	if body == null:
+		return
+	_pony = body.find_child("Ponytail", true, false) as Node3D
+	if _pony:
+		_pony_rest = _pony.rotation_degrees
+		_pony_tip = _pony.find_child("PonytailTip", true, false) as Node3D
+		if _pony_tip:
+			_pony_tip_rest = _pony_tip.rotation_degrees
+
+
+## Spring-damper wind and movement inertia for Wyr's centered ponytail.
+func _tick_ponytail(delta: float, moved: Vector3) -> void:
+	if _pony == null:
+		_find_ponytail()
+		if _pony == null:
+			return
+	var dt := minf(delta, 0.05)
+	var yaw_now := fighter.global_rotation.y
+	var yaw_rate := wrapf(yaw_now - _last_yaw, -PI, PI) / maxf(dt, 0.001)
+	_last_yaw = yaw_now
+	# Transform world motion into fighter-local space (-Z is forward).
+	var local_v := fighter.global_basis.inverse() * (moved / maxf(dt, 0.001))
+	if speed_override >= 0.0 and local_v.length() < 0.1:
+		local_v = Vector3(0, 0, -speed_override)
+	var fwd := clampf(-local_v.z, -4.0, 7.0)
+	var side := clampf(local_v.x, -4.0, 4.0)
+	# Layered ambient breeze + stride bob + movement trail + turn swing.
+	var wind_x := sin(_time * 1.7) * 3.8 + sin(_time * 3.3 + 0.8) * 1.8
+	var wind_z := sin(_time * 1.25 + 0.5) * 4.5 + cos(_time * 2.6) * 2.0
+	var bob_x := sin(_walk_phase * 2.0) * 5.0 * _walk
+	var target_x := clampf(-fwd * 6.5 + wind_x + bob_x, -48.0, 14.0)
+	var target_z := clampf(side * 5.5 + clampf(yaw_rate * 4.2, -24.0, 24.0) + wind_z, -30.0, 30.0)
+	var target := Vector3(target_x, 0.0, target_z)
+	# Damped spring on the root joint.
+	var acc := (target - _pony_rot) * 42.0 - _pony_vel * 7.5
+	_pony_vel += acc * dt
+	_pony_rot += _pony_vel * dt
+	_pony.rotation_degrees = _pony_rest + _pony_rot
+	# Softer, delayed follow-through spring on the lower tip joint.
+	if _pony_tip:
+		var tip_target := Vector3(
+			clampf(_pony_rot.x * 0.55 + sin(_time * 2.1 - 0.7) * 3.5, -28.0, 22.0),
+			0.0,
+			clampf(_pony_rot.z * 0.75 + sin(_time * 1.5 - 0.6) * 4.0, -34.0, 34.0)
+		)
+		var tip_acc := (tip_target - _pony_tip_rot) * 28.0 - _pony_tip_vel * 5.5
+		_pony_tip_vel += tip_acc * dt
+		_pony_tip_rot += _pony_tip_vel * dt
+		_pony_tip.rotation_degrees = _pony_tip_rest + _pony_tip_rot
 
 
 func _apply(pose: Dictionary) -> void:

@@ -95,8 +95,7 @@ static func build(c: Combatant) -> bool:
 				["cyl", 0.27, 0.27, 0.07, 6, Vector3(0, -0.17, 0), Vector3.ZERO, LEATHER],
 				["box", Vector3(0.07, 0.5, 0.05), Vector3(0, 0.1, -0.27), Vector3.ZERO, GOLD],
 				["joint", "Tail", Vector3(0, -0.3, 0.24), [
-					["oval", Vector3(0.125, 0.12, 0.135), 6, Vector3(0, -0.29, 0.32), Vector3(12, 0, 0), WYR_LIGHT],
-					["cyl", 0.0, 0.075, 0.14, 5, Vector3(0, -0.19, 0.38), Vector3(-28, 0, 0), WYR_LIGHT.darkened(0.05)],
+					["oval", Vector3(0.13, 0.125, 0.14), 6, Vector3(0, -0.29, 0.32), Vector3(8, 0, 0), WYR_LIGHT],
 					["box", Vector3(0.09, 0.07, 0.02), Vector3(0, -0.38, 0.27), Vector3(-30, 0, 0), WYR_SCAR],
 				]],
 				# arms and pauldrons
@@ -567,9 +566,9 @@ static func _head(fur: Color, light: Color, kind: String) -> Array:
 		"rabbit", "wyr":
 			var inner_ear := WYR_EAR_PINK if kind == "wyr" else Color(0.95, 0.7, 0.72)
 			parts += [
-				["box", Vector3(0.155, 0.105, 0.085), Vector3(0, 0.565, -0.17), Vector3.ZERO, light],
-				["oval", Vector3(0.095, 0.065, 0.06), 6, Vector3(0, 0.56, -0.185), Vector3.ZERO, light],
-				["box", Vector3(0.044, 0.03, 0.028), Vector3(0, 0.605, -0.222), Vector3.ZERO, Color(0.94, 0.58, 0.62)],
+				["oval", Vector3(0.105, 0.066, 0.072), 8, Vector3(0, 0.562, -0.168), Vector3.ZERO, light],
+				["box", Vector3(0.036, 0.024, 0.024), Vector3(0, 0.592, -0.226), Vector3.ZERO, Color(0.94, 0.58, 0.62)],
+				["box", Vector3(0.036, 0.008, 0.012), Vector3(0, 0.552, -0.228), Vector3.ZERO, Color(0.36, 0.24, 0.2)],
 				# soft cheek fluff either side of the muzzle
 				["cyl", 0.0, 0.045, 0.08, 4, Vector3(-0.145, 0.565, -0.08), Vector3(0, 0, 68), fur],
 				["cyl", 0.0, 0.045, 0.08, 4, Vector3(0.145, 0.565, -0.08), Vector3(0, 0, -68), fur],
@@ -740,14 +739,15 @@ static func _clear_eyes(parts: Array, eye: Color) -> void:
 static func _wyr_face() -> Array:
 	var parts := []
 	for s in [-1.0, 1.0]:
+		var side_tag := "L" if s < 0.0 else "R"
 		parts += [
-			# Main brown iris box kept directly on Head for Face blinking & WyrGear Aurora glow.
-			["box", Vector3(0.05, 0.055, 0.02), Vector3(s * 0.07, 0.66, -0.165), Vector3.ZERO, WYR_EYE],
-			# Sky-blue sclera accent, upper lash line, and soft blue under-eye cheek mark (in a sub-node so Face only rigs 2 brows).
-			["sub", Vector3(s * 0.072, 0.66, -0.162), Vector3.ZERO, [
-				["box", Vector3(0.068, 0.052, 0.014), Vector3(s * 0.008, -0.004, 0.003), Vector3.ZERO, WYR_EYE_BLUE],
-				["box", Vector3(0.066, 0.012, 0.018), Vector3(s * 0.003, 0.028, -0.002), Vector3(0, 0, -s * 8), WYR_EYE.darkened(0.35)],
-				["box", Vector3(0.056, 0.016, 0.012), Vector3(s * 0.012, -0.044, 0.005), Vector3(0, 0, s * 6), WYR_CHEEK_BLUE],
+			# Dark brown iris kept directly on Head for Face blinking & expressions.
+			["box", Vector3(0.05, 0.055, 0.02), Vector3(s * 0.068, 0.662, -0.168), Vector3.ZERO, WYR_EYE],
+			# White catchlight, curved dark lash, and subtle blue under-eye blush.
+			["subj", "WyrEyeDetail" + side_tag, Vector3(s * 0.068, 0.662, -0.164), Vector3.ZERO, [
+				["box", Vector3(0.015, 0.015, 0.012), Vector3(-s * 0.010, 0.012, -0.011), Vector3.ZERO, WHITE],
+				["box", Vector3(0.062, 0.012, 0.018), Vector3(s * 0.002, 0.030, -0.003), Vector3(0, 0, -s * 8), WYR_EYE.darkened(0.45)],
+				["box", Vector3(0.046, 0.011, 0.010), Vector3(s * 0.010, -0.042, 0.006), Vector3(0, 0, s * 6), WYR_CHEEK_BLUE],
 			]],
 			# Tapered side locks visible both under the helmet and bare-headed.
 			["cyl", 0.032, 0.016, 0.22, 4, Vector3(s * 0.155, 0.64, -0.095), Vector3(4, 0, s * 8), WYR_HAIR],
@@ -757,13 +757,13 @@ static func _wyr_face() -> Array:
 		["cyl", 0.036, 0.014, 0.12, 4, Vector3(-0.075, 0.725, -0.155), Vector3(-12, 0, -28), WYR_HAIR],
 		["cyl", 0.036, 0.014, 0.12, 4, Vector3(0.075, 0.725, -0.155), Vector3(-12, 0, 28), WYR_HAIR],
 		["box", Vector3(0.28, 0.15, 0.095), Vector3(0, 0.675, 0.125), Vector3.ZERO, WYR_HAIR],
-		# Signature low off-center right ponytail (ref sheet back/middle view): hairband + 3 curving tapered segments.
-		["sub", Vector3(0.065, 0.59, 0.18), Vector3(-24, 18, 22), [
-			["cyl", 0.038, 0.038, 0.045, 6, Vector3(0, -0.015, 0), Vector3.ZERO, WYR_TIE],
-			["cyl", 0.044, 0.056, 0.20, 6, Vector3(0, -0.12, 0), Vector3.ZERO, WYR_HAIR],
-			["sub", Vector3(0, -0.21, 0), Vector3(16, 0, 12), [
-				["cyl", 0.052, 0.038, 0.24, 6, Vector3(0, -0.11, 0), Vector3.ZERO, WYR_HAIR.darkened(0.04)],
-				["cyl", 0.036, 0.008, 0.20, 5, Vector3(0.02, -0.31, 0.02), Vector3(10, 0, -14), WYR_HAIR],
+		# Centered low ponytail with two spring-animated joints (Ponytail + PonytailTip) for wind & movement sway.
+		["subj", "Ponytail", Vector3(0.0, 0.60, 0.185), Vector3(-22, 0, 0), [
+			["cyl", 0.040, 0.040, 0.045, 6, Vector3(0, -0.015, 0), Vector3.ZERO, WYR_TIE],
+			["cyl", 0.046, 0.058, 0.20, 6, Vector3(0, -0.12, 0), Vector3.ZERO, WYR_HAIR],
+			["subj", "PonytailTip", Vector3(0, -0.21, 0), Vector3(14, 0, 0), [
+				["cyl", 0.054, 0.038, 0.24, 6, Vector3(0, -0.11, 0), Vector3.ZERO, WYR_HAIR.darkened(0.04)],
+				["cyl", 0.036, 0.008, 0.20, 5, Vector3(0, -0.31, 0.01), Vector3(8, 0, 0), WYR_HAIR],
 			]],
 		]],
 	]

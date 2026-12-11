@@ -140,7 +140,7 @@ static func _hair_locks(parent: Node3D) -> void:
 	var light := col.lightened(0.05)
 	# Two little inner brow wisps curving inward from the center part.
 	for s in [-1.0, 1.0]:
-		_lock_prism(parent, Vector3(s * 0.036, 0.345, -0.188), Vector3(0.038, 0.115, 0.032), Vector3(-12, s * 10, -s * 18), light)
+		_lock_prism(parent, Vector3(s * 0.038, 0.338, -0.178), Vector3(0.036, 0.11, 0.022), Vector3(-6, s * 12, -s * 18), light)
 		# Main swept curtain bangs arching from the center part out to the temples.
 		_lock_prism(parent, Vector3(s * 0.095, 0.315, -0.182), Vector3(0.068, 0.165, 0.045), Vector3(-10, s * 22, s * 24), col)
 		# Outer temple framing locks tucked beside/behind the lop ears.
